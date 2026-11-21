@@ -979,13 +979,14 @@ a.deal:hover { background: #ff62b3; }
     <div class="foot__row">
       <div>
         <h2 class="foot__title">Contact</h2>
-        <p>Questions, or a purchase that has not arrived after 20 minutes? Open a ticket on our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>.
-          Refunds, declined cards and subscriptions: <a class="u" href="https://paynow.gg" target="_blank" rel="noopener">PayNow support</a>.</p>
+        <p>Questions, refund requests, or a purchase that has not arrived after 20 minutes? Contact us: open a ticket on our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>
+          or email <a class="u" href="mailto:jakejxkebuisness@gmail.com">jakejxkebuisness@gmail.com</a>.
+          Billing questions (charges, receipts, declined cards): <a class="u" href="mailto:support@paynow.gg">PayNow support</a>.</p>
       </div>
       <a class="foot__dc js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>discord.gg/petsmc</span></a>
     </div>
     <p class="foot__legal"><b>© PetsMC 2026.</b> All rights reserved. Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.
-      All products are sold by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record, who processes payments and handles order-related inquiries and refunds. Powered by PayNow.gg.
+      All products are sold by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record, who processes payments and handles billing queries. Refund requests go to us through the contacts above. Powered by PayNow.gg.
       <a href="https://paynow.gg/legal/terms-of-use" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://paynow.gg/legal/buyer-agreement" target="_blank" rel="noopener">User Agreement</a> · <a href="https://paynow.gg/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
   </div>
 </footer>
@@ -1021,15 +1022,9 @@ a.deal:hover { background: #ff62b3; }
   <div class="drawer__body"><ul class="nav" id="nav"></ul></div>
 </aside>
 
-<aside class="drawer" id="artlist" aria-label="Art to make" aria-hidden="true">
-  <div class="drawer__head"><h2 class="drawer__title">Art to make</h2><button class="x" type="button" data-close aria-label="Close the art list"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="3"><path d="M3 3l10 10M13 3 3 13"/></svg></button></div>
-  <div class="drawer__body">
-    <label class="switch" for="slots-on">Show art slots on the page <input type="checkbox" id="slots-on"></label>
-    <ul class="assets" id="assets"></ul>
-  </div>
-</aside>
 
-<button class="artfab" type="button" id="artfab">Art to make <b id="artn">0</b></button>
+
+
 <div class="toast" id="toast" role="status"><i></i><span id="toast-t"></span></div>
 
 <script>
@@ -1040,10 +1035,7 @@ a.deal:hover { background: #ff62b3; }
   const usd = (n) => n.toFixed(2);
 
   /* ------------------------------------------------------------ art still to make (the owner's list) */
-  const ASSETS = [
-    { id: 'A2', s: 'need', n: 'Link preview image', d: 'What Discord, X and iMessage show when someone pastes store.petsmc.net. Not on the page itself.', z: 'PNG or JPG, 1200 x 630' },
-    { id: 'H', s: 'have', n: 'Already have (used as is)', d: 'The store logo and the paw (the owner\'s, 2026-11-05: header, browser tab, footer, empty cart), every store render in the pixel look (gem packs, Starter and Club gifts, the Founder Cap, rank tags, the three rank bundles, Pet Pass, Pet Club, Club tag), the account\'s person icon, and the menus\' glyph patterns (the page draws them itself).', z: 'textures/branding/, docs/store-renders-20261027/renders/' }
-  ];
+  const ASSETS = [];
 
   /* ------------------------------------------------------------ the sample catalogue (proposed prices from docs/design/monetization.md; the bundles are samples) */
   const PH = (slot, title, size, light) => ({ ph: slot, title, size, light });
@@ -1271,10 +1263,8 @@ a.deal:hover { background: #ff62b3; }
    * Empty or unreachable: the sample, marked SAMPLE.
    * The page shows a percent only, never the money (T-1279, owner Axoh 2026-11-06: a Key All every $500, "it shows % instead of money"). */
   const FEED_URL = 'https://media.petsmc.net/api/store/feed';
-  const FEED_SAMPLE = { goal: { percent: 63.9, reached: 12 }, recent: [
-    { name: 'PixelPaws', item: 'MVP Bundle', min: 3 }, { name: 'Sprinkle', item: '2,500 Gems', min: 11 },
-    { name: 'MintyFox', item: 'Pet Club', min: 26 }, { name: 'NovaBlade', item: 'VIP Rank', min: 48 },
-    { name: 'Bara', item: 'MVP Rank', min: 75 }, { name: 'Okane', item: 'Starter Pack', min: 122 }] };
+  // until the feed answers: an empty goal and no buyers (no made-up names on the open store; PayNow review 2026-11-21)
+  const FEED_SAMPLE = { goal: { percent: 0, reached: 0 }, recent: [] };
   const feed = { data: FEED_SAMPLE, live: false };
   function ago(r) {
     const m = r.at ? Math.max(0, Math.round((Date.now() - new Date(r.at)) / 6e4)) : r.min || 0;
@@ -1283,7 +1273,7 @@ a.deal:hover { background: #ff62b3; }
   function goalHTML() {
     const g = feed.data.goal || {}, pct = Math.max(0, Math.min(100, +g.percent || 0));
     const shown = Math.floor(pct), recent = (feed.data.recent || []).slice(0, 6);   // floor: 100% only when it is really full
-    const badge = `<span class="live${feed.live ? '' : ' is-sample'}"><i></i>${feed.live ? 'LIVE' : 'SAMPLE'}</span>`;
+    const badge = feed.live ? '<span class="live"><i></i>LIVE</span>' : '';
     return `
       <section class="cg" aria-label="Community goal and recent buyers">
         <div class="goal panel">
@@ -1388,9 +1378,11 @@ a.deal:hover { background: #ff62b3; }
     return `
       <div class="lbx__top"><img src="img/lb/${b.id}.png" alt=""><div><h3 class="lbx__name v-${b.v === 'ink' ? 'ink' : b.v}">${esc(b.name)}</h3><p class="lbx__about">${esc(b.about)}</p></div><span class="lbx__upd">${lbAgo()}</span></div>
       <ol class="lbx__rows">${list}</ol>
-      <p class="lbx__note">${lb.live ? 'The same boards as /lb in game, all time.' : 'Sample names and numbers: the live boards come from the game once the server shares them.'} Play on <b class="t-blue">play.petsmc.net</b> to get on them.</p>`;
+      <p class="lbx__note">The same boards as /lb in game, all time. Play on <b class="t-blue">play.petsmc.net</b> to get on them.</p>`;
   }
   function lbHTML() {
+    // the boards show only real numbers: without the game's export (LB_URL) there is no board at all (PayNow review 2026-11-21)
+    if (!lb.live) return '';
     const tabs = LB_BOARDS.map((b, i) => `<button class="lbx__tab" type="button" data-lb="${i}" aria-pressed="${i === lb.i}"><img src="img/lb/${b.id}.png" alt="">${esc(b.name)}<span class="lbx__bar"></span></button>`).join('');
     return `
       <section class="lbx panel" aria-labelledby="lbx-h">
@@ -1459,7 +1451,7 @@ a.deal:hover { background: #ff62b3; }
       ['gem_purple', '<b class="t-purple">600 Gems</b> every month.'],
       ['equip_pink', 'One <b class="t-pink">Club-only cosmetic</b> every month.'],
       ['paw_blue', 'The <b class="t-blue">Club badge</b> and name colour.'],
-      ['check_green', 'Renews every month. <b class="t-green">Cancel any time</b> in your Tebex account.']] }) }
+      ['check_green', 'Renews every month. <b class="t-green">Cancel any time</b> from your PayNow receipt email, or ask us on Discord.']] }) }
   };
   const pickState = {};
   function picker(key) {
@@ -1674,8 +1666,7 @@ a.deal:hover { background: #ff62b3; }
     return `
       <section class="bsec" aria-labelledby="bs-start"><h2 class="ruled plain" id="bs-start">Start here</h2><p class="bsec__sub">For new players: the VIP rank, Gems and a hat to show you were here early.</p>${of('start').map(row).join('')}</section>
       <section class="bsec" aria-labelledby="bs-rank"><h2 class="ruled plain" id="bs-rank">Rank bundles</h2><p class="bsec__sub">A rank and a pile of Gems together, for less than buying them apart.</p><div class="bcards">${of('rank').map(card).join('')}</div></section>
-      <section class="bsec" aria-labelledby="bs-month"><h2 class="ruled plain" id="bs-month">Every month</h2><p class="bsec__sub">A subscription: the Pet Pass, Gems and a new cosmetic each month.</p>${of('month').map(row).join('')}</section>
-      <p class="ranknote">Sample bundles and prices: the real ones are set in the final balancing run. The sale timer on the home tile is a sample too.</p>`;
+      <section class="bsec" aria-labelledby="bs-month"><h2 class="ruled plain" id="bs-month">Every month</h2><p class="bsec__sub">A subscription: the Pet Pass, Gems and a new cosmetic each month.</p>${of('month').map(row).join('')}</section>`;
   }
 
   // on a phone the table shows the perks beside one rank at a time, picked above it (T-1335); MVP, the most popular, first
@@ -1883,12 +1874,14 @@ a.deal:hover { background: #ff62b3; }
   }
   pnPrices();
 
-  /* art list */
-  const need = ASSETS.filter((a) => a.s === 'need').length;
-  $('#artn').textContent = need;
-  $('#assets').innerHTML = ASSETS.map((a) => `<li class="asset"><span class="asset__id ${a.s === 'have' ? 'have' : a.s === 'opt' ? 'opt' : ''}">${a.id}</span><span class="asset__n">${esc(a.n)}</span><span class="asset__d">${esc(a.d)}</span><span class="asset__s">${esc(a.z)}</span></li>`).join('');
-  $('#artfab').addEventListener('click', () => open('artlist'));
-  $('#slots-on').addEventListener('change', (e) => { document.body.classList.toggle('slots', e.target.checked); });
+  /* art list (the preview only: build_live.py takes it out of the live page) */
+  if ($('#artfab')) {
+    const need = ASSETS.filter((a) => a.s === 'need').length;
+    $('#artn').textContent = need;
+    $('#assets').innerHTML = ASSETS.map((a) => `<li class="asset"><span class="asset__id ${a.s === 'have' ? 'have' : a.s === 'opt' ? 'opt' : ''}">${a.id}</span><span class="asset__n">${esc(a.n)}</span><span class="asset__d">${esc(a.d)}</span><span class="asset__s">${esc(a.z)}</span></li>`).join('');
+    $('#artfab').addEventListener('click', () => open('artlist'));
+    $('#slots-on').addEventListener('change', (e) => { document.body.classList.toggle('slots', e.target.checked); });
+  }
 
   /* ip copy */
   $('#ip').addEventListener('click', () => {
