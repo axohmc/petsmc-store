@@ -201,7 +201,7 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
 /* ---------------------------------------------------------------- home: category tiles */
 .tiles {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
-  grid-template-areas: "bundles gems" "bundles ranks" "club club";
+  grid-template-areas: "gems bundles" "gems ranks" "club club";   /* Gems in the big left tile (owner Jake 2026-11-21: "put the gems section where the bundles section currently is") */
 }
 .tile {
   position: relative; display: flex; align-items: flex-start; min-height: 196px; padding: 38px 40px;
@@ -219,16 +219,16 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
   transition: transform .18s; transform-origin: 70% 85%; pointer-events: none; }
 .tile .art img { height: 100%; width: auto; max-width: none; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / .22)); }
 .tile:hover .art { transform: scale(1.06) rotate(-2deg); }
-.tile--bundles { grid-area: bundles; min-height: 436px; }
-.tile--bundles .art { height: 70%; right: 4%; bottom: 4%; }
-.tile--gems { grid-area: gems; }
-.tile--gems .art { height: 104%; right: -2%; bottom: -12%; }
+.tile--bundles { grid-area: bundles; }
+.tile--bundles .art { height: 92%; right: 2%; bottom: -4%; }
+.tile--gems { grid-area: gems; min-height: 436px; }
+.tile--gems .art { height: 76%; right: 0; bottom: 0; }
 .tile--ranks { grid-area: ranks; min-height: 220px; }
 .tile--ranks .art { height: 90%; top: 6%; bottom: auto; right: 3%; align-items: center; }
 .tile--ranks .tile__text { max-width: 46%; }
 .tile--club { grid-area: club; }
 .tile--club .art { height: 118%; right: -4%; bottom: -24%; }
-.tile--club .tile__text, .tile--gems .tile__text { max-width: 52%; }
+.tile--club .tile__text, .tile--bundles .tile__text { max-width: 52%; }
 
 /* countdown tag (white chip over the tile's corner) */
 .timer {
@@ -832,16 +832,16 @@ a.deal:hover { background: #ff62b3; }
   .cartbtn__n { top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; border-width: 2px; }
   /* the home tiles on a phone (T-1335): Bundles and Pet Club full width, Gems and Ranks side by side, all short, the
    * name over the picture so a half-width tile still fits it */
-  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "bundles bundles" "gems ranks" "club club"; gap: 12px; }
+  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "gems gems" "bundles ranks" "club club"; gap: 12px; }
   .tile { padding: 18px 18px; min-height: 140px; box-shadow: 0 6px 0 var(--rim); margin-bottom: 6px; }
-  .tile--bundles { min-height: 170px; }
+  .tile--gems { min-height: 170px; }
   .tile--ranks { min-height: 140px; }
   .tile__title { font-size: 30px; }
   .tile__text, .tile--ranks .tile__text, .tile--club .tile__text, .tile--gems .tile__text { max-width: 60%; }
-  .tile--gems .tile__text, .tile--ranks .tile__text { max-width: 100%; }
-  .tile--gems .tile__title, .tile--ranks .tile__title { font-size: 26px; }
-  .tile--bundles .art { height: 88%; right: 6%; bottom: 6%; }
-  .tile--gems .art { height: 78%; right: -6%; bottom: -10%; }
+  .tile--bundles .tile__text, .tile--ranks .tile__text { max-width: 100%; }
+  .tile--bundles .tile__title, .tile--ranks .tile__title { font-size: 26px; }
+  .tile--gems .art { height: 88%; right: 6%; bottom: 6%; }
+  .tile--bundles .art { height: 78%; right: -6%; bottom: -10%; }
   .tile--ranks .art { height: 58%; top: auto; bottom: 8%; right: 6%; }
   .tile--club .art { height: 120%; right: -2%; bottom: -26%; }
   .timer { font-size: 14px; top: -10px; right: -2px; padding: 5px 8px 3px; }
