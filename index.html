@@ -952,7 +952,7 @@ a.deal:hover { background: #ff62b3; }
 </div>
 <div class="bg" aria-hidden="true"><div class="bg__lights"></div><div class="bg__glyphs"></div></div>
 
-<div class="strip"><b>SAMPLE STORE:</b> proposed packs and prices, nothing can be bought yet.</div>
+<div class="strip"><b>OPENING SOON:</b> checkout runs through PayNow and is in test mode until the store opens.</div>
 
 <div id="deal-slot"></div>
 
@@ -991,13 +991,13 @@ a.deal:hover { background: #ff62b3; }
       <div>
         <h2 class="foot__title">Contact</h2>
         <p>Questions, or a purchase that has not arrived after 20 minutes? Open a ticket on our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>.
-          Refunds, declined cards and subscriptions: <a class="u" href="https://www.tebex.io/support-customer" target="_blank" rel="noopener">Tebex support</a>.</p>
+          Refunds, declined cards and subscriptions: <a class="u" href="https://paynow.gg" target="_blank" rel="noopener">PayNow support</a>.</p>
       </div>
       <a class="foot__dc js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>discord.gg/petsmc</span></a>
     </div>
     <p class="foot__legal"><b>© PetsMC 2026.</b> All rights reserved. Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.
-      This website and its checkout process is operated by our online reseller and Merchant of Record, Tebex Limited, who also handles order-related inquiries and refunds.
-      <a href="https://checkout.tebex.io/terms" target="_blank" rel="noopener">Terms</a> · <a href="https://checkout.tebex.io/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://checkout.tebex.io/impressum" target="_blank" rel="noopener">Impressum</a></p>
+      Payments are processed by our reseller and Merchant of Record, <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, who also handles order-related inquiries and refunds. Powered by PayNow.gg.
+      <a href="https://paynow.gg/legal/terms-of-use" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://paynow.gg/legal/buyer-agreement" target="_blank" rel="noopener">User Agreement</a> · <a href="https://paynow.gg/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
   </div>
 </footer>
 
@@ -1135,6 +1135,61 @@ a.deal:hover { background: #ff62b3; }
       fine: 'Renews every month. Cancel any time.' }
   ];
   BUNDLES.forEach((b) => { ITEM[b.id] = { name: b.name, price: b.price, img: b.src, sub: !!b.sub }; });
+
+  /* ------------------------------------------------------------ PayNow (the store moved from Tebex, owner Jake 2026-11-20).
+   * The browser talks to PayNow's Storefront API directly (a Minecraft store may: docs "Signing Customers In", direct
+   * flow): the username becomes a customer token, the cart becomes a checkout session, PayNow's checkout page takes the
+   * money and the PayNow plugin on the server runs each product's commands. STORE_ID is public (it is sent with every
+   * request). PN maps this page's ids to the PayNow product ids; an id that maps to '' is not on PayNow yet and blocks
+   * checkout with a note. Prices come from PayNow (pricing.price_final) once loaded, so the page never disagrees. */
+  const PAYNOW = {
+    STORE_ID: '627683196783300608',
+    API: 'https://api.paynow.gg',
+    PN: {
+      g1000: '627685036107235328', g2500: '627685363992760320', g5000: '627685559967424512',
+      g13500: '627685728737828864', g28000: '627685910363766784',
+      vip: '627687768394305536', vipp: '627687605391073280', mvp: '627687421894467584',
+      mvpp: '627687156944474112', mvppp: '627686933346123776',
+      'b-start': '627688835723042816', club: '627689483310993408', 'b-club': '627689483310993408',
+      'b-vip': '', 'b-mvp': '', 'b-mvppp': ''
+    }
+  };
+  const pnOn = () => !!PAYNOW.STORE_ID;
+  async function pn(path, { method = 'GET', body = null, token = null } = {}) {
+    const headers = { 'x-paynow-store-id': PAYNOW.STORE_ID };
+    if (body) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = 'Customer ' + token;
+    const r = await fetch(PAYNOW.API + path, { method, headers, body: body ? JSON.stringify(body) : null });
+    const t = await r.text();
+    let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+    if (!r.ok) { const err = new Error((j && j.message) || ('PayNow ' + r.status)); err.status = r.status; throw err; }
+    return j;
+  }
+  // the live prices: every page item whose PayNow product is found takes its final price (tax/region aware)
+  async function pnPrices() {
+    if (!pnOn()) return;
+    try {
+      const list = await pn('/v1/store/products');
+      const byId = Object.fromEntries((list || []).map((p) => [String(p.id), p]));
+      let changed = false;
+      for (const [k, id] of Object.entries(PAYNOW.PN)) {
+        const p = id && byId[id];
+        if (!p || !ITEM[k]) continue;
+        const cents = p.pricing && p.pricing.price_final != null ? p.pricing.price_final : p.price;
+        if (typeof cents === 'number' && Math.abs(ITEM[k].price - cents / 100) > 0.001) { ITEM[k].price = cents / 100; changed = true; }
+      }
+      if (changed) { renderCart(); route(true); }
+    } catch (e) { /* PayNow unreachable: the page keeps its own prices */ }
+  }
+  // the customer token lives for this browser tab only (a static site has no server cookie to hold it)
+  const tok = { get() { try { return sessionStorage.getItem('pm-pn-token'); } catch (e) { return null; } },
+                set(v) { try { v ? sessionStorage.setItem('pm-pn-token', v) : sessionStorage.removeItem('pm-pn-token'); } catch (e) { /* private window */ } } };
+  async function pnLogin(name) {
+    // "minecraft" on a Geyser store: PayNow reads the Bedrock prefix (".") itself and picks Java or Bedrock
+    const j = await pn('/v1/store/customer/auth', { method: 'POST', body: { platform: 'minecraft', id: name } });
+    tok.set(j.customer_token);
+    return j.customer_token;
+  }
 
   /* ------------------------------------------------------------ the menus' glyph patterns (textures/ui-rev3/kit/source/gem.py
    * CARD_GLYPHS and card_fx: a card's mini glyph tiled in a staggered grid, 12 px apart in rows 10 px apart, every other row
@@ -1750,13 +1805,18 @@ a.deal:hover { background: #ff62b3; }
   }
   $('#ed-java').addEventListener('click', () => setEdition('java'));
   $('#ed-bed').addEventListener('click', () => setEdition('bedrock'));
-  $('#login-f').addEventListener('submit', (e) => {
+  $('#login-f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = uname.value.trim();
     const ok = edition === 'java' ? /^[A-Za-z0-9_]{3,16}$/.test(v) : /^[A-Za-z0-9_ ]{3,16}$/.test(v);
     if (!ok) { uerr.textContent = edition === 'java' ? 'A Java username is 3 to 16 letters, numbers or underscores.' : 'Type your Xbox gamertag (3 to 16 characters).'; return; }
     uerr.textContent = '';
-    user = { name: (edition === 'bedrock' ? '.' : '') + v, edition }; store.set('user', user);
+    const name = (edition === 'bedrock' ? '.' : '') + v;
+    if (pnOn()) {
+      try { await pnLogin(name); }
+      catch (err) { uerr.textContent = 'We could not find that player. Check the name and try again.'; return; }
+    }
+    user = { name, edition }; store.set('user', user);
     renderUser(); close();
     if (pending) { const p = pending; pending = null; add(p.id, p.q); } else toast(`Logged in as ${user.name}.`);
   });
@@ -1766,7 +1826,7 @@ a.deal:hover { background: #ff62b3; }
     $('#acct').setAttribute('aria-label', user ? `Logged in as ${user.name}. Log out` : 'Log in');
   }
   $('#acct').addEventListener('click', () => {
-    if (user) { user = null; store.set('user', null); renderUser(); renderCart(); toast('Logged out.'); return; }
+    if (user) { user = null; store.set('user', null); tok.set(null); renderUser(); renderCart(); toast('Logged out.'); return; }
     open('login');
   });
 
@@ -1807,7 +1867,32 @@ a.deal:hover { background: #ff62b3; }
     foot.hidden = false;
   }
   $('#cartbtn').addEventListener('click', () => open('cart'));
-  $('#checkout').addEventListener('click', () => toast('Preview only: Tebex checkout is not connected to this page yet.'));
+  let busy = false;
+  $('#checkout').addEventListener('click', async () => {
+    if (!pnOn()) { toast('Preview only: checkout is not connected to this page yet.'); return; }
+    if (busy || !cart.length) return;
+    if (!user) { open('login'); return; }
+    const missing = cart.filter((l) => !PAYNOW.PN[l.id]);
+    if (missing.length) { toast(`${ITEM[missing[0].id].name} can't be bought yet. Remove it to check out.`); return; }
+    busy = true; $('#checkout').disabled = true; toast('Opening the secure checkout...');
+    // a subscription line is one Pet Club; everything else is a one-time purchase
+    const lines = cart.map((l) => ({ product_id: PAYNOW.PN[l.id], quantity: ITEM[l.id].sub ? 1 : l.q, subscription: !!ITEM[l.id].sub }));
+    const back = location.origin + location.pathname;
+    const go = async () => {
+      let t = tok.get() || await pnLogin(user.name);
+      try { return await pn('/v1/checkouts', { method: 'POST', token: t, body: { lines, return_url: back + '?paid=1', cancel_url: back + '#', auto_redirect: true } }); }
+      catch (err) { if (err.status !== 401 && err.status !== 403) throw err; t = await pnLogin(user.name); return pn('/v1/checkouts', { method: 'POST', token: t, body: { lines, return_url: back + '?paid=1', cancel_url: back + '#', auto_redirect: true } }); }
+    };
+    try { const s = await go(); location.assign(s.url); }
+    catch (err) { toast('Checkout failed: ' + err.message); busy = false; $('#checkout').disabled = false; }
+  });
+  // back from PayNow after paying: empty the cart and say so
+  if (new URLSearchParams(location.search).get('paid') === '1') {
+    cart = []; store.set('cart', cart);
+    history.replaceState(null, '', location.pathname + location.hash);
+    setTimeout(() => toast('Thank you! Your purchase is on its way to you in game.'), 300);
+  }
+  pnPrices();
 
   /* art list */
   const need = ASSETS.filter((a) => a.s === 'need').length;
