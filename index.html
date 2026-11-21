@@ -940,16 +940,6 @@ a.deal:hover { background: #ff62b3; }
 </style>
 </head>
 <body>
-<div class="gate" id="gate" hidden>
-  <form class="gate__card panel" id="gateForm" autocomplete="off">
-    <img class="gate__logo" src="img/logo.webp" alt="PetsMC">
-    <p class="gate__text">The store opens very soon. Got the password?</p>
-    <label class="field"><span class="sr">Password</span><input id="gatePass" type="password" placeholder="Password" autocomplete="off"></label>
-    <p class="gate__err" id="gateErr" hidden>That is not it. Try again.</p>
-    <button class="btn btn--block c-green" type="submit"><span>Enter</span></button>
-    <p class="gate__ip">Meanwhile, come play: <b>play.petsmc.net</b></p>
-  </form>
-</div>
 <div class="bg" aria-hidden="true"><div class="bg__lights"></div><div class="bg__glyphs"></div></div>
 
 <div class="strip"><b>OPENING SOON:</b> checkout runs through PayNow and is in test mode until the store opens.</div>
@@ -1922,32 +1912,6 @@ a.deal:hover { background: #ff62b3; }
   onlineLoad(); setInterval(onlineLoad, 60000);
   discordLoad();
   setInterval(() => { const u = $('.lbx__upd'); if (u) u.textContent = lbAgo(); }, 30000);
-})();
-</script>
-<script>
-/* the coming-soon gate (not security: it keeps a passer-by out until launch). The live store's hash and key. */
-(() => {
-  const HASH = 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3', KEY = 'pm.gate';
-  const gate = document.getElementById('gate');
-  let ok = false;
-  try { ok = JSON.parse(localStorage.getItem(KEY)) === HASH; } catch (e) { ok = false; }
-  if (ok) return;
-  gate.hidden = false; document.body.classList.add('locked');
-  setTimeout(() => document.getElementById('gatePass').focus(), 60);
-  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  document.getElementById('gateForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const v = document.getElementById('gatePass').value.trim();
-    let h = '';
-    try { h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); } catch (err) { h = ''; }
-    if (h === HASH) {
-      try { localStorage.setItem(KEY, JSON.stringify(h)); } catch (err) { /* private window */ }
-      gate.hidden = true; document.body.classList.remove('locked'); return;
-    }
-    document.getElementById('gateErr').hidden = false;
-    gate.classList.remove('shake'); void gate.offsetWidth; gate.classList.add('shake');
-    document.getElementById('gatePass').select();
-  });
 })();
 </script>
 </body>
