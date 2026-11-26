@@ -1008,15 +1008,13 @@ a.deal:hover { background: #ff62b3; }
     <div class="foot__row">
       <div>
         <h2 class="foot__title">Contact</h2>
-        <p>Need help with an order, refund, or items not delivered within 20 minutes? Open a support ticket in our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>
-          or email <a class="u" href="mailto:support@petsmc.net">support@petsmc.net</a>.
-          For payment charges, receipts, or card issues, contact <a class="u" href="mailto:support@paynow.gg">PayNow support</a>.</p>
+        <p>Questions about the PetsMC store? Open a support ticket in our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>
+          or email <a class="u" href="mailto:support@petsmc.net">support@petsmc.net</a>.</p>
       </div>
       <a class="foot__dc js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>discord.gg/petsmc</span></a>
     </div>
     <p class="foot__legal"><b>© PetsMC 2026.</b> All rights reserved. Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.
-      Payments and billing inquiries are processed by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record. Refund inquiries are handled by PetsMC via the contact options above. Powered by PayNow.gg.
-      <a href="https://paynow.gg/legal/terms-of-use" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://paynow.gg/legal/buyer-agreement" target="_blank" rel="noopener">User Agreement</a> · <a href="https://paynow.gg/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
+      Online checkout is currently being configured and will open soon.</p>
   </div>
 </footer>
 
@@ -1955,7 +1953,7 @@ a.deal:hover { background: #ff62b3; }
   }
   $('#checkout').addEventListener('click', async () => {
     if (!storefrontReady()) {
-      toast('Checkout is unavailable in preview mode.');
+      toast('Checkout is coming soon — our new store is being set up.');
       return;
     }
     if (checkoutInFlight || cart.length === 0) return;
