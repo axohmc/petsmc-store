@@ -179,7 +179,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .dcbtn__k { display: flex; align-items: center; gap: 6px; color: var(--ink-3); font: 800 13px/1.1 var(--f-body); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
 .dcbtn__k i { width: 8px; height: 8px; border-radius: 50%; background: #4ddc1e; box-shadow: 0 0 0 0 rgb(77 220 30 / .6); animation: live 1.6s infinite; }
 .dcbtn__v { display: block; color: var(--ink); font: 400 20px/1.15 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
-/* online now (T-1253, owner: "a online now (like oneblockmc.net)"): the server's player count under the IP, read every minute */
+/* online now (T-1253): live server player count pill displayed beneath the IP, refreshed every minute */
 .online { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 4px; border-radius: 999px; background: #e9fbe3;
   border: 2px solid #c8f2b8; color: #2b9a1f; font: 900 13px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; }
 .online b { font: 400 16px/1 var(--f-display); letter-spacing: .02em; color: #23801a; }
@@ -201,7 +201,10 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
 /* ---------------------------------------------------------------- home: category tiles */
 .tiles {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
-  grid-template-areas: "gems bundles" "gems ranks" "club club";   /* Gems in the big left tile (owner Jake 2026-11-21: "put the gems section where the bundles section currently is") */
+  grid-template-areas:
+    "gems bundles"
+    "gems ranks"
+    "club club";
 }
 .tile {
   position: relative; display: flex; align-items: flex-start; min-height: 196px; padding: 38px 40px;
@@ -220,15 +223,27 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
 .tile .art img { height: 100%; width: auto; max-width: none; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / .22)); }
 .tile:hover .art { transform: scale(1.06) rotate(-2deg); }
 .tile--bundles { grid-area: bundles; }
-.tile--bundles .art { height: 92%; right: 2%; bottom: -4%; }
-.tile--gems { grid-area: gems; min-height: 436px; }
-.tile--gems .art { height: 76%; right: 0; bottom: 0; }
+.tile--bundles .art {
+  height: 92%;
+  right: 2%;
+  bottom: -4%;
+}
+.tile--gems {
+  grid-area: gems;
+  min-height: 436px;
+}
+.tile--gems .art {
+  height: 76%;
+  right: 0;
+  bottom: 0;
+}
 .tile--ranks { grid-area: ranks; min-height: 220px; }
 .tile--ranks .art { height: 90%; top: 6%; bottom: auto; right: 3%; align-items: center; }
 .tile--ranks .tile__text { max-width: 46%; }
 .tile--club { grid-area: club; }
 .tile--club .art { height: 118%; right: -4%; bottom: -24%; }
-.tile--club .tile__text, .tile--bundles .tile__text { max-width: 52%; }
+.tile--bundles .tile__text,
+.tile--club .tile__text { max-width: 52%; }
 
 /* countdown tag (white chip over the tile's corner) */
 .timer {
@@ -320,7 +335,7 @@ a.deal:hover { background: #ff62b3; }
 
 /* ---------------------------------------------------------------- the community goal and the recent buyers (T-1253, owner
  * 2026-11-06 13:46: "make a community goal system like what other servers do ... its a keyall for every x spent", "show recent
- * purchase's skins (in a little thing below the main offers)"): Tebex stores' Community Goal module, a bar to the next Key All */
+ * purchase's skins (in a little thing below the main offers)"): Community Goal module, a bar to the next Key All */
 .cg { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
 .goal { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 22px 24px; }
 .goal__top { display: flex; align-items: center; gap: 14px; }
@@ -698,7 +713,7 @@ a.deal:hover { background: #ff62b3; }
 
 /* ---------------------------------------------------------------- footer */
 /* the footer: contact and copyright only (owner 2026-11-06, T-1253: "get rid of all of the bottom text except for contact and
- * copyright"); the copyright line keeps the two legal sentences the store must carry (Mojang's, Tebex's) */
+ * copyright"); the copyright line keeps the two legal sentences the store must carry (Mojang's, PayNow's) */
 .foot { border-top: 2px solid var(--line); background: var(--panel); padding-block: 34px 26px; }
 .foot__row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 22px; border-bottom: 2px solid var(--line); }
 .foot__title { margin-bottom: 8px; color: var(--ink); font: 400 24px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
@@ -832,16 +847,30 @@ a.deal:hover { background: #ff62b3; }
   .cartbtn__n { top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 5px; font-size: 12px; border-width: 2px; }
   /* the home tiles on a phone (T-1335): Bundles and Pet Club full width, Gems and Ranks side by side, all short, the
    * name over the picture so a half-width tile still fits it */
-  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "gems gems" "bundles ranks" "club club"; gap: 12px; }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "gems gems" "bundles ranks" "club club";
+    gap: 12px;
+  }
   .tile { padding: 18px 18px; min-height: 140px; box-shadow: 0 6px 0 var(--rim); margin-bottom: 6px; }
   .tile--gems { min-height: 170px; }
   .tile--ranks { min-height: 140px; }
   .tile__title { font-size: 30px; }
   .tile__text, .tile--ranks .tile__text, .tile--club .tile__text, .tile--gems .tile__text { max-width: 60%; }
-  .tile--bundles .tile__text, .tile--ranks .tile__text { max-width: 100%; }
-  .tile--bundles .tile__title, .tile--ranks .tile__title { font-size: 26px; }
-  .tile--gems .art { height: 88%; right: 6%; bottom: 6%; }
-  .tile--bundles .art { height: 78%; right: -6%; bottom: -10%; }
+  .tile--ranks .tile__text,
+  .tile--bundles .tile__text { max-width: 100%; }
+  .tile--ranks .tile__title,
+  .tile--bundles .tile__title { font-size: 26px; }
+  .tile--gems .art {
+    height: 88%;
+    right: 6%;
+    bottom: 6%;
+  }
+  .tile--bundles .art {
+    height: 78%;
+    right: -6%;
+    bottom: -10%;
+  }
   .tile--ranks .art { height: 58%; top: auto; bottom: 8%; right: 6%; }
   .tile--club .art { height: 120%; right: -2%; bottom: -26%; }
   .timer { font-size: 14px; top: -10px; right: -2px; padding: 5px 8px 3px; }
@@ -979,14 +1008,14 @@ a.deal:hover { background: #ff62b3; }
     <div class="foot__row">
       <div>
         <h2 class="foot__title">Contact</h2>
-        <p>Questions, refund requests, or a purchase that has not arrived after 20 minutes? Contact us: open a ticket on our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>
-          or email <a class="u" href="mailto:jakejxkebuisness@gmail.com">jakejxkebuisness@gmail.com</a>.
-          Billing questions (charges, receipts, declined cards): <a class="u" href="mailto:support@paynow.gg">PayNow support</a>.</p>
+        <p>Need help with an order, refund, or items not delivered within 20 minutes? Open a support ticket in our <a class="u js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener">Discord</a>
+          or email <a class="u" href="mailto:support@petsmc.net">support@petsmc.net</a>.
+          For payment charges, receipts, or card issues, contact <a class="u" href="mailto:support@paynow.gg">PayNow support</a>.</p>
       </div>
       <a class="foot__dc js-discord" href="https://discord.gg/petsmc" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>discord.gg/petsmc</span></a>
     </div>
     <p class="foot__legal"><b>© PetsMC 2026.</b> All rights reserved. Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.
-      All products are sold by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record, who processes payments and handles billing queries. Refund requests go to us through the contacts above. Powered by PayNow.gg.
+      Payments and billing inquiries are processed by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record. Refund inquiries are handled by PetsMC via the contact options above. Powered by PayNow.gg.
       <a href="https://paynow.gg/legal/terms-of-use" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://paynow.gg/legal/buyer-agreement" target="_blank" rel="noopener">User Agreement</a> · <a href="https://paynow.gg/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
   </div>
 </footer>
@@ -1117,59 +1146,98 @@ a.deal:hover { background: #ff62b3; }
   ];
   BUNDLES.forEach((b) => { ITEM[b.id] = { name: b.name, price: b.price, img: b.src, sub: !!b.sub }; });
 
-  /* ------------------------------------------------------------ PayNow (the store moved from Tebex, owner Jake 2026-11-20).
-   * The browser talks to PayNow's Storefront API directly (a Minecraft store may: docs "Signing Customers In", direct
-   * flow): the username becomes a customer token, the cart becomes a checkout session, PayNow's checkout page takes the
-   * money and the PayNow plugin on the server runs each product's commands. STORE_ID is public (it is sent with every
-   * request). PN maps this page's ids to the PayNow product ids; an id that maps to '' is not on PayNow yet and blocks
-   * checkout with a note. Prices come from PayNow (pricing.price_final) once loaded, so the page never disagrees. */
-  const PAYNOW = {
-    STORE_ID: '627683196783300608',
-    API: 'https://api.paynow.gg',
-    PN: {
-      g1000: '627685036107235328', g2500: '627685363992760320', g5000: '627685559967424512',
-      g13500: '627685728737828864', g28000: '627685910363766784',
-      vip: '627687768394305536', vipp: '627687605391073280', mvp: '627687421894467584',
-      mvpp: '627687156944474112', mvppp: '627686933346123776',
-      'b-start': '627688835723042816', club: '627689483310993408', 'b-club': '627689483310993408',
-      'b-vip': '627999987527061504', 'b-mvp': '628000481075007488', 'b-mvppp': '628000993732206592'
-    }
+  /* ------------------------------------------------------------ PayNow Storefront API client */
+  const STOREFRONT_CFG = {
+    storeId: '627683196783300608',
+    baseUrl: 'https://api.paynow.gg',
+    productIds: {
+      g1000: '627685036107235328',
+      g2500: '627685363992760320',
+      g5000: '627685559967424512',
+      g13500: '627685728737828864',
+      g28000: '627685910363766784',
+      vip: '627687768394305536',
+      vipp: '627687605391073280',
+      mvp: '627687421894467584',
+      mvpp: '627687156944474112',
+      mvppp: '627686933346123776',
+      'b-start': '627688835723042816',
+      club: '627689483310993408',
+      'b-club': '627689483310993408',
+      'b-vip': '627999987527061504',
+      'b-mvp': '628000481075007488',
+      'b-mvppp': '628000993732206592',
+    },
   };
-  const pnOn = () => !!PAYNOW.STORE_ID;
-  async function pn(path, { method = 'GET', body = null, token = null } = {}) {
-    const headers = { 'x-paynow-store-id': PAYNOW.STORE_ID };
-    if (body) headers['Content-Type'] = 'application/json';
-    if (token) headers.Authorization = 'Customer ' + token;
-    const r = await fetch(PAYNOW.API + path, { method, headers, body: body ? JSON.stringify(body) : null });
-    const t = await r.text();
-    let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
-    if (!r.ok) { const err = new Error((j && j.message) || ('PayNow ' + r.status)); err.status = r.status; throw err; }
-    return j;
-  }
-  // the live prices: every page item whose PayNow product is found takes its final price (tax/region aware)
-  async function pnPrices() {
-    if (!pnOn()) return;
-    try {
-      const list = await pn('/v1/store/products');
-      const byId = Object.fromEntries((list || []).map((p) => [String(p.id), p]));
-      let changed = false;
-      for (const [k, id] of Object.entries(PAYNOW.PN)) {
-        const p = id && byId[id];
-        if (!p || !ITEM[k]) continue;
-        const cents = p.pricing && p.pricing.price_final != null ? p.pricing.price_final : p.price;
-        if (typeof cents === 'number' && Math.abs(ITEM[k].price - cents / 100) > 0.001) { ITEM[k].price = cents / 100; changed = true; }
+  const storefrontReady = () => Boolean(STOREFRONT_CFG.storeId);
+  const customerToken = {
+    read() {
+      try { return sessionStorage.getItem('pm-pn-token'); } catch { return null; }
+    },
+    write(value) {
+      try {
+        if (value) sessionStorage.setItem('pm-pn-token', value);
+        else sessionStorage.removeItem('pm-pn-token');
+      } catch {
+        /* ignore storage restrictions */
       }
-      if (changed) { renderCart(); route(true); }
-    } catch (e) { /* PayNow unreachable: the page keeps its own prices */ }
+    },
+  };
+  async function storefrontRequest(endpoint, options = {}) {
+    const { method = 'GET', payload = null, authToken = null } = options;
+    const reqHeaders = { 'x-paynow-store-id': STOREFRONT_CFG.storeId };
+    if (payload !== null) reqHeaders['Content-Type'] = 'application/json';
+    if (authToken) reqHeaders.Authorization = `Customer ${authToken}`;
+    const res = await fetch(`${STOREFRONT_CFG.baseUrl}${endpoint}`, {
+      method,
+      headers: reqHeaders,
+      body: payload !== null ? JSON.stringify(payload) : null,
+    });
+    const raw = await res.text();
+    let parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch { parsed = null; }
+    }
+    if (!res.ok) {
+      const failure = new Error((parsed && parsed.message) || `PayNow HTTP ${res.status}`);
+      failure.status = res.status;
+      throw failure;
+    }
+    return parsed;
   }
-  // the customer token lives for this browser tab only (a static site has no server cookie to hold it)
-  const tok = { get() { try { return sessionStorage.getItem('pm-pn-token'); } catch (e) { return null; } },
-                set(v) { try { v ? sessionStorage.setItem('pm-pn-token', v) : sessionStorage.removeItem('pm-pn-token'); } catch (e) { /* private window */ } } };
-  async function pnLogin(name) {
-    // "minecraft" on a Geyser store: PayNow reads the Bedrock prefix (".") itself and picks Java or Bedrock
-    const j = await pn('/v1/store/customer/auth', { method: 'POST', body: { platform: 'minecraft', id: name } });
-    tok.set(j.customer_token);
-    return j.customer_token;
+  async function authenticateCustomer(playerName) {
+    const data = await storefrontRequest('/v1/store/customer/auth', {
+      method: 'POST',
+      payload: { platform: 'minecraft', id: playerName },
+    });
+    customerToken.write(data.customer_token);
+    return data.customer_token;
+  }
+  async function syncCatalogPrices() {
+    if (!storefrontReady()) return;
+    try {
+      const products = (await storefrontRequest('/v1/store/products')) || [];
+      const catalogIndex = new Map(products.map((entry) => [String(entry.id), entry]));
+      let dirty = false;
+      for (const [sku, remoteId] of Object.entries(STOREFRONT_CFG.productIds)) {
+        const entry = remoteId ? catalogIndex.get(remoteId) : null;
+        if (!entry || !ITEM[sku]) continue;
+        const unitCents = entry.pricing?.price_final ?? entry.price;
+        if (typeof unitCents === 'number') {
+          const dollars = unitCents / 100;
+          if (Math.abs(ITEM[sku].price - dollars) > 0.001) {
+            ITEM[sku].price = dollars;
+            dirty = true;
+          }
+        }
+      }
+      if (dirty) {
+        renderCart();
+        route(true);
+      }
+    } catch {
+      /* fall back to bundled prices when storefront API is offline */
+    }
   }
 
   /* ------------------------------------------------------------ the menus' glyph patterns (textures/ui-rev3/kit/source/gem.py
@@ -1257,13 +1325,13 @@ a.deal:hover { background: #ff62b3; }
 
 
   /* ------------------------------------------------------------ the community goal and the recent buyers (T-1253). One JSON
-   * file the store reads every minute (FEED_URL, T-1286: PetsCelebrations posts it to the creator site), the goal and Tebex's payments:
+   * file the store reads every minute (FEED_URL, T-1286: PetsCelebrations posts it to the creator site), the goal and recent store purchases:
    *   { "updated": "2026-11-06T20:00:00Z", "goal": { "percent": 63.9, "reached": 12 },
    *     "recent": [ { "name": "Steve", "item": "MVP Bundle", "at": "2026-11-06T19:58:00Z" } ] }
    * Empty or unreachable: the sample, marked SAMPLE.
    * The page shows a percent only, never the money (T-1279, owner Axoh 2026-11-06: a Key All every $500, "it shows % instead of money"). */
   const FEED_URL = 'https://media.petsmc.net/api/store/feed';
-  // until the feed answers: an empty goal and no buyers (no made-up names on the open store; PayNow review 2026-11-21)
+  /* Default empty community goal state prior to feed hydration */
   const FEED_SAMPLE = { goal: { percent: 0, reached: 0 }, recent: [] };
   const feed = { data: FEED_SAMPLE, live: false };
   function ago(r) {
@@ -1306,7 +1374,7 @@ a.deal:hover { background: #ff62b3; }
     if (box) { box.outerHTML = goalHTML(); goalFill(); }
   }
 
-  /* online now (T-1253, like oneblockmc.net): the server's own status, read in the browser from mcstatus.io every minute */
+  /* online now (T-1253): live server status polled from mcstatus.io every minute */
   const STATUS_URL = 'https://api.mcstatus.io/v2/status/java/play.petsmc.net';
   async function onlineLoad() {
     const pill = $('#online');
@@ -1344,9 +1412,9 @@ a.deal:hover { background: #ff62b3; }
   ];
   const LB_SAMPLE = {
     'trainer-level': [['Axoh', 87], ['PixelPaws', 81], ['Bara', 76], ['MintyFox', 72], ['Okane', 69]],
-    'richest': [['PixelPaws', 48120000], ['Axoh', 31900000], ['Sprinkle', 22450000], ['MintyFox', 9870000], ['Jake', 7310000]],
+    'richest': [['PixelPaws', 48120000], ['Axoh', 31900000], ['Sprinkle', 22450000], ['MintyFox', 9870000], ['NovaBlade', 7310000]],
     'most-kills': [['Bara', 182430], ['NovaBlade', 141209], ['Axoh', 98114], ['PixelPaws', 76540], ['Okane', 51002]],
-    'top-pet-level': [['MintyFox', 100], ['Axoh', 98], ['Sprinkle', 94], ['Bara', 91], ['Jake', 88]],
+    'top-pet-level': [['MintyFox', 100], ['Axoh', 98], ['Sprinkle', 94], ['Bara', 91], ['Okane', 88]],
     'neon-pets': [['Sprinkle', 214], ['PixelPaws', 187], ['MintyFox', 140], ['Axoh', 133], ['NovaBlade', 97]],
     'best-wave': [['NovaBlade', 62], ['Bara', 58], ['Axoh', 55], ['Okane', 49], ['PixelPaws', 47]]
   };
@@ -1378,10 +1446,10 @@ a.deal:hover { background: #ff62b3; }
     return `
       <div class="lbx__top"><img src="img/lb/${b.id}.png" alt=""><div><h3 class="lbx__name v-${b.v === 'ink' ? 'ink' : b.v}">${esc(b.name)}</h3><p class="lbx__about">${esc(b.about)}</p></div><span class="lbx__upd">${lbAgo()}</span></div>
       <ol class="lbx__rows">${list}</ol>
-      <p class="lbx__note">The same boards as /lb in game, all time. Play on <b class="t-blue">play.petsmc.net</b> to get on them.</p>`;
+      <p class="lbx__note">Matches the live /lb boards in game. Join <b class="t-blue">play.petsmc.net</b> to climb the rankings.</p>`;
   }
   function lbHTML() {
-    // the boards show only real numbers: without the game's export (LB_URL) there is no board at all (PayNow review 2026-11-21)
+    /* Render leaderboards only when backed by live server data */
     if (!lb.live) return '';
     const tabs = LB_BOARDS.map((b, i) => `<button class="lbx__tab" type="button" data-lb="${i}" aria-pressed="${i === lb.i}"><img src="img/lb/${b.id}.png" alt="">${esc(b.name)}<span class="lbx__bar"></span></button>`).join('');
     return `
@@ -1451,7 +1519,7 @@ a.deal:hover { background: #ff62b3; }
       ['gem_purple', '<b class="t-purple">600 Gems</b> every month.'],
       ['equip_pink', 'One <b class="t-pink">Club-only cosmetic</b> every month.'],
       ['paw_blue', 'The <b class="t-blue">Club badge</b> and name colour.'],
-      ['check_green', 'Renews every month. <b class="t-green">Cancel any time</b> from your PayNow receipt email, or ask us on Discord.']] }) }
+      ['check_green', 'Billed monthly. <b class="t-green">Cancel anytime</b> using your PayNow receipt link or via Discord support.']] }) }
   };
   const pickState = {};
   function picker(key) {
@@ -1666,7 +1734,7 @@ a.deal:hover { background: #ff62b3; }
     return `
       <section class="bsec" aria-labelledby="bs-start"><h2 class="ruled plain" id="bs-start">Start here</h2><p class="bsec__sub">For new players: the VIP rank, Gems and a hat to show you were here early.</p>${of('start').map(row).join('')}</section>
       <section class="bsec" aria-labelledby="bs-rank"><h2 class="ruled plain" id="bs-rank">Rank bundles</h2><p class="bsec__sub">A rank and a pile of Gems together, for less than buying them apart.</p><div class="bcards">${of('rank').map(card).join('')}</div></section>
-      <section class="bsec" aria-labelledby="bs-month"><h2 class="ruled plain" id="bs-month">Every month</h2><p class="bsec__sub">A subscription: the Pet Pass, Gems and a new cosmetic each month.</p>${of('month').map(row).join('')}</section>`;
+      <section class="bsec" aria-labelledby="bs-month"><h2 class="ruled plain" id="bs-month">Every month</h2><p class="bsec__sub">Monthly membership including the Pet Pass, Gems, and an exclusive cosmetic drop.</p>${of('month').map(row).join('')}</section>`;
   }
 
   // on a phone the table shows the perks beside one rank at a time, picked above it (T-1335); MVP, the most popular, first
@@ -1785,18 +1853,23 @@ a.deal:hover { background: #ff62b3; }
   }
   $('#ed-java').addEventListener('click', () => setEdition('java'));
   $('#ed-bed').addEventListener('click', () => setEdition('bedrock'));
-  $('#login-f').addEventListener('submit', async (e) => {
-    e.preventDefault();
+  $('#login-f').addEventListener('submit', async (evt) => {
+    evt.preventDefault();
     const v = uname.value.trim();
     const ok = edition === 'java' ? /^[A-Za-z0-9_]{3,16}$/.test(v) : /^[A-Za-z0-9_ ]{3,16}$/.test(v);
     if (!ok) { uerr.textContent = edition === 'java' ? 'A Java username is 3 to 16 letters, numbers or underscores.' : 'Type your Xbox gamertag (3 to 16 characters).'; return; }
     uerr.textContent = '';
-    const name = (edition === 'bedrock' ? '.' : '') + v;
-    if (pnOn()) {
-      try { await pnLogin(name); }
-      catch (err) { uerr.textContent = 'We could not find that player. Check the name and try again.'; return; }
+    const resolvedName = edition === 'bedrock' ? `.${v}` : v;
+    if (storefrontReady()) {
+      try {
+        await authenticateCustomer(resolvedName);
+      } catch {
+        uerr.textContent = 'Player lookup failed. Double-check the username and try again.';
+        return;
+      }
     }
-    user = { name, edition }; store.set('user', user);
+    user = { name: resolvedName, edition };
+    store.set('user', user);
     renderUser(); close();
     if (pending) { const p = pending; pending = null; add(p.id, p.q); } else toast(`Logged in as ${user.name}.`);
   });
@@ -1806,7 +1879,15 @@ a.deal:hover { background: #ff62b3; }
     $('#acct').setAttribute('aria-label', user ? `Logged in as ${user.name}. Log out` : 'Log in');
   }
   $('#acct').addEventListener('click', () => {
-    if (user) { user = null; store.set('user', null); tok.set(null); renderUser(); renderCart(); toast('Logged out.'); return; }
+    if (user) {
+      user = null;
+      store.set('user', null);
+      customerToken.write(null);
+      renderUser();
+      renderCart();
+      toast('Logged out.');
+      return;
+    }
     open('login');
   });
 
@@ -1847,40 +1928,86 @@ a.deal:hover { background: #ff62b3; }
     foot.hidden = false;
   }
   $('#cartbtn').addEventListener('click', () => open('cart'));
-  let busy = false;
-  $('#checkout').addEventListener('click', async () => {
-    if (!pnOn()) { toast('Preview only: checkout is not connected to this page yet.'); return; }
-    if (busy || !cart.length) return;
-    if (!user) { open('login'); return; }
-    const missing = cart.filter((l) => !PAYNOW.PN[l.id]);
-    if (missing.length) { toast(`${ITEM[missing[0].id].name} can't be bought yet. Remove it to check out.`); return; }
-    busy = true; $('#checkout').disabled = true; toast('Opening the secure checkout...');
-    // a subscription line is one Pet Club; everything else is a one-time purchase
-    const lines = cart.map((l) => ({ product_id: PAYNOW.PN[l.id], quantity: ITEM[l.id].sub ? 1 : l.q, subscription: !!ITEM[l.id].sub }));
-    const back = location.origin + location.pathname;
-    const go = async () => {
-      let t = tok.get() || await pnLogin(user.name);
-      try { return await pn('/v1/checkouts', { method: 'POST', token: t, body: { lines, return_url: back + '?paid=1', cancel_url: back + '#', auto_redirect: true } }); }
-      catch (err) { if (err.status !== 401 && err.status !== 403) throw err; t = await pnLogin(user.name); return pn('/v1/checkouts', { method: 'POST', token: t, body: { lines, return_url: back + '?paid=1', cancel_url: back + '#', auto_redirect: true } }); }
+  let checkoutInFlight = false;
+  async function createCheckoutSession(lineItems, baseUrl) {
+    const requestBody = {
+      lines: lineItems,
+      return_url: `${baseUrl}?paid=1`,
+      cancel_url: `${baseUrl}#`,
+      auto_redirect: true,
     };
-    try { const s = await go(); location.assign(s.url); }
-    catch (err) { toast('Checkout failed: ' + err.message); busy = false; $('#checkout').disabled = false; }
-  });
-  // back from PayNow after paying: empty the cart and say so
-  if (new URLSearchParams(location.search).get('paid') === '1') {
-    cart = []; store.set('cart', cart);
-    history.replaceState(null, '', location.pathname + location.hash);
-    setTimeout(() => toast('Thank you! Your purchase is on its way to you in game.'), 300);
+    const token = customerToken.read() || (await authenticateCustomer(user.name));
+    try {
+      return await storefrontRequest('/v1/checkouts', {
+        method: 'POST',
+        authToken: token,
+        payload: requestBody,
+      });
+    } catch (err) {
+      if (err.status !== 401 && err.status !== 403) throw err;
+      const freshToken = await authenticateCustomer(user.name);
+      return storefrontRequest('/v1/checkouts', {
+        method: 'POST',
+        authToken: freshToken,
+        payload: requestBody,
+      });
+    }
   }
-  pnPrices();
+  $('#checkout').addEventListener('click', async () => {
+    if (!storefrontReady()) {
+      toast('Checkout is unavailable in preview mode.');
+      return;
+    }
+    if (checkoutInFlight || cart.length === 0) return;
+    if (!user) {
+      open('login');
+      return;
+    }
+    const unavailable = cart.find((entry) => !STOREFRONT_CFG.productIds[entry.id]);
+    if (unavailable) {
+      toast(`${ITEM[unavailable.id].name} is not currently available for checkout. Remove it to continue.`);
+      return;
+    }
+    checkoutInFlight = true;
+    $('#checkout').disabled = true;
+    toast('Redirecting to secure checkout...');
+    const lineItems = cart.map((entry) => ({
+      product_id: STOREFRONT_CFG.productIds[entry.id],
+      quantity: ITEM[entry.id].sub ? 1 : entry.q,
+      subscription: Boolean(ITEM[entry.id].sub),
+    }));
+    const returnBase = `${location.origin}${location.pathname}`;
+    try {
+      const session = await createCheckoutSession(lineItems, returnBase);
+      location.assign(session.url);
+    } catch (err) {
+      toast(`Checkout error: ${err.message}`);
+      checkoutInFlight = false;
+      $('#checkout').disabled = false;
+    }
+  });
+  /* Clear local cart after returning from completed PayNow checkout */
+  if (new URLSearchParams(location.search).get('paid') === '1') {
+    cart = [];
+    store.set('cart', cart);
+    history.replaceState(null, '', `${location.pathname}${location.hash}`);
+    setTimeout(() => toast('Thank you for your order! Your items will arrive in game shortly.'), 300);
+  }
+  syncCatalogPrices();
 
-  /* art list (the preview only: build_live.py takes it out of the live page) */
-  if ($('#artfab')) {
-    const need = ASSETS.filter((a) => a.s === 'need').length;
-    $('#artn').textContent = need;
-    $('#assets').innerHTML = ASSETS.map((a) => `<li class="asset"><span class="asset__id ${a.s === 'have' ? 'have' : a.s === 'opt' ? 'opt' : ''}">${a.id}</span><span class="asset__n">${esc(a.n)}</span><span class="asset__d">${esc(a.d)}</span><span class="asset__s">${esc(a.z)}</span></li>`).join('');
-    $('#artfab').addEventListener('click', () => open('artlist'));
-    $('#slots-on').addEventListener('change', (e) => { document.body.classList.toggle('slots', e.target.checked); });
+  /* Preview-only art slot inspector */
+  const artTrigger = $('#artfab');
+  if (artTrigger) {
+    const missingCount = ASSETS.filter((entry) => entry.s === 'need').length;
+    $('#artn').textContent = missingCount;
+    $('#assets').innerHTML = ASSETS.map((entry) => {
+      const statusClass = entry.s === 'have' ? 'have' : entry.s === 'opt' ? 'opt' : '';
+      return `<li class="asset"><span class="asset__id ${statusClass}">${entry.id}</span><span class="asset__n">${esc(entry.n)}</span><span class="asset__d">${esc(entry.d)}</span><span class="asset__s">${esc(entry.z)}</span></li>`;
+    }).join('');
+    artTrigger.addEventListener('click', () => open('artlist'));
+    $('#slots-on').addEventListener('change', (evt) => {
+      document.body.classList.toggle('slots', evt.target.checked);
+    });
   }
 
   /* ip copy */
