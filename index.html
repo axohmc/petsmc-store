@@ -1935,7 +1935,7 @@ a.deal:hover { background: #ff62b3; }
   async function createCheckoutSession(lineItems, baseUrl) {
     const requestBody = {
       lines: lineItems,
-      return_url: `${baseUrl}?paid=1`,
+      return_url: `${baseUrl}?checkout=returned`,
       cancel_url: `${baseUrl}#`,
       auto_redirect: true,
     };
@@ -1989,12 +1989,18 @@ a.deal:hover { background: #ff62b3; }
       $('#checkout').disabled = false;
     }
   });
-  /* Clear local cart after returning from completed PayNow checkout */
-  if (new URLSearchParams(location.search).get('paid') === '1') {
-    cart = [];
-    store.set('cart', cart);
-    history.replaceState(null, '', `${location.pathname}${location.hash}`);
-    setTimeout(() => toast('Thank you for your order! Your items will arrive in game shortly.'), 300);
+  /* Return markers are notifications only; this page cannot verify payment status. */
+  const returnParams = new URLSearchParams(location.search);
+  const returnedFromCheckout = returnParams.get('checkout') === 'returned';
+  const hasLegacyPaidMarker = returnParams.has('paid');
+  if (returnedFromCheckout || hasLegacyPaidMarker) {
+    if (returnedFromCheckout) returnParams.delete('checkout');
+    if (hasLegacyPaidMarker) returnParams.delete('paid');
+    const remainingQuery = returnParams.toString();
+    history.replaceState(null, '', `${location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}${location.hash}`);
+    if (returnedFromCheckout) {
+      setTimeout(() => toast('Checkout return received. Your cart was kept because payment status cannot be verified here.'), 300);
+    }
   }
   syncCatalogPrices();
 
