@@ -1,0 +1,23 @@
+name: XmasGames
+version: '${version}'
+main: net.petsmc.xmas.XmasGames
+api-version: '26.2'
+description: "Christmas Games: TNT Run, Spleef, Chimney Drop and Santa's Sneak."
+authors: [PetsMC]
+website: https://petsmc.net
+load: POSTWORLD
+commands:
+  xmas:
+    description: Christmas Games menu and commands.
+    usage: /<command> [join|leave|stats|top]
+    aliases: [christmas, xmasgames]
+    permission: xmas.play
+permissions:
+  xmas.play:
+    description: Play the Christmas Games (menu, join, leave, stats, top).
+    default: true
+  xmas.admin:
+    description: Admin commands (forcestart, stop, rebuild, visit, reload, bypass).
+    default: op
+    children:
+      xmas.play: true
