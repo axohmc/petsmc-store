@@ -53,6 +53,26 @@ menu:
   # How often open menus refresh their live status (ticks).
   refresh-ticks: 20
 
+# The Santa NPC: right- or left-click him to open the games menu. Place him with /xmas npc set (stand
+# where he should stand and look the way he should face, towards where players come from); that saves his
+# spot in plugins/XmasGames/npc.yml (not here). /xmas npc remove clears it. His two name lines are npc.title /
+# npc.hint in messages.yml.
+npc:
+  skin:
+    # Resource pack texture of his skin (the PetsMC pack has petsmc:entity/npc/santa). Blank = use player-name.
+    # Players without that pack see a missing-texture (purple and black) skin; Bedrock players most likely a default one.
+    texture: 'petsmc:entity/npc/santa'
+    # classic (4 px arms) or slim (3 px arms).
+    model: classic
+    # Only when texture is blank: wear this player's skin (e.g. for a server without the pack). Blank = default skin.
+    player-name: ''
+  # Height of the name lines above his feet (blocks).
+  label-height: 2.1
+  # His head follows the nearest player within this many blocks.
+  look-radius: 8
+  # Ticks between two clicks of one player that open the menu.
+  click-cooldown-ticks: 10
+
 # Console commands run as rewards. %player% = name, %uuid% = uuid.
 # Kinds: win (arena winner), play (every arena participant), complete (solo game finished).
 # Rewards earned in a game are paid the moment after the player's own inventory and XP are back

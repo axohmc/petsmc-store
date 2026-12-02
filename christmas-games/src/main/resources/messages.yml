@@ -43,6 +43,9 @@ command:
     - '<#E23C3C>/xmas rebuild \<game|all> <#7A8794>» <#FFFFFF>Rebuild a map from code'
     - '<#E23C3C>/xmas visit \<game> <#7A8794>» <#FFFFFF>Look at a map as a spectator'
     - '<#E23C3C>/xmas bypass <#7A8794>» <#FFFFFF>Toggle breaking/placing in game worlds'
+    - '<#E23C3C>/xmas npc set <#7A8794>» <#FFFFFF>Place Santa here, facing where you look'
+    - '<#E23C3C>/xmas npc remove <#7A8794>» <#FFFFFF>Remove Santa'
+    - '<#E23C3C>/xmas npc tp <#7A8794>» <#FFFFFF>Go to Santa'
     - '<#E23C3C>/xmas reload <#7A8794>» <#FFFFFF>Reload config and messages'
   forcestart-solo: '<game> <#7A8794>is single player: it starts when someone joins.'
   forcestart-running: '<game> <#E23C3C>already has a round running.'
@@ -170,6 +173,19 @@ top:
     plays: 'Plays'
     wins: 'Wins'
     best-ms: 'Best Times'
+
+# The Santa NPC (/xmas npc). title + hint = the two lines over his head (NPC names are Title Case, as on the
+# PetsMC NPCs). set: <world> <x> <y> <z>; unloaded: <world>
+npc:
+  title: '<#E23C3C><bold>Santa'
+  hint: '<#7A8794>Click to pick a game'
+  set: '<#3FBF5F>Santa is standing here now <#7A8794>» <#FFFFFF><world> <x> <y> <z>'
+  removed: '<#3FBF5F>Santa was removed.'
+  none: '<#7A8794>There is no Santa placed. <#F2C14E>/xmas npc set'
+  tp: '<#9ED8F5>Here is Santa.'
+  game-world: '<#E23C3C>Santa can''t stand in a Christmas Games world. <#7A8794>Place him at spawn.'
+  no-ground: '<#E23C3C>Santa needs ground under him. <#7A8794>Stand on a block and try again.'
+  unloaded: '<#E23C3C>Santa''s world is not loaded. <#7A8794>» <#FFFFFF><world>'
 
 items:
   leave:

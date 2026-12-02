@@ -13,6 +13,12 @@ Your game lives only in `net.petsmc.xmas.games.<id>/` plus your own marked secti
 
 A missing class is a warning and is skipped, so each game can be built and tested alone.
 
+Not a game, but part of the core: the Santa NPC.
+
+| piece | class | what |
+|---|---|---|
+| Santa NPC | `net.petsmc.xmas.npc.SantaNpc` (`plugin.npc()`) | Vanilla Mannequin + TextDisplay label (`npc.title` / `npc.hint`), placed by `/xmas npc set\|remove\|tp` (set snaps to the ground under the admin and faces the admin's look), spot in its own `plugins/XmasGames/npc.yml` as a world name + coordinates (resolved each time, so a world loaded later or reloaded works; an old config.yml `npc.location` is moved there once), skin `npc.skin.*`. Non-persistent, PDC tag `xmasgames:santa-npc` (`body` / `label`): respawned on enable, on `/xmas reload`, on his world's load, when his chunk's entities load and by a 1 s watchdog that also puts a moved body/label back and clears effects and fire; any other tagged entity is removed. His own spawns are un-cancelled at HIGHEST (spawn protection); a spawn that still fails logs one warning and retries every 30 s. Potion effects and combustion are cancelled. The head skips spectators, invisible and `vanished`-metadata players. Right/left click (cancelled, 10-tick cooldown, needs `xmas.play`, `Sfx.santa`) calls `openPicker(p)` = `plugin.menu().open(p, false)` (no second click sound), the one place to swap in a drawn picker. `location()`, `spotWorld()`, `isSanta(Entity)`. `Menu.onClick` also checks `xmas.play` before a join |
+
 > Name clash: `net.petsmc.xmas.core.GameMode` (our interface) vs `org.bukkit.GameMode`. Import ours and write
 > `org.bukkit.GameMode.SURVIVAL` fully qualified.
 
@@ -225,7 +231,7 @@ boolean Msg.has(key); String Msg.raw(key); String Msg.escape(playerText); String
 ```
 
 `Sfx` (all vanilla): `click`, `countdown(p, secondsLeft)`, `go`, `join`, `eliminated`, `otherEliminated`, `fail` (Splat), `success`
-(level done / delivered), `spotted`, `error`, `win`, `jingle`, `play(p, Sound, vol, pitch)`, `at(Location, Sound, vol, pitch)`.
+(level done / delivered), `spotted`, `error`, `win`, `jingle`, `santa` (NPC click), `play(p, Sound, vol, pitch)`, `at(Location, Sound, vol, pitch)`.
 `play` / `at` use the **Players** sound slider; overloads `play(p, Sound, SoundCategory, vol, pitch)` / `at(.., SoundCategory, ..)`
 pick another. The win toast and the Jingle Bells tune are on Jukebox/Note Blocks (`RECORDS`), `spotted` on Master on purpose.
 `Fx.celebrate(Location, int bursts, double spread)`, `Fx.firework(Location, FireworkEffect, int power)` (harmless).

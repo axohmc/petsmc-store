@@ -2,6 +2,7 @@ package net.petsmc.xmas.core;
 
 import net.petsmc.xmas.XmasGames;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -15,12 +16,14 @@ import java.util.UUID;
 /**
  * /xmas (aliases christmas, xmasgames).
  * Everyone (xmas.play): menu, join &lt;id&gt;, leave, stats [player], top &lt;id&gt;.
- * Admin (xmas.admin): forcestart &lt;id&gt;, stop &lt;id&gt;, rebuild &lt;id|all&gt;, visit &lt;id&gt;, reload, bypass.
+ * Admin (xmas.admin): forcestart &lt;id&gt;, stop &lt;id&gt;, rebuild &lt;id|all&gt;, visit &lt;id&gt;, reload, bypass,
+ * npc &lt;set|remove|tp&gt;.
  */
 public final class XmasCommand implements TabExecutor {
 
     private static final List<String> PLAYER_SUBS = List.of("join", "leave", "stats", "top", "help");
-    private static final List<String> ADMIN_SUBS = List.of("forcestart", "stop", "rebuild", "visit", "reload", "bypass");
+    private static final List<String> ADMIN_SUBS = List.of("forcestart", "stop", "rebuild", "visit", "reload", "bypass", "npc");
+    private static final List<String> NPC_SUBS = List.of("set", "remove", "tp");
     public static final String PERM_PLAY = "xmas.play";
     public static final String PERM_ADMIN = "xmas.admin";
 
@@ -113,6 +116,7 @@ public final class XmasCommand implements TabExecutor {
                 boolean on = plugin.worldListener().toggleBypass(p);
                 Msg.send(p, on ? "command.bypass-on" : "command.bypass-off");
             }
+            case "npc" -> npc(s, label, args);
             default -> {
                 GameMode m = plugin.games().mode(sub);
                 if (m != null && s instanceof Player p) plugin.games().join(p, m.id()); // /xmas tntrun
@@ -120,6 +124,50 @@ public final class XmasCommand implements TabExecutor {
             }
         }
         return true;
+    }
+
+    /** /xmas npc set|remove|tp: the Santa NPC that opens the games menu. */
+    private void npc(CommandSender s, String label, String[] args) {
+        String what = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (!NPC_SUBS.contains(what)) {
+            Msg.send(s, "command.usage", "usage", Msg.escape("/" + label + " npc <" + String.join("|", NPC_SUBS) + ">"));
+            return;
+        }
+        switch (what) {
+            case "set" -> {
+                Player p = player(s);
+                if (p == null) return;
+                if (plugin.games().isXmasWorld(p.getWorld())) {
+                    Msg.send(p, "npc.game-world");
+                    return;
+                }
+                if (!plugin.npc().set(p)) {
+                    Msg.send(p, "npc.no-ground");
+                    return;
+                }
+                Location l = plugin.npc().location();
+                Msg.send(p, "npc.set", "world", Msg.escape(l.getWorld().getName()), "x", String.valueOf(l.getBlockX()),
+                        "y", String.valueOf(l.getBlockY()), "z", String.valueOf(l.getBlockZ()));
+            }
+            case "remove" -> Msg.send(s, plugin.npc().remove() ? "npc.removed" : "npc.none");
+            default -> {
+                Player p = player(s);
+                if (p == null) return;
+                Location l = plugin.npc().location();
+                if (l == null) {
+                    String world = plugin.npc().spotWorld();
+                    if (world == null) Msg.send(p, "npc.none");
+                    else Msg.send(p, "npc.unloaded", "world", Msg.escape(world));
+                    return;
+                }
+                // two blocks in front of Santa, looking at him
+                Location to = l.clone().add(l.getDirection().setY(0).normalize().multiply(2));
+                to.setYaw(l.getYaw() + 180f);
+                to.setPitch(10f);
+                p.teleport(to);
+                Msg.send(p, "npc.tp");
+            }
+        }
     }
 
     private Player player(CommandSender s) {
@@ -227,6 +275,9 @@ public final class XmasCommand implements TabExecutor {
                         plugin.games().modes().forEach(m -> out.add(m.id()));
                         out.add("all");
                     }
+                }
+                case "npc" -> {
+                    if (s.hasPermission(PERM_ADMIN)) out.addAll(NPC_SUBS);
                 }
                 case "stats" -> Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
                 default -> {

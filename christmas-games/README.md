@@ -8,7 +8,7 @@ The plugin builds every map itself, in code. You do not need any other plugin or
 - Server: Paper 26.2, Java 25
 - Main command: `/xmas` (also `/christmas` and `/xmasgames`)
 
-Players open the menu with `/xmas` and click a game. Their inventory, XP, health, game mode, effects and
+Players open the menu with `/xmas` (or by clicking the Santa NPC at spawn) and click a game. Their inventory, XP, health, game mode, effects and
 position are saved to disk first. They play with a clean game kit. When they leave, everything comes back
 exactly as it was, and they go back to where they stood.
 
@@ -102,6 +102,9 @@ Every command needs `xmas.play`. Admin commands need `xmas.admin`.
 | `/xmas visit <game>` | admin | Look around a map in spectator mode. `/xmas leave` brings you back |
 | `/xmas bypass` | admin | Toggles breaking and placing blocks in the game worlds |
 | `/xmas reload` | admin | Reloads `config.yml` and `messages.yml` |
+| `/xmas npc set` | admin | Places the Santa NPC where you stand, facing where you look (see "Santa NPC") |
+| `/xmas npc remove` | admin | Removes the Santa NPC |
+| `/xmas npc tp` | admin | Takes you to the Santa NPC |
 
 Players can also leave with the red bed (Leave Game) in hotbar slot 9.
 
@@ -113,11 +116,74 @@ Players can also leave with the red bed (Leave Game) in hotbar slot 9.
 | `xmas.admin` | op | All admin commands. Includes `xmas.play` and `xmas.bypass` |
 | `xmas.bypass` | op | Enter the game worlds outside a game (teleports, respawns) and stay there |
 
+## Santa NPC
+
+A Santa players can click to pick a game. Right-click or left-click him (a tap on Bedrock) and the Christmas
+Games menu opens; a click on a game joins it, exactly like `/xmas`. Bedrock players get the same chest menu. Players without
+`xmas.play` get the no-permission line, as with `/xmas`.
+
+**Place him at spawn:**
+
+1. Stand on the block where Santa should stand.
+2. Look the way Santa should face: towards where players will come from.
+3. Type `/xmas npc set`. He stands on the ground under you (also when you jump or fly), and the spot is saved in
+   `plugins/XmasGames/npc.yml`, so he comes back after every restart. Run it again to move him; `/xmas npc remove`
+   takes him away for good; `/xmas npc tp` takes you to him.
+
+He can't be placed in an `xmas_` game world. His world may be one another plugin loads (Multiverse and the like):
+he appears as soon as it is loaded, also after it is unloaded and loaded again. He is a vanilla Mannequin with his name over his head
+(`npc.title` and `npc.hint` in `messages.yml`). He never moves (if something does move him, he is back on his
+spot within a second), can't be hurt, pushed, set on fire or given potion effects, and turns his head to the nearest
+player within 8 blocks (never to spectators, invisible players or vanished staff). He is not saved in the world: the plugin puts him back when the server
+starts and whenever his chunk loads, and removes any extra copy, so there is only ever one.
+
+**His skin:** `npc.skin.texture` is a texture in the server resource pack, `petsmc:entity/npc/santa` by default
+(the PetsMC pack already has it, the same skin as the PetsCore Santa). Without that pack, set `texture: ''` and
+`npc.skin.player-name` to the name of a player whose skin he should wear. `npc.skin.model` is `classic` or `slim`.
+A Java player who declined (or failed to load) the server pack sees the purple-and-black missing-texture skin,
+and Bedrock players (Geyser) cannot use a Java pack texture, so they most likely see a default skin. Check both on
+the first live test; if the pack is optional on your server, use `player-name` instead.
+
+**Spawn protection:** a Mannequin is a mob to spawn-control plugins, and WorldGuard's `mobs.block-plugin-spawning`
+(on by default) applies a region's `mob-spawning deny` to plugin spawns, which is typical for a spawn region. The
+plugin lets Santa's own spawn through anyway. If something still stops him, the log says `Santa NPC: his spawn
+... was cancelled by another plugin` once and he is tried again every 30 seconds.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `npc.skin.texture` | `petsmc:entity/npc/santa` | Resource pack texture of his skin. Blank = use `player-name` |
+| `npc.skin.model` | `classic` | `classic` or `slim` arms |
+| `npc.skin.player-name` | `''` | Only when `texture` is blank: wear this player's skin |
+| `npc.label-height` | 2.1 | Height of the name lines above his feet |
+| `npc.look-radius` | 8 | His head follows the nearest player within this many blocks |
+| `npc.click-cooldown-ticks` | 10 | Ticks between two clicks of one player |
+
+His spot is in its own file, `plugins/XmasGames/npc.yml` (world, x, y, z, yaw), written by `/xmas npc set` and
+cleared by `/xmas npc remove`; the plugin never writes `config.yml`. A spot saved by an older build in
+`config.yml` `npc.location` is moved to `npc.yml` once at start-up.
+
+**Or use the PetsCore Santa that is already at spawn.** The live server has an older PetsCore "SANTA" NPC whose
+GAME MODES menu has four slots. Instead of placing this Santa, you can make those four slots start the Christmas
+Games: in `plugins/PetsCore/game-modes.yml` set the four `command:` values (each runs as the player):
+
+```yaml
+  mode-1: {slot: 10, icon: TNT, command: 'xmas join tntrun'}
+  mode-2: {slot: 12, icon: DIAMOND_SHOVEL, command: 'xmas join spleef'}
+  mode-3: {slot: 14, icon: WATER_BUCKET, command: 'xmas join dropper'}
+  mode-4: {slot: 16, icon: RED_SHULKER_BOX, command: 'xmas join sneak'}
+```
+
+(Today `mode-1` runs `spleef join`, PetsSpleef's Snow Spleef queue; the line above replaces it with this plugin's
+TNT Run.) Then rename the slots in PetsCore's `messages/game-modes.yml` (`mode.mode-1: '<destination>TNT Run</destination>'`,
+Spleef, Chimney Drop, Santa's Sneak, and the `-about` lines) and run `/petscore reload`. Use one Santa or the other
+at spawn, not both.
+
 ## Hooking it into your server
 
 - **The menu:** players type `/xmas`. The menu shows all four games with a live status (players, countdown,
   sleighs free) and the player's own best time or wins. A click joins.
-- **An NPC or a menu item:** make it run `/xmas join <game>` (or just `/xmas` for the menu). The command
+- **The Santa NPC:** `/xmas npc set` at spawn (see "Santa NPC" above). A click opens the same menu.
+- **Another NPC or a menu item:** make it run `/xmas join <game>` (or just `/xmas` for the menu). The command
   must run **as the player**, not from the console: there is no console form that joins someone else.
 - Players can join from anywhere. When they leave, they go back to where they were.
 - Players waiting in a TNT Run or Spleef lobby, or watching after being knocked out, can join another game
@@ -145,6 +211,7 @@ Most changes work after `/xmas reload` (round and run settings apply from the ne
 | `games.<game>` | true | `false` switches a game off: no world, no map, its menu slot shows "Coming Soon" |
 | `arena.*` | 2 / 16 / 30 / 10 / 5 / 6 | TNT Run and Spleef: `min-players`, `max-players`, `lobby-countdown`, `full-countdown`, `go-countdown`, `ending-seconds` |
 | `menu.refresh-ticks` | 20 | How often an open menu updates |
+| `npc.*` | see "Santa NPC" | The Santa NPC's skin, name height, head turning and click cooldown (his spot is in `npc.yml`) |
 | `rewards` | off | See "Rewards" below |
 
 Every game section can set `time` (world time), `snowing` and `icon` (menu item). TNT Run and Spleef can

@@ -57,6 +57,12 @@ public final class Sfx {
         play(p, Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
     }
 
+    /** A click on the Santa NPC: a soft two-bell jingle. */
+    public static void santa(Player p) {
+        play(p, Sound.BLOCK_NOTE_BLOCK_BELL, 0.35f, pitch(18));
+        play(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.3f, pitch(22));
+    }
+
     /** Countdown tick (5-4-3-2-1); higher pitch as it gets closer. */
     public static void countdown(Player p, int secondsLeft) {
         play(p, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.0f + Math.max(0, 5 - secondsLeft) * 0.1f);

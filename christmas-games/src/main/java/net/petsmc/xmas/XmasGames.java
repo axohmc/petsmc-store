@@ -12,6 +12,7 @@ import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Stats;
 import net.petsmc.xmas.core.XmasCommand;
 import net.petsmc.xmas.core.CoreInit;
+import net.petsmc.xmas.npc.SantaNpc;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -31,6 +32,7 @@ public final class XmasGames extends JavaPlugin {
     private Maps maps;
     private GameWorldListener worldListener;
     private Menu menu;
+    private SantaNpc npc;
 
     /** The running plugin instance. */
     public static XmasGames get() {
@@ -61,6 +63,8 @@ public final class XmasGames extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(games, this);
         Bukkit.getPluginManager().registerEvents(worldListener, this);
         Bukkit.getPluginManager().registerEvents(menu, this);
+        npc = new SantaNpc(this);
+        Bukkit.getPluginManager().registerEvents(npc, this);
         XmasCommand cmd = new XmasCommand(this);
         PluginCommand pc = getCommand("xmas");
         if (pc != null) {
@@ -72,6 +76,7 @@ public final class XmasGames extends JavaPlugin {
         games.loadRegistry();
         games.enableAll();
         menu.start();
+        npc.start();
         stash.restoreOnline();
         Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.getOnlinePlayers().forEach(Rewards::payOwed), 40L);
         Bukkit.getScheduler().runTaskTimer(this, stats::save, 20L * 60, 20L * 60);
@@ -81,6 +86,7 @@ public final class XmasGames extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (npc != null) npc.stop();
         if (menu != null) menu.stop();
         if (games != null) games.disableAll();
         BuildQueue.shutdown();
@@ -98,6 +104,7 @@ public final class XmasGames extends JavaPlugin {
                 getConfig().getInt("build.max-ms-per-tick", 10),
                 getConfig().getBoolean("build.log-progress", true));
         games.reloadAll();
+        npc.reload();
     }
 
     public GameManager games() {
@@ -122,5 +129,10 @@ public final class XmasGames extends JavaPlugin {
 
     public Menu menu() {
         return menu;
+    }
+
+    /** The Santa NPC (/xmas npc). */
+    public SantaNpc npc() {
+        return npc;
     }
 }

@@ -60,14 +60,19 @@ public final class Menu implements Listener {
         }
     }
 
-    /** Opens the menu for a player. */
+    /** Opens the menu for a player, with the UI click sound. */
     public void open(Player p) {
+        open(p, true);
+    }
+
+    /** Opens the menu for a player; {@code sound} false when the caller already played its own (the Santa NPC). */
+    public void open(Player p, boolean sound) {
         Holder h = new Holder();
         Inventory inv = Bukkit.createInventory(h, 27, Msg.component("menu.title"));
         h.inv = inv;
         fill(p, h);
         p.openInventory(inv);
-        Sfx.click(p);
+        if (sound) Sfx.click(p);
     }
 
     private void fill(Player p, Holder h) {
@@ -142,6 +147,12 @@ public final class Menu implements Listener {
         }
         String id = h.slotGame.get(slot);
         if (id == null) return;
+        if (!p.hasPermission(XmasCommand.PERM_PLAY)) { // every way into the menu (/xmas, the Santa NPC) ends here
+            p.closeInventory();
+            Msg.send(p, "general.no-permission");
+            Sfx.error(p);
+            return;
+        }
         Sfx.click(p);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!p.isOnline()) return;
