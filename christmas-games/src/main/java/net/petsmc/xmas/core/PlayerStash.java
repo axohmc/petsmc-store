@@ -166,6 +166,9 @@ public final class PlayerStash {
         if (!y.getBoolean("partial", false)) applyState(p, y);
         Location back = readLocation(y);
         if (!f.delete()) plugin.getLogger().warning("Could not delete stash " + f);
+        // never send anyone back INTO a game world (they would be refused there, or stranded): only
+        // bypassed admins who were standing in one go back to it
+        if (back != null && xmasWorld.test(back.getWorld()) && !p.hasPermission("xmas.bypass")) back = null;
         if (teleport) p.teleport(back != null ? back : fallback());
         return true;
     }

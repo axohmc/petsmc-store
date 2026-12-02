@@ -278,7 +278,9 @@ public final class BuildQueue {
         /** Big jobs log start/progress/done; small ones (arena resets) stay quiet. */
         boolean loud = true;
         final Set<Long> tickets = new HashSet<>();
-        final Set<Long> loading = new HashSet<>();
+        /** Chunks being loaded async -> server tick of the request (re-requested if it never answers). */
+        final Map<Long, Integer> loading = new HashMap<>();
+        boolean closed;
         int lastLoggedQuarter;
 
         Job(World world, String label, int perTick, CompletableFuture<Void> future) {
@@ -306,17 +308,33 @@ public final class BuildQueue {
                 tickets.add(key);
                 return true;
             }
-            if (loading.add(key)) {
-                world.getChunkAtAsync(cx, cz).whenComplete((c, err) -> loading.remove(key));
-            }
+            request(cx, cz, key);
             return false;
         }
 
         void prefetch(int cx, int cz) {
             long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
-            if (!world.isChunkLoaded(cx, cz) && loading.add(key)) {
-                world.getChunkAtAsync(cx, cz).whenComplete((c, err) -> loading.remove(key));
-            }
+            if (!world.isChunkLoaded(cx, cz)) request(cx, cz, key);
+        }
+
+        /**
+         * Async-loads a chunk and pins it with the plugin ticket the moment it is loaded (so it
+         * can't unload again before the next tick looks at it). A request that has not answered
+         * after 100 ticks is sent again (a lost future would otherwise stall the job forever).
+         */
+        private void request(int cx, int cz, long key) {
+            int now = Bukkit.getCurrentTick();
+            Integer since = loading.get(key);
+            if (since != null && now - since < 100) return;
+            loading.put(key, now);
+            world.getChunkAtAsync(cx, cz).whenComplete((c, err) -> {
+                Runnable pin = () -> {
+                    loading.remove(key);
+                    if (c != null && err == null && !closed && tickets.add(key)) world.addPluginChunkTicket(cx, cz, plugin);
+                };
+                if (Bukkit.isPrimaryThread()) pin.run();
+                else if (plugin != null && plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, pin);
+            });
         }
 
         void release(int cx, int cz) {
@@ -325,6 +343,7 @@ public final class BuildQueue {
         }
 
         void releaseTickets() {
+            closed = true;
             for (long key : tickets) world.removePluginChunkTicket((int) (key >> 32), (int) key, plugin);
             tickets.clear();
         }

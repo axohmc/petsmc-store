@@ -62,6 +62,15 @@ public interface GameMode {
         return true;
     }
 
+    /**
+     * True when this player's own (solo) run is over and they are only waiting out the short finish
+     * delay before being sent home. A join (a "play again" link, the menu) then sends them home
+     * first instead of refusing with "already in a game". Default false.
+     */
+    default boolean hasFinished(Player p) {
+        return false;
+    }
+
     /** Bukkit game mode players get when they enter (PlayerStash.prepare). */
     default org.bukkit.GameMode playerGameMode() {
         return org.bukkit.GameMode.ADVENTURE;

@@ -508,7 +508,7 @@ public abstract class ArenaGame extends BaseGame {
                 p.setFallDistance(0f);
             }
         }
-        if (++barTick % 10 == 0) updateBar();
+        if (++barTick % 10 == 0 && playerCount() > 0) updateBar(); // state changes update it themselves
     }
 
     /** Knocks a player out of the round (they become a spectator). No-op if not alive/RUNNING. */
@@ -535,6 +535,9 @@ public abstract class ArenaGame extends BaseGame {
         p.setFallDistance(0f);
         p.setFireTicks(0);
         Msg.title(p, akey("eliminated-title"), akey("eliminated-subtitle"), 5, 50, 10, "time", Msg.time(lasted));
+        // spectators have no hotbar, so the Leave bed can't be used: say how to go back now
+        boolean goesOn = roundSize >= 2 ? alive.size() > 1 : !alive.isEmpty();
+        if (goesOn) Msg.send(p, akey("spectating"));
         Sfx.eliminated(p);
         String specific = key("eliminated-" + cause);
         String bk = Msg.has(specific) ? specific : akey("eliminated");
@@ -581,7 +584,10 @@ public abstract class ArenaGame extends BaseGame {
         String time = Msg.time(dur);
         if (winner != null) {
             Msg.title(winner, akey("win-title"), akey("win-subtitle"), 10, 80, 20, "player", winner.getName(), "time", time);
-            for (Player o : players()) {
+            // the round's players only: people queued in the lobby were not in it (they get the chat line)
+            List<Player> round = new ArrayList<>(participants());
+            for (Player sp : spectators()) if (!round.contains(sp)) round.add(sp);
+            for (Player o : round) {
                 if (o.equals(winner)) continue;
                 Msg.title(o, akey("winner-title"), akey("winner-subtitle"), 10, 60, 20, "player", winner.getName(), "time", time);
             }

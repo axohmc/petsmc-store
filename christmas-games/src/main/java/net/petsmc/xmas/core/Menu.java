@@ -81,6 +81,7 @@ public final class Menu implements Listener {
         h.slotGame.clear();
         int spare = 0;
         for (GameMode m : plugin.games().modes()) {
+            if (!plugin.games().isEnabled(m)) continue; // switched off or failed: its slot shows Coming Soon
             Integer slot = SLOTS.get(m.id());
             if (slot == null) {
                 if (spare >= SPARE.length) continue;

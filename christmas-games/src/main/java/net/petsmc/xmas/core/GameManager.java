@@ -81,6 +81,10 @@ public final class GameManager implements Listener {
     /** Enables every registered game (one failing game does not stop the others). */
     public void enableAll() {
         for (GameMode m : modes.values()) {
+            if (!plugin.getConfig().getBoolean("games." + m.id(), true)) {
+                plugin.getLogger().info(m.id() + " is switched off in config (games." + m.id() + ": false), not loaded");
+                continue;
+            }
             try {
                 m.enable(plugin);
                 enabled.add(m.id());
@@ -117,6 +121,7 @@ public final class GameManager implements Listener {
     /** Calls reload() on every game. */
     public void reloadAll() {
         for (GameMode m : modes.values()) {
+            if (!enabled.contains(m.id())) continue;
             try {
                 m.reload();
             } catch (Throwable t) {
@@ -193,6 +198,19 @@ public final class GameManager implements Listener {
             return false;
         }
         GameMode cur = playing.get(p.getUniqueId());
+        if (cur != null && cur != m && m.isReady() && cur instanceof ArenaGame a
+                && (a.isInLobby(p) || a.isSpectator(p))) {
+            // waiting in an arena lobby or watching after being knocked out: switching just leaves it
+            leave(p, LeaveReason.COMMAND);
+            cur = playing.get(p.getUniqueId());
+        }
+        if (cur != null && m.isReady() && cur.hasFinished(p)) {
+            // their solo run is over and they are only waiting for the trip home (a "play again"
+            // link clicked during the finish delay): go home now, as the delay would, then join
+            leave(p, LeaveReason.FINISHED);
+            Rewards.payOwed(p); // the owed reward now, before the new join stashes their things again
+            cur = playing.get(p.getUniqueId());
+        }
         if (cur != null) {
             Msg.send(p, "general.already-in-game", "game", gameName(cur.id()));
             Sfx.error(p);
@@ -310,6 +328,8 @@ public final class GameManager implements Listener {
             if (!p.isOnline() || isInGame(p) || isVisiting(p)) return;
             plugin.stash().handleJoin(p);
         }, 1L);
+        // rewards owed from a game they quit (or a server stop) at the end, once their things are back
+        Bukkit.getScheduler().runTaskLater(plugin, () -> Rewards.payOwed(p), 40L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

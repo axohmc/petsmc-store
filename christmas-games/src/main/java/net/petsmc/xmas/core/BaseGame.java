@@ -269,6 +269,17 @@ public abstract class BaseGame implements GameMode, Listener {
         } else {
             plugin.stash().restore(p, reason.teleportBack());
             p.setFallDistance(0f);
+            if (reason == LeaveReason.STOPPED || reason == LeaveReason.REBUILD) {
+                Msg.send(p, "general.stopped", "game", name());
+            }
+            // rewards earned in the game are owed until now (the restore would have wiped items / XP)
+            if (reason != LeaveReason.DISABLE && plugin.isEnabled()) {
+                UUID u = p.getUniqueId();
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    Player q = Bukkit.getPlayer(u);
+                    if (q != null) Rewards.payOwed(q);
+                }, 1L);
+            }
         }
     }
 

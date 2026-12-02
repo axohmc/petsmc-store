@@ -210,13 +210,17 @@ public final class XmasCommand implements TabExecutor {
         if (!s.hasPermission(PERM_PLAY)) return out;
         if (args.length == 1) {
             out.addAll(PLAYER_SUBS);
+            plugin.games().modes().stream().filter(plugin.games()::isEnabled).forEach(m -> out.add(m.id())); // /xmas tntrun
             if (s.hasPermission(PERM_ADMIN)) out.addAll(ADMIN_SUBS);
         } else if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             switch (sub) {
-                case "join", "top" -> plugin.games().modes().forEach(m -> out.add(m.id()));
+                case "join" -> plugin.games().modes().stream().filter(plugin.games()::isEnabled).forEach(m -> out.add(m.id()));
+                case "top" -> plugin.games().modes().forEach(m -> out.add(m.id()));
                 case "forcestart", "stop", "visit" -> {
-                    if (s.hasPermission(PERM_ADMIN)) plugin.games().modes().forEach(m -> out.add(m.id()));
+                    if (s.hasPermission(PERM_ADMIN)) {
+                        plugin.games().modes().stream().filter(plugin.games()::isEnabled).forEach(m -> out.add(m.id()));
+                    }
                 }
                 case "rebuild" -> {
                     if (s.hasPermission(PERM_ADMIN)) {

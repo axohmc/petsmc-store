@@ -8,6 +8,7 @@ import net.petsmc.xmas.core.Menu;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.PlayerStash;
 import net.petsmc.xmas.core.Resources;
+import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Stats;
 import net.petsmc.xmas.core.XmasCommand;
 import net.petsmc.xmas.core.CoreInit;
@@ -53,7 +54,7 @@ public final class XmasGames extends JavaPlugin {
         CoreInit.wireStash(stash, games);
         BuildQueue.init(this, games::isXmasWorld,
                 getConfig().getInt("build.blocks-per-tick", 60_000),
-                getConfig().getInt("build.max-ms-per-tick", 25),
+                getConfig().getInt("build.max-ms-per-tick", 10),
                 getConfig().getBoolean("build.log-progress", true));
         worldListener = new GameWorldListener(this);
         menu = new Menu(this);
@@ -72,7 +73,9 @@ public final class XmasGames extends JavaPlugin {
         games.enableAll();
         menu.start();
         stash.restoreOnline();
+        Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.getOnlinePlayers().forEach(Rewards::payOwed), 40L);
         Bukkit.getScheduler().runTaskTimer(this, stats::save, 20L * 60, 20L * 60);
+        Bukkit.getScheduler().runTaskTimer(this, worldListener::sweep, 40L, 40L);
         getLogger().info("Christmas Games enabled with " + games.modes().size() + " game(s).");
     }
 
@@ -92,7 +95,7 @@ public final class XmasGames extends JavaPlugin {
         Msg.load(this);
         games.refreshWorldNames();
         BuildQueue.configure(getConfig().getInt("build.blocks-per-tick", 60_000),
-                getConfig().getInt("build.max-ms-per-tick", 25),
+                getConfig().getInt("build.max-ms-per-tick", 10),
                 getConfig().getBoolean("build.log-progress", true));
         games.reloadAll();
     }

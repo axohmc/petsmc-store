@@ -1,7 +1,14 @@
 package net.petsmc.xmas.core;
 
 import net.petsmc.xmas.XmasGames;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.block.Block;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
@@ -70,15 +77,34 @@ import java.util.UUID;
  * <li>No breaking/placing/buckets/item frames/armour stands unless bypass or the BuildPolicy allows.</li>
  * <li>No block use (doors, chests, buttons...) unless bypass or allowInteract; item use is untouched.</li>
  * <li>No drops/pickups unless the game allows them.</li>
+ * <li>Nobody gets into a game world unless they are in its game, visiting, or bypassed
+ *     ({@link #mayBeIn}); other plugins' creatures can't spawn or be teleported in.</li>
  * </ul>
  */
 public final class GameWorldListener implements Listener {
 
+    /** Lets a player into any xmas world outside a game (default op, child of xmas.admin). */
+    public static final String PERM_BYPASS = "xmas.bypass";
+
     private final XmasGames plugin;
     private final Set<UUID> bypass = new HashSet<>();
+    /** The PDC key BaseGame tags its own entities with (only those may spawn by plugin in game worlds). */
+    private final NamespacedKey ownerKey;
 
     public GameWorldListener(XmasGames plugin) {
         this.plugin = plugin;
+        this.ownerKey = new NamespacedKey(plugin, "owner");
+    }
+
+    /**
+     * True when this player may be in this xmas world: they are in the game that owns it (lobby,
+     * round, spectating or a solo run), on an admin /xmas visit, or have the build bypass /
+     * {@value #PERM_BYPASS}.
+     */
+    public boolean mayBeIn(Player p, World w) {
+        if (isBypass(p) || p.hasPermission(PERM_BYPASS) || plugin.games().isVisiting(p)) return true;
+        GameMode g = owner(w);
+        return g != null && g.isPlaying(p);
     }
 
     /** Toggles builder bypass for an admin; returns the new state. */
@@ -90,9 +116,9 @@ public final class GameWorldListener implements Listener {
         return false;
     }
 
-    /** True when this player ignores the build/interact protections. */
+    /** True when this player ignores the build/interact protections (only while they are still an admin). */
     public boolean isBypass(Player p) {
-        return bypass.contains(p.getUniqueId());
+        return bypass.contains(p.getUniqueId()) && p.hasPermission(XmasCommand.PERM_ADMIN);
     }
 
     private boolean xmas(World w) {
@@ -136,10 +162,11 @@ public final class GameWorldListener implements Listener {
         }
         if (allowed) return;
         e.setCancelled(true);
-        // people who are not in a game (admins) and fall into the void go back to spawn
+        // people who are not in a game and fall into the void: admins back to this world's spawn,
+        // anyone else (who should not be here at all) out to the main world
         if (victim instanceof Player p && e.getCause() == EntityDamageEvent.DamageCause.VOID
                 && !plugin.games().isInGame(p)) {
-            p.teleport(w.getSpawnLocation());
+            p.teleport(mayBeIn(p, w) ? w.getSpawnLocation() : PlayerStash.fallback());
         }
     }
 
@@ -247,10 +274,26 @@ public final class GameWorldListener implements Listener {
     public void onSpawn(CreatureSpawnEvent e) {
         if (!xmas(e.getLocation().getWorld())) return;
         switch (e.getSpawnReason()) {
-            case CUSTOM, COMMAND, DEFAULT, SPAWNER_EGG -> {
+            case COMMAND, SPAWNER_EGG -> {
+                // admins (/summon, eggs)
+            }
+            case CUSTOM, DEFAULT -> {
+                // plugin spawns: only this plugin's own (BaseGame.spawn tags them before the event),
+                // so other plugins' pets / followers / NPCs never appear in a game world
+                if (!e.getEntity().getPersistentDataContainer().has(ownerKey, PersistentDataType.STRING)) {
+                    e.setCancelled(true);
+                }
             }
             default -> e.setCancelled(true);
         }
+    }
+
+    /** Other plugins' creatures (pets following their owner...) can't be teleported into a game world. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityTeleport(EntityTeleportEvent e) {
+        if (e.getEntity() instanceof Player || e.getTo() == null) return;
+        World to = e.getTo().getWorld();
+        if (to != null && xmas(to) && !to.equals(e.getFrom().getWorld())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -290,6 +333,67 @@ public final class GameWorldListener implements Listener {
         } else if (c == PlayerTeleportEvent.TeleportCause.SPECTATE && plugin.games().isInGame(e.getPlayer())
                 && e.getTo() != null && e.getTo().getWorld() != from) {
             e.setCancelled(true); // game spectators can't hop to other worlds
+        }
+    }
+
+    // ---------------------------------------------------------------- who may be in a game world
+
+    /**
+     * Teleports INTO an xmas world from another world (/tpa, /back, /home, warps, other plugins, a
+     * player of one game sent to another game's world) are refused unless {@link #mayBeIn}. The
+     * plugin's own moves pass: a game adds the player before its prepare() teleport, a visit adds
+     * the visitor before teleporting, and stash restores leave the xmas worlds.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEnter(PlayerTeleportEvent e) {
+        Location to = e.getTo();
+        if (to == null || to.getWorld() == null) return;
+        World tw = to.getWorld();
+        if (!xmas(tw) || tw.equals(e.getFrom().getWorld())) return;
+        Player p = e.getPlayer();
+        if (mayBeIn(p, tw)) return;
+        e.setCancelled(true);
+        Msg.send(p, "general.world-locked");
+    }
+
+    /** Respawning inside an xmas world (anchors, world-respawn plugins) without a game: the main spawn. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawnInto(PlayerRespawnEvent e) {
+        Location l = e.getRespawnLocation();
+        if (l == null || l.getWorld() == null || !xmas(l.getWorld())) return;
+        Player p = e.getPlayer();
+        if (plugin.games().isInGame(p) || mayBeIn(p, l.getWorld())) return;
+        e.setRespawnLocation(PlayerStash.fallback());
+    }
+
+    /**
+     * Safety net for any other way in (portals, vehicles, a teleport event another plugin forced
+     * through): next tick, someone in an xmas world who may not be there goes to the main spawn.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onArrive(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (!xmas(p.getWorld())) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || !xmas(p.getWorld()) || plugin.games().isInGame(p) || mayBeIn(p, p.getWorld())) return;
+            if (plugin.stash().has(p)) plugin.stash().restore(p, true);
+            if (xmas(p.getWorld())) p.teleport(PlayerStash.fallback());
+            Msg.send(p, "general.world-locked");
+        });
+    }
+
+    /**
+     * Every 2 s (XmasGames): someone standing in an xmas world who may not be there any more (an
+     * admin who lost op or the bypass while inside, a game that dropped them without moving them)
+     * goes to the main spawn. Entering is guarded by the events above; this catches staying.
+     */
+    public void sweep() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            World w = p.getWorld();
+            if (!xmas(w) || p.isDead() || plugin.games().isInGame(p) || mayBeIn(p, w)) continue;
+            if (plugin.stash().has(p)) plugin.stash().restore(p, true);
+            if (xmas(p.getWorld())) p.teleport(PlayerStash.fallback());
+            Msg.send(p, "general.world-locked");
         }
     }
 

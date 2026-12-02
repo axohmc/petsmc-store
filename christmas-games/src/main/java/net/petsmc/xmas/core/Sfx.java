@@ -9,7 +9,10 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.Collection;
 
-/** Small sound helpers for the important game moments. All vanilla sounds. */
+/**
+ * Small sound helpers for the important game moments. All vanilla sounds, on the Players slider
+ * by default; the win tune is on Jukebox/Note Blocks and "spotted" on Master.
+ */
 public final class Sfx {
 
     private static Plugin plugin;
@@ -21,9 +24,17 @@ public final class Sfx {
         plugin = p;
     }
 
-    /** Plays a sound to one player at their position (MASTER category). */
+    /**
+     * Plays a sound to one player at their position, on the Players slider (so game sounds can be
+     * turned down without muting the whole server).
+     */
     public static void play(Player p, Sound s, float volume, float pitch) {
-        if (p != null && p.isOnline()) p.playSound(p.getLocation(), s, SoundCategory.MASTER, volume, pitch);
+        play(p, s, SoundCategory.PLAYERS, volume, pitch);
+    }
+
+    /** Plays a sound to one player at their position on a chosen sound slider. */
+    public static void play(Player p, Sound s, SoundCategory cat, float volume, float pitch) {
+        if (p != null && p.isOnline()) p.playSound(p.getLocation(), s, cat, volume, pitch);
     }
 
     /** Plays a sound to each player. */
@@ -31,9 +42,14 @@ public final class Sfx {
         for (Player p : ps) play(p, s, volume, pitch);
     }
 
-    /** Plays a sound in the world at a location (everyone nearby hears it). */
+    /** Plays a sound in the world at a location (everyone nearby hears it; Players slider). */
     public static void at(Location l, Sound s, float volume, float pitch) {
-        if (l != null && l.getWorld() != null) l.getWorld().playSound(l, s, SoundCategory.MASTER, volume, pitch);
+        at(l, s, SoundCategory.PLAYERS, volume, pitch);
+    }
+
+    /** Plays a sound in the world at a location on a chosen sound slider. */
+    public static void at(Location l, Sound s, SoundCategory cat, float volume, float pitch) {
+        if (l != null && l.getWorld() != null) l.getWorld().playSound(l, s, cat, volume, pitch);
     }
 
     /** Menu / button click. */
@@ -83,8 +99,9 @@ public final class Sfx {
 
     /** Spotted by a watcher. */
     public static void spotted(Player p) {
-        play(p, Sound.ENTITY_VILLAGER_NO, 1f, 1.3f);
-        play(p, Sound.BLOCK_BELL_USE, 0.8f, 0.7f);
+        // Master on purpose: being caught must cut through whatever the player turned down
+        play(p, Sound.ENTITY_VILLAGER_NO, SoundCategory.MASTER, 1f, 1.3f);
+        play(p, Sound.BLOCK_BELL_USE, SoundCategory.MASTER, 0.8f, 0.7f);
     }
 
     /** Refused action. */
@@ -94,7 +111,7 @@ public final class Sfx {
 
     /** Win fanfare + the first bar of "Jingle Bells" on bells. */
     public static void win(Player p) {
-        play(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+        play(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.RECORDS, 0.8f, 1f);
         jingle(p);
     }
 
@@ -107,7 +124,8 @@ public final class Sfx {
         int[] at = {0, 4, 8, 16, 20, 24, 32, 36, 40, 46, 52};
         for (int i = 0; i < notes.length; i++) {
             float n = notes[i];
-            Bukkit.getScheduler().runTaskLater(plugin, () -> play(p, Sound.BLOCK_NOTE_BLOCK_BELL, 0.9f, n), at[i]);
+            // Jukebox/Note Blocks slider: the tune can be turned down on its own
+            Bukkit.getScheduler().runTaskLater(plugin, () -> play(p, Sound.BLOCK_NOTE_BLOCK_BELL, SoundCategory.RECORDS, 0.9f, n), at[i]);
         }
     }
 
