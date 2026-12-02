@@ -260,8 +260,19 @@ public final class SantaSneakGame extends BaseGame {
         if (!isReady()) return super.statusLines(viewer);
         int busy = 0;
         for (Inst in : insts) if (in.run != null) busy++;
-        return List.of(Msg.item(key("menu-status"), "free", String.valueOf(insts.length - busy),
-                "total", String.valueOf(insts.length), "queued", String.valueOf(queue.size())));
+        Component free = Msg.item(key("menu-status"), "free", String.valueOf(insts.length - busy),
+                "total", String.valueOf(insts.length), "queued", String.valueOf(queue.size()));
+        if (queue.isEmpty()) return List.of(free);
+        return List.of(free, Msg.item("menu.status-in-line", "queued", String.valueOf(queue.size())));
+    }
+
+    /** The drawn menu's live line: n IN LINE while every sleigh is out and players wait, else the best time. */
+    @Override
+    public net.petsmc.xmas.core.MenuLine menuLine(Player viewer) {
+        if (isReady() && !queue.isEmpty() && freeInst() == null) {
+            return net.petsmc.xmas.core.MenuLine.of("in-line", "queued", String.valueOf(queue.size()));
+        }
+        return super.menuLine(viewer);
     }
 
     // ================================================================================ join / leave / line

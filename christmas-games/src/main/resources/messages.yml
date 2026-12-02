@@ -69,59 +69,87 @@ command:
   bypass-on: '<#F2C14E>Build Bypass On <#7A8794>» you can break and place in game worlds.'
   bypass-off: '<#7A8794>Build Bypass Off.'
 
-# The /xmas menu. Status lines: <count> <max> <min> <seconds> <alive> <queued>; <time>, <wins>.
+# The /xmas menu (5 rows, one game a row), in the PetsMC style: the PetsMC colours (red #FF4444, blue #19B8FF,
+# gold #FFCC24, green #4DDC1E, grey #AAAAAA, white #FFFFFF), no "»" in tooltips, one sentence a line.
+# Tooltip order: name, description, facts, your best / wins, the state, an empty line, the Click line.
+# Status lines: <count> <max> <min> <seconds> <alive> <queued>; <time>, <wins>. Facts: <min> <max> (arenas),
+# <levels> (Chimney Drop).
 menu:
-  title: '<color:#E23C3C>❄</color> Christmas Games'
+  # The chest's own title: plain, what Bedrock players (and anyone without the menu art) see.
+  title: 'Christmas Games'
   filler: ' '
   close:
-    name: '<#E23C3C>Close'
+    name: '<#FF4444>Close'
     lore:
-      - '<#7A8794>Close this menu'
+      - '<#4DDC1E>Click <#AAAAAA>to close'
+  # A row whose game is switched off. <game> = its name without colour.
   coming-soon:
-    name: '<#7A8794>Coming Soon'
+    title: 'Coming Soon'
+    name: '<#AAAAAA><game>'
     lore:
-      - '<#7A8794>Another game is on its way.'
-  status-building: '<#9ED8F5>❄ Building the map...'
-  status-closed: '<#E23C3C>✖ Closed'
-  status-playing: '<#FFFFFF><count> <#7A8794>playing now'
-  status-waiting: '<#FFFFFF><count>/<max> <#7A8794>waiting » starts at <#FFFFFF><min>'
-  status-starting: '<#F2C14E>Starting in <seconds>s <#7A8794>» <#FFFFFF><count>/<max>'
-  status-running: '<#E23C3C>Round in progress <#7A8794>» <#FFFFFF><alive> <#7A8794>alive, <#FFFFFF><queued> <#7A8794>in line'
-  status-resetting: '<#9ED8F5>Resetting the arena <#7A8794>» <#FFFFFF><queued> <#7A8794>in line'
-  your-best: '<#7A8794>Your Best » <#F2C14E><time>'
-  no-best: '<#7A8794>Your Best » <#FFFFFF>None Yet'
-  your-wins: '<#7A8794>Your Wins » <#F2C14E><wins>'
-  click-to-play: '<#3FBF5F>▶ Click to Play'
-  not-ready: '<#7A8794>Opens when the map is ready'
+      - '<#AAAAAA>Coming soon'
+  status-building: '<#AAAAAA>Building the map'
+  status-closed: '<#AAAAAA>Closed'
+  status-playing: '<#AAAAAA>Playing Now: <#FFFFFF><count>'
+  status-waiting: '<#AAAAAA>Waiting: <#FFFFFF><count><#AAAAAA>/<max>'
+  status-starting: '<#AAAAAA>Starts in <#FFFFFF><seconds>s'
+  status-running: '<#AAAAAA>Playing Now: <#FFFFFF><alive>'
+  status-resetting: '<#AAAAAA>Resetting the arena'
+  status-in-line: '<#AAAAAA>In Line: <#FFFFFF><queued>'
+  your-best: '<#AAAAAA>Your Best: <#FFCC24><time>'
+  no-best: '<#AAAAAA>Your Best: <#FFFFFF>None yet'
+  your-wins: '<#AAAAAA>Your Wins: <#FFCC24><wins>'
+  click-to-play: '<#4DDC1E>Click <#AAAAAA>to play'
+  not-ready: '<#AAAAAA>Opens when the map is ready'
+  # The live line drawn on the right of each game's bar (Java players with the menu art), in the bars' capitals.
+  # Letters, digits and $ % ' ( ) + , - . / : _ only; a line too long beside its game's name is left off.
+  # best = the trophy, then <time> (1M 42S).
+  card:
+    waiting: '<count>/<max> WAITING'
+    starting: 'STARTS IN <seconds>S'
+    playing: '<count> PLAYING'
+    resetting: 'RESETTING'
+    best: '<time>'
+    solo: 'SOLO'
+    in-line: '<queued> IN LINE'
+    building: 'BUILDING'
+    closed: 'CLOSED'
+    coming-soon: 'COMING SOON'
+  # name: in the tooltip and chat (its colour is the bar's); the bar letters it in capitals.
   games:
     tntrun:
-      name: '<#E23C3C>TNT Run'
+      name: '<#FF4444>TNT Run'
       description:
-        - '<#9ED8F5>2+ Players » North Pole Plaza'
-        - '<#FFFFFF>The floor vanishes under your feet.'
-        - '<#FFFFFF>Keep running, save your double jumps'
-        - '<#FFFFFF>and be the last one standing!'
+        - '<#AAAAAA>The floor vanishes under your feet.'
+        - '<#AAAAAA>Keep running and save your double jumps.'
+        - '<#AAAAAA>The last one standing wins.'
+      facts:
+        - '<#AAAAAA>Players: <#FFFFFF><min>-<max>'
     spleef:
-      name: '<#9ED8F5>Spleef'
+      name: '<#19B8FF>Spleef'
       description:
-        - '<#9ED8F5>2+ Players » Snow Globe'
-        - '<#FFFFFF>Dig the snow out from under everyone'
-        - '<#FFFFFF>else and knock them down with snowballs.'
-        - '<#FFFFFF>Last one standing wins!'
+        - '<#AAAAAA>Dig the snow out from under the others.'
+        - '<#AAAAAA>Knock them down with snowballs.'
+        - '<#AAAAAA>The last one standing wins.'
+      facts:
+        - '<#AAAAAA>Players: <#FFFFFF><min>-<max>'
     dropper:
-      name: '<#F2C14E>Chimney Drop'
+      name: '<#FFCC24>Chimney Drop'
       description:
-        - '<#9ED8F5>Solo » Five Christmas Shafts'
-        - '<#FFFFFF>Fall past candy canes and ornaments'
-        - '<#FFFFFF>and land in the water at the bottom.'
-        - '<#FFFFFF>Beat your best time!'
+        - '<#AAAAAA>Fall past candy canes and ornaments.'
+        - '<#AAAAAA>Land in the water at the bottom.'
+        - '<#AAAAAA>Beat your best time.'
+      facts:
+        - '<#AAAAAA>Players: <#FFFFFF>Solo'
+        - '<#AAAAAA>Shafts: <#FFFFFF><levels>'
     sneak:
-      name: '<#3FBF5F>Santa''s Sneak'
+      name: '<#4DDC1E>Santa''s Sneak'
       description:
-        - '<#9ED8F5>Solo » Christmas Eve'
-        - '<#FFFFFF>Slide down the chimneys and leave a'
-        - '<#FFFFFF>present under every tree. Don''t let'
-        - '<#FFFFFF>the kids see you!'
+        - '<#AAAAAA>Slide down the chimneys.'
+        - '<#AAAAAA>Leave a present under every tree.'
+        - '<#AAAAAA>Don''t let the kids see you.'
+      facts:
+        - '<#AAAAAA>Players: <#FFFFFF>Solo'
 
 # Lines shared by the last-one-standing arenas (TNT Run, Spleef).
 # <player> <count> <max> <min> <seconds> <game> <time> <left> <alive> <queued>
@@ -324,7 +352,7 @@ dropper:
   new-best: '<#3FBF5F>New Personal Best! <#7A8794>Old Best » <#FFFFFF><old>'
   first-best: '<#3FBF5F>Your first finish. That''s your personal best to beat!'
   going-home: '<#7A8794>Back to where you were in <#FFFFFF><seconds>s<#7A8794>. <click:run_command:/xmas join dropper><#F2C14E>/xmas join dropper</click> <#7A8794>to go again.'
-  menu-status: '<#FFFFFF><count> <#7A8794>dropping now » <#FFFFFF><levels> <#7A8794>shafts'
+  menu-status: '<#AAAAAA>Dropping Now: <#FFFFFF><count>'
 # --- end dropper ---
 
 # --- sneak ---
@@ -452,5 +480,5 @@ sneak:
     - 'South-West'
     - 'West'
     - 'North-West'
-  menu-status: '<#FFFFFF><free>/<total> <#7A8794>sleighs free » <#FFFFFF><queued> <#7A8794>in line'
+  menu-status: '<#AAAAAA>Sleighs Free: <#FFFFFF><free><#AAAAAA>/<total>'
 # --- end sneak ---

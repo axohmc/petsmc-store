@@ -718,9 +718,35 @@ public abstract class ArenaGame extends BaseGame {
                     "min", String.valueOf(minPlayers())));
             case COUNTDOWN -> List.of(Msg.item("menu.status-starting", "count", n, "max", max, "seconds",
                     String.valueOf(lobbyCountdown == null ? 0 : lobbyCountdown.remaining())));
-            case RUNNING, ENDING -> List.of(Msg.item("menu.status-running", "alive", String.valueOf(alive.size()),
-                    "queued", n));
-            case RESETTING -> List.of(Msg.item("menu.status-resetting", "queued", n));
+            case RUNNING, ENDING -> withLine(Msg.item("menu.status-running", "alive", String.valueOf(alive.size()),
+                    "queued", n), lobby.size());
+            case RESETTING -> withLine(Msg.item("menu.status-resetting", "queued", n), lobby.size());
+        };
+    }
+
+    /** A state line, then "In Line: n" when players wait for the next round. */
+    private static List<Component> withLine(Component state, int queued) {
+        if (queued <= 0) return List.of(state);
+        return List.of(state, Msg.item("menu.status-in-line", "queued", String.valueOf(queued)));
+    }
+
+    @Override
+    protected String[] menuArgs() {
+        return new String[]{"min", String.valueOf(minPlayers()), "max", String.valueOf(maxPlayers())};
+    }
+
+    /** The drawn menu's live line: n/max WAITING, STARTS IN nS, n PLAYING, RESETTING (or BUILDING / CLOSED). */
+    @Override
+    public MenuLine menuLine(Player viewer) {
+        if (isBuilding()) return MenuLine.of("building");
+        if (!isReady()) return MenuLine.of("closed");
+        String n = String.valueOf(lobby.size()), max = String.valueOf(maxPlayers());
+        return switch (state) {
+            case WAITING -> MenuLine.of("waiting", "count", n, "max", max);
+            case COUNTDOWN -> MenuLine.of("starting", "seconds",
+                    String.valueOf(lobbyCountdown == null ? 0 : lobbyCountdown.remaining()), "count", n, "max", max);
+            case RUNNING, ENDING -> MenuLine.of("playing", "count", String.valueOf(alive.size()));
+            case RESETTING -> MenuLine.of("resetting");
         };
     }
 

@@ -38,6 +38,14 @@ public interface GameMode {
     /** Icon + lore for the /xmas menu (description, live status, your best). */
     ItemStack menuIcon(Player p);
 
+    /**
+     * The short live line on this game's bar in the drawn /xmas menu ({@link MenuLine}: waiting, starting,
+     * a best time...). Default: CLOSED while not ready, else SOLO.
+     */
+    default MenuLine menuLine(Player viewer) {
+        return isReady() ? MenuLine.of("solo") : MenuLine.of("closed");
+    }
+
     /** Admin: start now (solo allowed). */
     void forceStart(org.bukkit.command.CommandSender s);
 

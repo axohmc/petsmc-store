@@ -125,7 +125,7 @@ Players can also leave with the red bed (Leave Game) in hotbar slot 9.
 ## Santa NPC
 
 A Santa players can click to pick a game. Right-click or left-click him (a tap on Bedrock) and the Christmas
-Games menu opens; a click on a game joins it, exactly like `/xmas`. Bedrock players get the same chest menu. Players without
+Games menu opens; a click on a game joins it, exactly like `/xmas`. Bedrock players get the plain chest version of the same menu. Players without
 `xmas.play` get the no-permission line, as with `/xmas`.
 
 **Place him at spawn:**
@@ -192,8 +192,22 @@ at spawn, not both.
 
 ## Hooking it into your server
 
-- **The menu:** players type `/xmas`. The menu shows all four games with a live status (players, countdown,
-  sleighs free) and the player's own best time or wins. A click joins.
+- **The menu:** players type `/xmas`. A 5-row chest, one game a row (TNT Run, Spleef, Chimney Drop, Santa's
+  Sneak) and Close across the bottom row; any slot of a row is its button. Each game's tooltip has its description,
+  players, the player's own best time or wins and the live state (waiting, countdown, playing, sleighs free).
+  See "The drawn menu" below.
+- **The drawn menu (PetsMC look).** Java players get the menu drawn in the PetsMC UI style: the PetsMC window with
+  the CHRISTMAS GAMES cat-ear tab, a string of lights, a full-width bar per game in its colour (TNT Run red, Spleef
+  blue, Chimney Drop gold, Santa's Sneak green) with its name on the left and its live line on the right (`1/16
+  WAITING`, `STARTS IN 8S`, `3 PLAYING`, or the trophy and the player's best time), and the red CLOSE bar. The live
+  line changes while the menu is open. This needs the resource pack `PetsMC-XmasGames-<version>.zip` in Nexo's
+  `plugins/Nexo/pack/external_packs/` (Nexo merges it into the server pack at the next start): the plugin draws only
+  while that exact file (name and sha1, written into the jar at build time) is there. Bedrock players (Floodgate),
+  and everyone while the pack is missing or a different build, get the plain chest in the same slots: the game's
+  item in the middle of its row, a barrier for Close, the title `Christmas Games`. Build the pack with
+  `ui/build_xmas_ui.py` (it draws every piece with the PetsMC UI kit, so it needs an axohmc/petsmc checkout; see the
+  script's header). Rebuilding the pack changes its sha1, so the jar must be built after it and the two ship
+  together.
 - **The Santa NPC:** `/xmas npc set` at spawn (see "Santa NPC" above). A click opens the same menu.
 - **Another NPC or a menu item:** make it run `/xmas join <game>` (or just `/xmas` for the menu). The command
   must run **as the player**, not from the console: there is no console form that joins someone else.
@@ -242,9 +256,14 @@ Most changes work after `/xmas reload` (round and run settings apply from the ne
 | `build.blocks-per-tick` | 60000 | Most blocks placed per tick while building |
 | `build.max-ms-per-tick` | 10 | Most milliseconds of building per tick. Raise it (up to 25) on an empty server for faster builds |
 | `build.log-progress` | true | Log 25 / 50 / 75 % of big builds |
-| `games.<game>` | true | `false` switches a game off: no world, no map, its menu slot shows "Coming Soon" |
+| `games.<game>` | true | `false` switches a game off: no world, no map, its menu row shows "Coming Soon" |
 | `arena.*` | 2 / 16 / 30 / 10 / 5 / 6 | TNT Run and Spleef: `min-players`, `max-players`, `lobby-countdown`, `full-countdown`, `go-countdown`, `ending-seconds` |
 | `menu.refresh-ticks` | 20 | How often an open menu updates |
+| `menu.drawn.enabled` | true | Draw the menu for Java players while the pack is in place (`false` = the plain chest for everyone) |
+| `menu.drawn.pack-folder` | `Nexo/pack/external_packs` | Where the pack zip must be (relative to `plugins/`, or absolute) |
+| `menu.drawn.lights` | true | The string of Christmas lights and the snow over the window and its tab |
+| `menu.drawn.retitle` | true | Redraw a bar's live line while the menu is open (`false` = drawn when it opens only) |
+| `menu.drawn.colours.<game>` | red / blue / gold / green | Each game's bar colour (a switched-off game's bar is dark) |
 | `npc.*` | see "Santa NPC" | The Santa NPC's skin, name height, head turning and click cooldown (his spot is in `npc.yml`) |
 | `rewards` | off | See "Rewards" below |
 

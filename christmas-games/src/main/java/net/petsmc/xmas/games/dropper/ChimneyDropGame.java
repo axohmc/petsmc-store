@@ -599,4 +599,9 @@ public final class ChimneyDropGame extends BaseGame {
         return List.of(Msg.item("dropper.menu-status", "count", String.valueOf(playerCount()),
                 "levels", String.valueOf(DropperLevels.count())));
     }
+
+    @Override
+    protected String[] menuArgs() {
+        return new String[]{"levels", String.valueOf(DropperLevels.count())};
+    }
 }

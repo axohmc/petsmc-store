@@ -1,5 +1,13 @@
 # Christmas Games picker: drawn UI samples (round 2)
 
+**Picked: B (2026-12-02), now built.** The owner picked sample B. It is built as `ui/build_xmas_ui.py` (the pack
+`PetsMC-XmasGames-<version>.zip` and `src/main/resources/ui/xmas-ui.properties`) plus `core/Menu.java`, `MenuArt.java`
+and `TitleSender.java`; the README's "The drawn menu" says how it ships. Decisions taken for the open questions below:
+B with live lines that are redrawn while the menu is open (6), the 5-row slots for the plain chest too (5), the
+PetsMC faces in `messages.yml` (7), `1m 42s` in the menu (8), Bedrock keeps the plain chest (4), the lights on
+(`menu.drawn.lights`, can be switched off) (3), and the pieces taken from the newest PetsMC UI pack, 3.12.175 (9).
+The rest of this page is the samples write-up as it was.
+
 **Samples only.** The owner asked for the `/xmas` picker to "look cool like how our UI looks based on the Bible". The
 PetsMC style bible says a drawn version of a placeholder screen is its own task, **samples first**: nothing is built
 yet. There is no pack and no plugin change. `core/Menu.java` (the plain 27-slot chest) stays as it is until the owner

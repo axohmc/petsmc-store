@@ -136,6 +136,21 @@ public abstract class BaseGame implements GameMode, Listener {
         return List.of(Msg.item("menu.status-playing", "count", String.valueOf(players.size())));
     }
 
+    /**
+     * The drawn menu's live line (default): BUILDING / CLOSED, else a solo game's best time with the trophy
+     * (SOLO before the first finish), or how many play a game that counts wins.
+     */
+    @Override
+    public MenuLine menuLine(Player viewer) {
+        if (building) return MenuLine.of("building");
+        if (!ready) return MenuLine.of("closed");
+        if (Stats.BEST_MS.equals(topStat())) {
+            long best = viewer == null ? -1 : plugin.stats().best(viewer.getUniqueId(), id);
+            return best < 0 ? MenuLine.of("solo") : MenuLine.best(MenuLine.cardTime(best));
+        }
+        return MenuLine.of("playing", "count", String.valueOf(players.size()));
+    }
+
     /** World time (config "time", default 6000 = noon; 18000 = midnight). */
     protected long worldTime() {
         return cfgLong("time", 6000L);
@@ -309,23 +324,35 @@ public abstract class BaseGame implements GameMode, Listener {
         return building;
     }
 
+    /**
+     * The menu tooltip, in the PetsMC order: the description (one sentence a line), the facts
+     * (menu.games.&lt;id&gt;.facts, values from {@link #menuArgs()}), your best or your wins, the live state, one
+     * empty line, then the Click line.
+     */
     @Override
     public ItemStack menuIcon(Player p) {
         // a game whose messages section is not written yet still gets a readable icon (no raw keys)
-        String descKey = "menu.games." + id + ".description";
-        List<Component> lore = new ArrayList<>(Msg.has(descKey) ? Msg.lore(descKey) : List.of());
-        if (!lore.isEmpty()) lore.add(Component.empty());
-        lore.addAll(statusLines(p).stream().map(Msg::noItalic).toList());
+        String base = "menu.games." + id;
+        String[] args = menuArgs();
+        List<Component> lore = new ArrayList<>();
+        if (Msg.has(base + ".description")) lore.addAll(Msg.lore(base + ".description", args));
+        if (Msg.has(base + ".facts")) lore.addAll(Msg.lore(base + ".facts", args));
         if (Stats.BEST_MS.equals(topStat())) {
             long best = plugin.stats().best(p.getUniqueId(), id);
-            lore.add(best < 0 ? Msg.item("menu.no-best") : Msg.item("menu.your-best", "time", Msg.timeExact(best)));
+            lore.add(best < 0 ? Msg.item("menu.no-best") : Msg.item("menu.your-best", "time", Msg.time(best)));
         } else {
             long wins = plugin.stats().get(p.getUniqueId(), id, Stats.WINS);
             lore.add(Msg.item("menu.your-wins", "wins", Msg.num(wins)));
         }
+        lore.addAll(statusLines(p).stream().map(Msg::noItalic).toList());
         lore.add(Component.empty());
         lore.add(Msg.item(ready ? "menu.click-to-play" : "menu.not-ready"));
         return Items.named(iconMaterial(), Msg.noItalic(Msg.parse(name())), lore);
+    }
+
+    /** Placeholder pairs for the menu tooltip's description and facts (arenas: min, max). */
+    protected String[] menuArgs() {
+        return new String[0];
     }
 
     @Override

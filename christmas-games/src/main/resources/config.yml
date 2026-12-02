@@ -90,6 +90,23 @@ arena:
 menu:
   # How often open menus refresh their live status (ticks).
   refresh-ticks: 20
+  # The drawn /xmas menu (the PetsMC window, a full-width bar per game, the CLOSE bar). Java players get it only
+  # while the pack this jar was built with (PetsMC-XmasGames-<version>.zip, same name and sha1) is in pack-folder;
+  # Bedrock players and everyone while the pack isn't there get the plain 5-row chest with the same slots.
+  drawn:
+    enabled: true
+    # Nexo's external packs, relative to the plugins folder (or an absolute path).
+    pack-folder: 'Nexo/pack/external_packs'
+    # The string of Christmas lights and the snow over the window and its tab.
+    lights: true
+    # Send the title again when a bar's live line changes (a countdown, a waiting count); false = drawn on open only.
+    retitle: true
+    # Each game's bar colour: red, blue, gold or green (a switched-off game's bar is dark).
+    colours:
+      tntrun: red
+      spleef: blue
+      dropper: gold
+      sneak: green
 
 # The Santa NPC: right- or left-click him to open the games menu. Place him with /xmas npc set (stand
 # where he should stand and look the way he should face, towards where players come from); that saves his
