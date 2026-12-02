@@ -28,6 +28,44 @@ build:
   # Log start / 25% / 50% / 75% / done of big builds.
   log-progress: true
 
+# Who may join a game, and from where. Checked before anything of the player is saved or cleared.
+join:
+  # Players join only while standing in one of these worlds (xmas.admin: any world). [] = any world.
+  # PetsMC: the spawn world and the islands, never a level, the Pit or another game's world.
+  worlds: [world, skyblock_islands]
+  # ...and never while one of these Bukkit player metadata marks is on them: another plugin's game holds
+  # their things (a parkour run, Snow Spleef, the Pit; levels and bosses, set only in their own world). The same
+  # marks hold back a stash restore (and owed items): a player another plugin's game pulled out of one of ours gets
+  # their things back once that game has let them go. Only marks that mean "another plugin holds their things"
+  # belong here, never a HUD mark that plugin puts on bystanders (petseventfx.game is on EVERY player at spawn while
+  # an event's mini-game runs: put it in quiet-marks). Unknown marks are harmless.
+  busy-marks: [petsparkour.run, petsspleef.game, petspit.bar, petslevels.bar, petsbosses.bar]
+  # Marks of another plugin's action-bar line (a spawn event's mini-game): the Santa's Sneak queue line is not sent
+  # over it. They never refuse a join or hold anything back.
+  quiet-marks: [petseventfx.game]
+  # The mark this plugin puts on a player in a game or on a visit (other plugins' busy lists can name it).
+  # '' = none.
+  mark: xmasgames.game
+
+# What players in a game can do (lobby, round, spectating and solo runs alike).
+protections:
+  # The only commands they can use (aliases count separately). A game section can set its own
+  # allowed-commands instead (an empty list there = this one). /xmas, /christmas and /xmasgames always work,
+  # whatever these lists say, so /xmas leave can't be locked out. Players with xmas.admin are not limited.
+  allowed-commands: [xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help, spawn]
+  # Potion effects nobody gets while in a game (pets give their owner these in every world; they would
+  # change every run, and Chimney Drop splats anyone who has one). Effects come back when they leave.
+  blocked-effects: [speed, jump_boost, slow_falling, levitation, dolphins_grace]
+
+# Saving and giving back the player's things.
+stash:
+  # Other plugins' items that are only buttons (PDC key plugin:key): never carried home as "new items"
+  # from a game, because their plugin gives them back by itself.
+  foreign-buttons: ['petshotbar:backpack', 'petshotbar:other-pets']
+  # Save effects that never run out too. Off: those come from plugins (pets, fullbright) that give them back
+  # themselves; saving them would keep a pet's effect after the pet is put away.
+  keep-infinite-effects: false
+
 # Switch a game off (false): its world is not created or built, its menu slot shows Coming Soon and
 # it can't be joined. Takes effect on the next server start.
 games:
@@ -210,6 +248,7 @@ sneak:
   watcher-speed: 0.1
   # multiplies every watcher's chance to doze off at a stop
   doze-chance-scale: 1.0
-  # the only commands a Santa can use during a run (players with xmas.admin are not limited)
+  # the only commands a Santa can use during a run, instead of protections.allowed-commands (an empty list =
+  # that one; /xmas and its aliases always work; players with xmas.admin are not limited)
   allowed-commands: [xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help]
 # --- end sneak ---

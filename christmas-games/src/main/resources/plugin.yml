@@ -6,6 +6,9 @@ description: "Christmas Games: TNT Run, Spleef, Chimney Drop and Santa's Sneak."
 authors: [PetsMC]
 website: https://petsmc.net
 load: POSTWORLD
+# After Multiverse: its auto-import only takes worlds that are already loaded when it starts, so the game
+# worlds made after it are never imported (and loaded later without the void generator).
+softdepend: [Multiverse-Core]
 commands:
   xmas:
     description: Christmas Games menu and commands.

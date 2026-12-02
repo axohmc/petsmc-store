@@ -22,6 +22,13 @@ general:
   building: '<game> <#9ED8F5>is building its map... <#7A8794>Try again in a moment.'
   not-ready: '<game> <#E23C3C>is closed right now.'
   stash-failed: '<#E23C3C>Your things could not be saved, so you stayed here. Please tell staff.'
+  move-failed: '<#E23C3C>You couldn''t be taken to <game><#E23C3C>, so you stayed here with your things. <#7A8794>Try again in a moment.'
+  busy: '<#E23C3C>Finish what you''re doing first. <#7A8794>You can''t join a game right now.'
+  wrong-world: '<#E23C3C>You can''t join a game from here. <#7A8794>Go to spawn or your island first.'
+  command-blocked: '<#E23C3C>That doesn''t work during a game. <#7A8794>/xmas leave first'
+  # <count> = items that arrived during a game and did not fit in the player's inventory
+  items-waiting: '<#F2C14E><count> <#7A8794>item(s) you got during the game didn''t fit. Make room: they come back by themselves.'
+  items-back: '<#3FBF5F><count> <#7A8794>item(s) you got during the game are back in your inventory.'
   left: '<#7A8794>You left <game><#7A8794>. Your things are back.'
   stopped: '<game> <#7A8794>was stopped by staff. Your things are back.'
   world-locked: '<#E23C3C>That is a Christmas Games world. <#7A8794>/xmas to play'

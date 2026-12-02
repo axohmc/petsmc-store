@@ -459,13 +459,24 @@ public abstract class BaseGame implements GameMode, Listener {
     }
 
     /**
-     * Saves the player's stash, clears them, sets {@link #playerGameMode()} and teleports.
-     * Returns false (after telling them) if the stash could not be saved: refuse the join then.
+     * Saves the player's stash, clears them, sets {@link #playerGameMode()} and teleports (off any
+     * vehicle, a held pet put down first). Returns false (after telling them) if the stash could not be
+     * saved, or the teleport was refused (another plugin, a vehicle): everything is back then. Refuse the
+     * join on false.
      */
     protected boolean prepare(Player p, Location at) {
-        if (plugin.stash().prepare(p, this, at)) return true;
-        Msg.send(p, "general.stash-failed");
-        return false;
+        if (!plugin.stash().prepare(p, this, null)) {
+            Msg.send(p, "general.stash-failed");
+            return false;
+        }
+        if (at != null && !PlayerStash.moveTo(p, at)) {
+            log().warning(Msg.plain(name()) + ": could not move " + p.getName()
+                    + " into the game (the teleport was refused), join undone");
+            plugin.stash().restore(p, false);
+            Msg.send(p, "general.move-failed", "game", name());
+            return false;
+        }
+        return true;
     }
 
     /** Puts the "Leave Game" bed in hotbar slot 9. */

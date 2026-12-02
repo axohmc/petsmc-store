@@ -101,16 +101,23 @@ The state machine is WAITING → COUNTDOWN → RUNNING → ENDING → RESETTING 
 ### PlayerStash (crash-safe)
 
 **`save(Player)`**
-- Saves: inventory, armour, offhand, ender-chest untouched, xp+level, health, food, saturation, gamemode, location, potion effects, allowFlight/flying, walk/fly speed, fire ticks, fall distance.
-- Items are written as `ItemStack.serializeAsBytes` Base64 to `plugins/XmasGames/stash/<uuid>.yml`, **before** anything is cleared.
+- Saves: inventory, armour, offhand, ender-chest untouched, xp+level, health, food, saturation, gamemode, location (the ground below when riding, gliding or falling), potion effects (not never-ending ones: plugins such as pets give those back themselves; `stash.keep-infinite-effects`), allowFlight/flying, walk/fly speed, fire ticks, fall distance.
+- Items are written as `ItemStack.serializeAsBytes` Base64 to `plugins/XmasGames/stash/<uuid>.yml`, **before** anything is cleared. The file is flushed to disk and moved into place whole; its last key `end` marks it complete.
 
 **`prepare(Player, GameMode mode, Location at)`**
-- Saves, then clears the inventory and effects, sets full health and food, sets ADVENTURE (or the mode's choice), and teleports.
+- Only from `join.worlds` and never while a `join.busy-marks` mark of another plugin's game is on the player (checked by `GameManager.join` before anything is saved).
+- Saves, puts a token matching the file in the player's own data, then clears the inventory and effects, sets full health and food, sets ADVENTURE (or the mode's choice), and teleports (off any vehicle, a held pet put down). A refused teleport puts everything back at once and refuses the join.
 
 **Restoring**
-- `restore(Player)` puts everything back, teleports to the saved location and deletes the file.
-- On join (`PlayerJoinEvent`), a stash file that still exists (crash, or a quit mid-game) is restored the next tick, and the player is moved out of any xmas world.
+- `restore(Player)` puts everything back, gives back on top any item without the game-item mark that reached the player during the game (store deliveries, crate keys; items that don't fit are owed in `stash/owed/<uuid>.yml`), teleports to the saved location, saves the player's data, then deletes the file.
+- Live inventory items count as "new" only when the player's data carries the file's token (after a crash with data saved before the game, the old inventory must not be added twice). Items that arrive before a round start or a knock-out clear are written into the file (`incoming`) first; when the stash file can't be read or written they are owed instead, never cleared.
+- Owed items are given every 2 s once there is room and the player is out of every game: ours (in a game, on a visit, a stash file, a game world) and other plugins' (`GameManager.joinRefusal`: a `join.busy-marks` mark, or a world outside `join.worlds`), whose own restore would overwrite them. A give is journalled: items are added, the file is rewritten with what is left plus `giving` (what was given) and a token (a failed write puts the inventory back: nothing given), the token goes into the player's data and the data is saved, and only then is `giving` removed. A `giving` found later is dropped when the player's data carries its token and given again when it does not, so neither a failed rewrite nor a crash gives twice or loses anything.
+- Owed items are never dropped (pickups are cancelled in the game worlds): if the owed file can't be written they are held in memory, retried every 2 s (file, else straight into the inventory once out), and logged as Base64 for staff; plugin disable makes one last try.
+- The player's data is saved before the file is deleted on every restore, a plugin disable included (`isEnabled()` is already false in `onDisable`, and a server stop saves players only after every plugin has disabled).
+- While another plugin's game holds the player (a `join.busy-marks` mark: a Snow Spleef queue can pull staff out of our games) a full stash is not applied, because that game's round clear or its own give back would wipe it. The file gets `elsewhere: true` (before `end`) and `restoreWaiting` (every 5 ticks) restores it, with the teleport back, once no such mark is on the player; joins and owed items wait meanwhile. A visit (inventory untouched) never waits.
+- On join (`PlayerJoinEvent`), a stash file that still exists (crash, or a quit mid-game) is restored the next tick, and the player is moved out of any xmas world. A file marked `elsewhere` is restored 40 ticks after the join instead, after the other plugin's own give back on the join (PetsSpleef: +2 ticks), which would otherwise overwrite it. A joining player without a stash file loses any game item they still carry.
 - On quit mid-game, the inventory and stats are restored immediately so the player's own data saves with them. The return location stays in the file and is used on the next join.
+- A file that can't be read (or was cut short) is never applied: it moves to `stash/failed/` and the log says so. The player keeps what they have minus game items (inventory, cursor, armour, offhand), is set to SURVIVAL with flight off and default walk/fly speeds, then goes to the main spawn (the same on a quit, without the teleport).
 
 ### Msg
 - Uses MiniMessage. The lines are in `messages.yml`; the prefix is `<#E23C3C>❄ <#FFFFFF>Christmas Games <#7A8794>» `.

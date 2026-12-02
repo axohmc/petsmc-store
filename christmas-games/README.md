@@ -10,7 +10,8 @@ The plugin builds every map itself, in code. You do not need any other plugin or
 
 Players open the menu with `/xmas` (or by clicking the Santa NPC at spawn) and click a game. Their inventory, XP, health, game mode, effects and
 position are saved to disk first. They play with a clean game kit. When they leave, everything comes back
-exactly as it was, and they go back to where they stood.
+as it was (plus anything delivered to them during the game, such as a store purchase or a crate key), and they
+go back to where they stood.
 
 ## The four games
 
@@ -57,6 +58,11 @@ their things and play normally. A full careful run takes about 3 to 4 minutes.
 1. Use a Paper 26.2 server with Java 25.
 2. Put `XmasGames-0.1.0.jar` in the server's `plugins` folder.
 3. Start the server.
+4. If a command whitelist plugin (CommandWhitelist) hides commands from players, allow `xmas` (and `christmas`,
+   `xmasgames` if wanted): every "/xmas leave" and "play again" line runs it. NPCs that run `/xmas` as the
+   player (PetsCore) work without it.
+5. Check `join.worlds` in `config.yml`: players join only from those worlds (the PetsMC spawn `world` and
+   `skyblock_islands` by default).
 
 On the first start the plugin creates four void worlds and builds a map in each one:
 
@@ -162,8 +168,14 @@ His spot is in its own file, `plugins/XmasGames/npc.yml` (world, x, y, z, yaw), 
 cleared by `/xmas npc remove`; the plugin never writes `config.yml`. A spot saved by an older build in
 `config.yml` `npc.location` is moved to `npc.yml` once at start-up.
 
-**Or use the PetsCore Santa that is already at spawn.** The live server has an older PetsCore "SANTA" NPC whose
-GAME MODES menu has four slots. Instead of placing this Santa, you can make those four slots start the Christmas
+**Or use the PetsCore Santa that is already at spawn (the PetsMC plan).** The live server has a PetsCore "SANTA"
+NPC (`plugins/PetsCore/world/objects/santa.yml`). Make his click open this menu: in `santa.yml` set
+`on-click: {type: player_command, value: xmas, permission: ''}` (as `discord.yml` does with `/discord`) and add
+`xmas` to `allowed-command-roots` in `plugins/PetsCore/world.yml` **in the same edit**: PetsCore refuses a
+`player_command` whose first word is not listed, and at a start that takes every spawn object down. Then
+`/pw validate` and `/pw reload` (or restart). Don't place this plugin's own Santa then (no `npc.yml`).
+
+The older way: his GAME MODES menu has four slots. You can make those four slots start the Christmas
 Games: in `plugins/PetsCore/game-modes.yml` set the four `command:` values (each runs as the player):
 
 ```yaml
@@ -185,15 +197,29 @@ at spawn, not both.
 - **The Santa NPC:** `/xmas npc set` at spawn (see "Santa NPC" above). A click opens the same menu.
 - **Another NPC or a menu item:** make it run `/xmas join <game>` (or just `/xmas` for the menu). The command
   must run **as the player**, not from the console: there is no console form that joins someone else.
-- Players can join from anywhere. When they leave, they go back to where they were.
+- Players join only from the worlds in `join.worlds` (spawn and the islands; admins from anywhere), and never
+  while another plugin's game holds them: a parkour run, Snow Spleef, the Pit (`join.busy-marks`, Bukkit player
+  metadata). Nothing is saved or cleared when a join is refused. When they leave, they go back to where they were.
+- While in a game (or on a visit) a player carries the metadata mark `xmasgames.game` (`join.mark`), so other
+  plugins can refuse their own games and menus. **Required on PetsMC before going live:** add `xmasgames.game` to
+  PetsSpleef's `queue.busy-marks` and to PetsPerks' `busy-marks`. Without it a Snow Spleef queue start pulls staff
+  with `petsspleef.admin` out of a game (their `away` check is waived). Their things are not lost either way: while
+  another plugin's game holds a player (a `join.busy-marks` mark), their stash waits and comes back once that game
+  lets them go (see "Safety of player things").
 - Players waiting in a TNT Run or Spleef lobby, or watching after being knocked out, can join another game
   straight away. Players alive in a round or on a solo run must leave first.
 - **The game worlds are locked.** Teleports into an `xmas_` world from outside a game (`/tpa`, `/back`,
   `/home`, warps) are refused. Respawns there go to the main world's spawn. Anyone who is in a game world
-  without a reason is sent to the main spawn within 2 seconds. Other plugins' pets and NPCs cannot spawn or
-  teleport into the game worlds. Only `xmas.bypass` (admins) skips this.
-- During a Santa's Sneak run only chat and `/xmas` work (the list is `sneak.allowed-commands`). Admins are
-  not limited.
+  without a reason is sent to the main spawn within 2 seconds. Other plugins' NPCs cannot spawn or teleport
+  into the game worlds. Pets that their plugin forces in (PetMCPets) can follow their owner, but their effects
+  are refused (see below); switch their abilities off in the pet plugin. Only `xmas.bypass` (admins) skips this.
+- **In every game** (lobby, round, spectating and solo runs) only the commands in `protections.allowed-commands`
+  work (Santa's Sneak: `sneak.allowed-commands`; an empty game list means the global one), and `/xmas`,
+  `/christmas` and `/xmasgames` always work whatever the lists say (so `/xmas leave` can't be locked out), no
+  other inventory opens (ender chest, vaults, shops, auction,
+  other plugins' menus; the `/xmas` menu is fine), game items can't be moved into another inventory, and the
+  effects in `protections.blocked-effects` (speed, jump boost, slow falling, levitation, dolphin's grace, as pets
+  give them) are refused. Admins are not limited by the command list.
 
 ## Config (`plugins/XmasGames/config.yml`)
 
@@ -205,6 +231,14 @@ Most changes work after `/xmas reload` (round and run settings apply from the ne
 | Key | Default | Meaning |
 |---|---|---|
 | `worlds.<game>` | `xmas_<game>` | The world of each game |
+| `join.worlds` | `[world, skyblock_islands]` | Players join only from these worlds (`xmas.admin`: anywhere). `[]` = any world |
+| `join.busy-marks` | parkour, Snow Spleef, Pit, levels, bosses marks | No join, no stash restore and no owed items while one of these Bukkit metadata marks is on the player (another plugin holds their things). Never a HUD mark put on bystanders |
+| `join.quiet-marks` | `petseventfx.game` | Another plugin's action-bar line: the Santa's Sneak queue line is not sent over it. Never refuses a join |
+| `join.mark` | `xmasgames.game` | The mark this plugin sets on players in a game or on a visit (`''` = none) |
+| `protections.allowed-commands` | xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help, spawn | The only commands in a game; a game section's own non-empty `allowed-commands` wins (empty = this list). `/xmas`, `/christmas`, `/xmasgames` always work |
+| `protections.blocked-effects` | speed, jump_boost, slow_falling, levitation, dolphins_grace | Effects nobody gets while in a game |
+| `stash.foreign-buttons` | `petshotbar:backpack`, `petshotbar:other-pets` | Other plugins' button items (PDC keys) never carried home as new items |
+| `stash.keep-infinite-effects` | false | Also save never-ending effects (off: pets / fullbright give theirs back themselves) |
 | `build.blocks-per-tick` | 60000 | Most blocks placed per tick while building |
 | `build.max-ms-per-tick` | 10 | Most milliseconds of building per tick. Raise it (up to 25) on an empty server for faster builds |
 | `build.log-progress` | true | Log 25 / 50 / 75 % of big builds |
@@ -275,18 +309,46 @@ Stats are kept in `plugins/XmasGames/stats.yml` (saved every minute and on shutd
 - The menu shows each player's own best time or wins.
 
 Other files in `plugins/XmasGames/`: `maps.yml` (built map versions), `stash/<uuid>.yml` (saved player
-things while they play; deleted when they get them back) and `dropper-fairness.txt` (the Chimney Drop
-fairness report).
+things while they play; deleted when they get them back), `stash/owed/<uuid>.yml` (items that reached a player
+during a game and did not fit afterwards; given once there is room and the player is out of every game; a
+`giving` list in it is a give still being settled, see below), `stash/failed/` (stash files that could not be
+read, kept for staff) and `dropper-fairness.txt` (the Chimney Drop fairness report).
 
 ## Safety of player things
 
-- Player things are written to disk **before** anything is cleared.
+- Player things are written to disk (flushed) **before** anything is cleared.
 - Leaving, the Leave bed, quitting, dying, changing worlds, `/xmas stop`, `/xmas rebuild` and a server stop
-  all give everything back.
+  all give everything back. The player's data is saved before the stash file is deleted (a server stop and a
+  plugin unload too), so a crash right after a game loses nothing.
+- If another plugin's game takes a player out of one of ours (a `join.busy-marks` mark is on them, e.g. a Snow
+  Spleef queue start), nothing is given back into that game, where its round would wipe it: the stash file stays
+  (marked `elsewhere`) and is restored within a quarter second of that game letting them go, back to where they
+  stood before our game. After a restart it is restored 2 seconds after the join, once the other plugin has given
+  its own things back. Joins and owed items wait meanwhile.
+- A player who joins without a stash file but still carries game items (kits, the Leave bed) loses those items.
+- Items that reach a player during a game (store deliveries, crate keys, a key-all) are given back on top of
+  their things. Whatever doesn't fit waits in `stash/owed/` and comes back once there is room, checked every
+  2 seconds, and only while the player is out of every game: ours, and other plugins' (a `join.busy-marks` mark
+  such as Snow Spleef, the Pit, a parkour run or a level, or a world outside `join.worlds`), whose own restore
+  would otherwise overwrite them.
+- Owed items are given crash-safely: the file first records what is being given (`giving` and a token that also
+  goes into the player's data), the player's data is saved, and only then is the entry removed. A failed file
+  write or a crash at any point never gives the same items twice and never loses them.
+- If the stash file can't be written mid-game (round start, knock-out), the items that arrived are owed instead,
+  never cleared. Owed items are never dropped on the ground: if even the owed file can't be written they are held
+  in memory, given once the player is out of the game, and logged in full (Base64) for staff.
+- Game items (the Leave bed, kits) never leave a game: they can't go into another inventory, can't be sold
+  (commands and shop menus are blocked in games) and are dropped on restore.
 - If a player quits during a game, they get their things back at once and return to their old spot on their
   next join.
-- After a server crash, the saved file is restored when the player joins again.
+- After a server crash, the saved file is restored when the player joins again. A file that can't be read is
+  never applied: it moves to `stash/failed/` and the log says so (SEVERE). The player keeps what they have minus
+  the game's items, goes back to survival with flight off and normal speeds, and is sent to the main spawn (unless
+  they already left by changing worlds); staff give the rest back from the file in `stash/failed/`.
 - The ender chest is never touched.
+- **Staff refunds:** before refunding a "lost" inventory, look for `plugins/XmasGames/stash/<uuid>.yml`: if it
+  exists, the player gets everything back on their next join. Never remove XmasGames while that folder holds a
+  file with `partial: false`; stop the server cleanly first (a clean stop gives everyone their things back).
 
 ## Performance (test server, Paper 26.2, all four games)
 
@@ -304,7 +366,13 @@ fairness report).
 - Players who are knocked out of TNT Run or Spleef watch as spectators. Spectators cannot use the Leave bed,
   so they use `/xmas leave` (a clickable line tells them).
 - A reward earned by a player who quit is paid only when they join again.
-- Admins (`xmas.admin`) are not limited by the Santa's Sneak command list and can teleport during a run.
+- Admins (`xmas.admin`) are not limited by the game command lists and can teleport during a Santa's Sneak run.
+- Commands another plugin runs for the player (an NPC, a hotbar button) skip the command list; their menus are
+  still refused in a game. Keep other plugins' hotbar buttons out of the `xmas_` worlds (PetsHotbar
+  `backpack.disabled-worlds`), or they push the Leave bed out of slot 9.
+- With Multiverse, XmasGames loads after it (`softdepend`), so Multiverse never imports the game worlds. If the
+  log says a game world "was already loaded without the XmasGames void generator", set it to not auto-load in
+  Multiverse.
 - `weather clear` does not work in the game worlds. The snowfall is on purpose.
 - Only one game at a time per player.
 

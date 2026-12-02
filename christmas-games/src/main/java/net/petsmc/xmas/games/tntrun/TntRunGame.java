@@ -27,6 +27,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -137,7 +138,7 @@ public final class TntRunGame extends ArenaGame {
         for (int f = 0; f < TntRunMap.FLOORS; f++) sb.append(' ').append(floors.counts[f]);
         sb.append(" (clipped to nest:");
         for (int f = 0; f < TntRunMap.FLOORS; f++) sb.append(' ').append(floors.clipped[f]);
-        log().info(sb.append(')').toString());
+        log().fine(sb.append(')').toString()); // a map-check line for development, not every boot's log
     }
 
     @Override
@@ -605,6 +606,16 @@ public final class TntRunGame extends ArenaGame {
         p.setFlying(false);
         p.setAllowFlight(false);
         doubleJump(p);
+    }
+
+    /** No in-world teleports for players in the round (a /tpa or a pet's warp would save a falling player). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        Player p = e.getPlayer();
+        if (!isGo() || !isAlive(p) || e.getTo() == null) return;
+        if (e.getTo().getWorld() != world || e.getFrom().getWorld() != world) return;
+        PlayerTeleportEvent.TeleportCause c = e.getCause();
+        if (c == PlayerTeleportEvent.TeleportCause.COMMAND || c == PlayerTeleportEvent.TeleportCause.PLUGIN) e.setCancelled(true);
     }
 
     // =====================================================================================

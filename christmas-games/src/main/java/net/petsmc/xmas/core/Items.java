@@ -14,6 +14,10 @@ import java.util.List;
 
 /**
  * Item helpers: the "Leave Game" hotbar item and quick named items with tags.
+ * <p>Every item made by {@link #named} (kits, the Leave bed, menu icons) carries the game-item mark
+ * ({@link #isGameItem}): game items never leave a game (they can't go into another inventory and the
+ * stash restore drops them), while anything without the mark that reaches a player during a game
+ * (a store delivery, a crate key) is kept and given back with their things.
  */
 public final class Items {
 
@@ -22,6 +26,7 @@ public final class Items {
 
     private static NamespacedKey leaveKey;
     private static NamespacedKey tagKey;
+    private static NamespacedKey gameKey;
 
     private Items() {
     }
@@ -29,6 +34,14 @@ public final class Items {
     static void init(Plugin p) {
         leaveKey = new NamespacedKey(p, "leave_item");
         tagKey = new NamespacedKey(p, "item_tag");
+        gameKey = new NamespacedKey(p, "game_item");
+    }
+
+    /** True for an item this plugin made for a game (kit items, the Leave bed): it only exists inside a game. */
+    public static boolean isGameItem(ItemStack it) {
+        if (it == null || !it.hasItemMeta() || gameKey == null) return false;
+        var pdc = it.getItemMeta().getPersistentDataContainer();
+        return pdc.has(gameKey, PersistentDataType.BYTE) || pdc.has(leaveKey, PersistentDataType.BYTE);
     }
 
     /** The red-bed "Leave Game" item (name/lore from messages: items.leave.*). */
@@ -51,7 +64,7 @@ public final class Items {
         p.getInventory().setItem(LEAVE_SLOT, leaveItem());
     }
 
-    /** An item with a non-italic name and lore, attributes/enchants hidden. */
+    /** An item with a non-italic name and lore, attributes/enchants hidden, marked as a game item. */
     public static ItemStack named(Material m, Component name, List<Component> lore) {
         ItemStack it = new ItemStack(m);
         ItemMeta meta = it.getItemMeta();
@@ -59,6 +72,7 @@ public final class Items {
         meta.displayName(Msg.noItalic(name));
         if (lore != null && !lore.isEmpty()) meta.lore(lore.stream().map(Msg::noItalic).toList());
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_UNBREAKABLE);
+        if (gameKey != null) meta.getPersistentDataContainer().set(gameKey, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(meta);
         return it;
     }

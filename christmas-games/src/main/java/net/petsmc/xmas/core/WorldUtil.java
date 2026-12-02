@@ -41,6 +41,11 @@ public final class WorldUtil {
             w = c.createWorld();
             if (w == null) throw new IllegalStateException("Could not create world " + name);
             log.info("Loaded game world " + name);
+        } else if (w.getGenerator() == null || !w.getGenerator().getClass().getName().equals(VoidGenerator.class.getName())) {
+            // a world manager (Multiverse auto-import) loaded it first: new chunks round the map get normal terrain
+            log.warning("Game world " + name + " was already loaded without the XmasGames void generator (a world"
+                    + " manager such as Multiverse?). Let only XmasGames load it: in Multiverse, 'mv modify " + name
+                    + " set auto-load false' (or remove it there), then restart.");
         }
         applyRules(w, time, snowing);
         w.setSpawnLocation(0, 100, 0);

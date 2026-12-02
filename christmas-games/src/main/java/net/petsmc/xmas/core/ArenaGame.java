@@ -425,8 +425,9 @@ public abstract class ArenaGame extends BaseGame {
             participants.add(u);
             alive.add(u);
             Location sp = spawns == null || spawns.isEmpty() ? lobbySpawn() : spawns.get(i % spawns.size());
+            plugin.stash().keepIncoming(p); // anything that reached them in the lobby goes home with them
             PlayerStash.clear(p, roundGameMode());
-            p.teleport(sp);
+            PlayerStash.moveTo(p, sp);
             try {
                 prepareKit(p);
             } catch (Throwable t) {
@@ -526,12 +527,13 @@ public abstract class ArenaGame extends BaseGame {
         eliminated.add(u);
         spectators.add(u);
         long lasted = go ? System.currentTimeMillis() - goAtMs : 0;
+        plugin.stash().keepIncoming(p);
         p.getInventory().clear();
         giveLeaveItem(p);
         p.setAllowFlight(true);
         p.setGameMode(org.bukkit.GameMode.SPECTATOR);
         Location spot = spectateSpot();
-        if (spot != null) p.teleport(spot);
+        if (spot != null) PlayerStash.moveTo(p, spot);
         p.setFallDistance(0f);
         p.setFireTicks(0);
         Msg.title(p, akey("eliminated-title"), akey("eliminated-subtitle"), 5, 50, 10, "time", Msg.time(lasted));

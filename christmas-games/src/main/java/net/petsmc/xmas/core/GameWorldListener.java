@@ -59,8 +59,21 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.weather.ThunderChangeEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.event.world.PortalCreateEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.potion.PotionEffectType;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -78,7 +91,11 @@ import java.util.UUID;
  * <li>No block use (doors, chests, buttons...) unless bypass or allowInteract; item use is untouched.</li>
  * <li>No drops/pickups unless the game allows them.</li>
  * <li>Nobody gets into a game world unless they are in its game, visiting, or bypassed
- *     ({@link #mayBeIn}); other plugins' creatures can't spawn or be teleported in.</li>
+ *     ({@link #mayBeIn}); other plugins' creatures can't spawn or be teleported in (plugins that
+ *     force their spawn back, like pets, still can: their effects are refused, see below).</li>
+ * <li>Players in a game (any game, any phase): only {@code protections.allowed-commands} (and /xmas, always), no other
+ *     inventories (ender chest, vaults, shops, other plugins' menus), game items never go into another
+ *     inventory, and no {@code protections.blocked-effects} (pets' speed, jump boost, slow falling...).</li>
  * </ul>
  */
 public final class GameWorldListener implements Listener {
@@ -91,9 +108,53 @@ public final class GameWorldListener implements Listener {
     /** The PDC key BaseGame tags its own entities with (only those may spawn by plugin in game worlds). */
     private final NamespacedKey ownerKey;
 
+    /** Fallback when config has no protections.allowed-commands. */
+    private static final List<String> DEFAULT_COMMANDS = List.of("xmas", "christmas", "xmasgames", "msg", "tell",
+            "w", "r", "reply", "me", "list", "help");
+    /** This plugin's own command and aliases: never blocked in a game whatever the config says (/xmas leave). */
+    private static final Set<String> OWN_COMMANDS = Set.of("xmas", "christmas", "xmasgames");
+    private static final List<String> DEFAULT_BLOCKED_EFFECTS = List.of("speed", "jump_boost", "slow_falling",
+            "levitation", "dolphins_grace");
+
+    private final Set<String> allowedCommands = new HashSet<>();
+    private final Set<String> ownCommands = new HashSet<>(OWN_COMMANDS);
+    private final Map<String, Set<String>> gameCommands = new HashMap<>();
+    private final Set<PotionEffectType> blockedEffects = new HashSet<>();
+
     public GameWorldListener(XmasGames plugin) {
         this.plugin = plugin;
         this.ownerKey = new NamespacedKey(plugin, "owner");
+        reload();
+    }
+
+    /** Re-reads protections.allowed-commands (and each game's own allowed-commands) and protections.blocked-effects. */
+    public void reload() {
+        allowedCommands.clear();
+        gameCommands.clear();
+        ownCommands.clear();
+        ownCommands.addAll(OWN_COMMANDS);
+        var own = plugin.getCommand("xmas");
+        if (own != null) {
+            ownCommands.add(own.getName().toLowerCase(Locale.ROOT));
+            ownCommands.addAll(labels(own.getAliases()));
+        }
+        var c = plugin.getConfig();
+        allowedCommands.addAll(labels(c.contains("protections.allowed-commands")
+                ? c.getStringList("protections.allowed-commands") : DEFAULT_COMMANDS));
+        blockedEffects.clear();
+        var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT);
+        for (String n : c.contains("protections.blocked-effects") ? c.getStringList("protections.blocked-effects") : DEFAULT_BLOCKED_EFFECTS) {
+            NamespacedKey k = n == null ? null : NamespacedKey.fromString(n.trim().toLowerCase(Locale.ROOT));
+            PotionEffectType t = k == null ? null : registry.get(k);
+            if (t != null) blockedEffects.add(t);
+            else plugin.getLogger().warning("protections.blocked-effects: no effect called '" + n + "'");
+        }
+    }
+
+    private static Set<String> labels(List<String> list) {
+        Set<String> out = new HashSet<>();
+        for (String s : list) if (s != null && !s.isBlank()) out.add(s.toLowerCase(Locale.ROOT).replace("/", "").trim());
+        return out;
     }
 
     /**
@@ -166,8 +227,81 @@ public final class GameWorldListener implements Listener {
         // anyone else (who should not be here at all) out to the main world
         if (victim instanceof Player p && e.getCause() == EntityDamageEvent.DamageCause.VOID
                 && !plugin.games().isInGame(p)) {
-            p.teleport(mayBeIn(p, w) ? w.getSpawnLocation() : PlayerStash.fallback());
+            PlayerStash.moveTo(p, mayBeIn(p, w) ? w.getSpawnLocation() : PlayerStash.fallback());
         }
+    }
+
+    // ---------------------------------------------------------------- players in a game: effects, inventories, commands
+
+    /**
+     * Nobody in a game gets a fall- or speed-changing effect (protections.blocked-effects): pets give theirs
+     * to their owner in every world and put it back the tick after it is taken, which would cheat every game
+     * and keep Chimney Drop's own check splatting the player. Their effects come back when they leave (a
+     * leaving player is out of the game before the restore).
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEffect(EntityPotionEffectEvent e) {
+        if (!(e.getEntity() instanceof Player p) || e.getNewEffect() == null) return;
+        if (e.getAction() != EntityPotionEffectEvent.Action.ADDED && e.getAction() != EntityPotionEffectEvent.Action.CHANGED) return;
+        if (!blockedEffects.contains(e.getModifiedType()) || !plugin.games().isInGame(p) || !xmas(p.getWorld())) return;
+        e.setCancelled(true);
+    }
+
+    /**
+     * No other inventories for players in a game (lobby, round, spectating, solo runs): no ender chest,
+     * vaults, shops, auction, trades or other plugins' menus, so nothing goes in or out. The /xmas menu is fine.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player p) || !plugin.games().isInGame(p)) return;
+        InventoryType t = e.getInventory().getType();
+        if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
+        if (e.getInventory().getHolder(false) instanceof Menu.Holder) return;
+        e.setCancelled(true);
+    }
+
+    /** Game items never go into another inventory (one that was open before the guard, a menu...). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onClickOut(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !plugin.games().isInGame(p)) return;
+        InventoryType top = e.getView().getTopInventory().getType();
+        if (top == InventoryType.CRAFTING || top == InventoryType.PLAYER) return;
+        boolean game = Items.isGameItem(e.getCurrentItem()) || Items.isGameItem(e.getCursor());
+        if (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0) {
+            game |= Items.isGameItem(p.getInventory().getItem(e.getHotbarButton()));
+        }
+        if (game) e.setCancelled(true);
+    }
+
+    /**
+     * Players in a game can only use protections.allowed-commands (a game section's own non-empty
+     * allowed-commands wins; an empty or missing one means the global list); admins ({@code xmas.admin}) are
+     * not limited. This plugin's own command and aliases (/xmas leave) always work, whatever the lists say.
+     * Commands another plugin runs for the player (performCommand) skip this, but their menus are refused by
+     * {@link #onOpen}.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        GameMode g = plugin.games().modeOf(p);
+        if (g == null || p.hasPermission(XmasCommand.PERM_ADMIN)) return;
+        String msg = e.getMessage();
+        String label = msg.length() > 1 ? msg.substring(1).trim() : "";
+        int sp = label.indexOf(' ');
+        if (sp >= 0) label = label.substring(0, sp);
+        int colon = label.indexOf(':');
+        if (colon >= 0) label = label.substring(colon + 1);
+        label = label.toLowerCase(Locale.ROOT);
+        if (ownCommands.contains(label)) return;
+        Set<String> allowed = gameCommands.computeIfAbsent(g.id(), id -> {
+            Set<String> list = labels(plugin.getConfig().getStringList(id + ".allowed-commands"));
+            return list.isEmpty() ? allowedCommands : list;
+        });
+        if (allowed.contains(label)) return;
+        e.setCancelled(true);
+        String own = g.id() + ".command-blocked";
+        Msg.send(p, Msg.has(own) ? own : "general.command-blocked");
+        Sfx.error(p);
     }
 
     // ---------------------------------------------------------------- world: explosions, fire, physics
@@ -278,8 +412,9 @@ public final class GameWorldListener implements Listener {
                 // admins (/summon, eggs)
             }
             case CUSTOM, DEFAULT -> {
-                // plugin spawns: only this plugin's own (BaseGame.spawn tags them before the event),
-                // so other plugins' pets / followers / NPCs never appear in a game world
+                // plugin spawns: only this plugin's own (BaseGame.spawn tags them before the event), so
+                // other plugins' followers / NPCs stay out (a plugin that un-cancels later, like PetMCPets'
+                // pets at HIGHEST, still gets in: their effects are refused in onEffect)
                 if (!e.getEntity().getPersistentDataContainer().has(ownerKey, PersistentDataType.STRING)) {
                     e.setCancelled(true);
                 }
@@ -377,7 +512,7 @@ public final class GameWorldListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!p.isOnline() || !xmas(p.getWorld()) || plugin.games().isInGame(p) || mayBeIn(p, p.getWorld())) return;
             if (plugin.stash().has(p)) plugin.stash().restore(p, true);
-            if (xmas(p.getWorld())) p.teleport(PlayerStash.fallback());
+            if (xmas(p.getWorld())) PlayerStash.moveTo(p, PlayerStash.fallback());
             Msg.send(p, "general.world-locked");
         });
     }
@@ -392,7 +527,7 @@ public final class GameWorldListener implements Listener {
             World w = p.getWorld();
             if (!xmas(w) || p.isDead() || plugin.games().isInGame(p) || mayBeIn(p, w)) continue;
             if (plugin.stash().has(p)) plugin.stash().restore(p, true);
-            if (xmas(p.getWorld())) p.teleport(PlayerStash.fallback());
+            if (xmas(p.getWorld())) PlayerStash.moveTo(p, PlayerStash.fallback());
             Msg.send(p, "general.world-locked");
         }
     }

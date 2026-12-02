@@ -22,6 +22,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.metadata.FixedMetadataValue;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -113,7 +114,10 @@ public final class GameManager implements Listener {
         enabled.clear();
         for (UUID u : new ArrayList<>(playing.keySet())) {
             Player p = Bukkit.getPlayer(u);
-            if (p != null) plugin.stash().restore(p, true);
+            if (p != null) {
+                markOff(p);
+                plugin.stash().restore(p, true);
+            }
         }
         playing.clear();
     }
@@ -177,8 +181,15 @@ public final class GameManager implements Listener {
     }
 
     private final Set<String> configuredWorlds = new HashSet<>();
+    private final Set<String> joinWorlds = new HashSet<>();
+    private final List<String> busyMarks = new ArrayList<>();
+    private final List<String> quietMarks = new ArrayList<>();
+    private String mark = "";
 
-    /** Re-reads the world names in config "worlds" (called on enable and reload). */
+    /**
+     * Re-reads the world names in config "worlds" and the join rules ({@code join.worlds},
+     * {@code join.busy-marks}, {@code join.quiet-marks}, {@code join.mark}); called on enable and reload.
+     */
     public void refreshWorldNames() {
         configuredWorlds.clear();
         var sec = plugin.getConfig().getConfigurationSection("worlds");
@@ -186,6 +197,69 @@ public final class GameManager implements Listener {
             String n = sec.getString(k);
             if (n != null && !n.isBlank()) configuredWorlds.add(n);
         }
+        joinWorlds.clear();
+        for (String w : plugin.getConfig().getStringList("join.worlds")) if (w != null && !w.isBlank()) joinWorlds.add(w.trim());
+        busyMarks.clear();
+        for (String m : plugin.getConfig().getStringList("join.busy-marks")) if (m != null && !m.isBlank()) busyMarks.add(m.trim());
+        quietMarks.clear();
+        for (String m : plugin.getConfig().getStringList("join.quiet-marks")) if (m != null && !m.isBlank()) quietMarks.add(m.trim());
+        String newMark = plugin.getConfig().getString("join.mark", "xmasgames.game");
+        newMark = newMark == null ? "" : newMark.trim();
+        if (!newMark.equals(mark)) {
+            List<Player> marked = new ArrayList<>(allPlayers());
+            for (UUID u : visitors) {
+                Player p = Bukkit.getPlayer(u);
+                if (p != null) marked.add(p);
+            }
+            for (Player p : marked) markOff(p);
+            mark = newMark;
+            for (Player p : marked) markOn(p);
+        }
+    }
+
+    /**
+     * Why this player can't join a game from where they are now (a messages key), or null. Checked before
+     * anything is saved: never while another plugin's game holds them (Bukkit metadata in
+     * {@code join.busy-marks}: a parkour run, another plugin's minigame, the Pit), and only from a world in
+     * {@code join.worlds} (empty = any; {@code xmas.admin} joins from anywhere).
+     */
+    public String joinRefusal(Player p) {
+        if (heldByOther(p)) return "general.busy";
+        if (!joinWorlds.isEmpty() && !joinWorlds.contains(p.getWorld().getName())
+                && !p.hasPermission(XmasCommand.PERM_ADMIN)) return "general.wrong-world";
+        return null;
+    }
+
+    /**
+     * True while another plugin's game holds this player ({@code join.busy-marks}, for everyone, admins too). Their
+     * stash is not given back then: that plugin's own give back would overwrite it, or its round clear wipe it.
+     */
+    public boolean heldByOther(Player p) {
+        for (String m : busyMarks) if (p.hasMetadata(m)) return true;
+        return false;
+    }
+
+    /**
+     * True while another plugin's line owns this player's action bar ({@code join.quiet-marks}, e.g. a spawn event's
+     * mini-game): our own action-bar lines outside a game (the Santa's Sneak queue) are not sent over it. Never
+     * refuses a join.
+     */
+    public boolean barTaken(Player p) {
+        for (String m : quietMarks) if (p.hasMetadata(m)) return true;
+        return false;
+    }
+
+    /**
+     * Puts {@code join.mark} on a player in a game or on a visit, so other plugins can see they are busy.
+     * Bukkit metadata is deprecated in Paper 26.2, but it is how the PetsMC plugins read each other's marks.
+     */
+    @SuppressWarnings("deprecation")
+    private void markOn(Player p) {
+        if (!mark.isEmpty()) p.setMetadata(mark, new FixedMetadataValue(plugin, true));
+    }
+
+    private void markOff(Player p) {
+        if (!mark.isEmpty()) p.removeMetadata(mark, plugin);
     }
 
     // ---------------------------------------------------------------- join / leave
@@ -221,7 +295,22 @@ public final class GameManager implements Listener {
             // a restore is pending (should not happen while online): do it now, then join
             plugin.stash().restore(p, false);
         }
+        if (plugin.stash().has(p)) {
+            // their things from an earlier game still wait to come back (another plugin's game holds them, or its own
+            // give back after a restart goes first): nothing new is saved or cleared over them
+            Msg.send(p, "general.busy", "game", gameName(m.id()));
+            Sfx.error(p);
+            return false;
+        }
         if (p.isDead()) return false;
+        String refused = joinRefusal(p);
+        if (refused != null) {
+            // another game mode holds them (its own stash would come back inside ours), or a world they
+            // can't be taken from: nothing is saved or cleared
+            Msg.send(p, refused, "game", gameName(m.id()));
+            Sfx.error(p);
+            return false;
+        }
         boolean ok;
         try {
             ok = m.join(p);
@@ -231,7 +320,10 @@ public final class GameManager implements Listener {
             ok = false;
             if (plugin.stash().has(p)) plugin.stash().restore(p, true);
         }
-        if (ok) playing.put(p.getUniqueId(), m);
+        if (ok) {
+            playing.put(p.getUniqueId(), m);
+            markOn(p);
+        }
         return ok;
     }
 
@@ -252,6 +344,7 @@ public final class GameManager implements Listener {
             t.printStackTrace();
         }
         playing.remove(p.getUniqueId());
+        markOff(p);
         // safety net: a game that forgot to restore
         if (plugin.stash().has(p)) {
             if (reason == LeaveReason.QUIT) plugin.stash().restoreOnQuit(p);
@@ -266,11 +359,13 @@ public final class GameManager implements Listener {
     /** Games call this when they remove a player themselves (BaseGame does). */
     public void unbind(Player p) {
         playing.remove(p.getUniqueId());
+        if (!visitors.contains(p.getUniqueId())) markOff(p);
     }
 
     /** Games may call this if they add a player outside {@link #join} (rare). */
     public void bind(Player p, GameMode m) {
         playing.put(p.getUniqueId(), m);
+        markOn(p);
     }
 
     /** Admin spectator visit: stash saved, spectator mode, teleport to the viewpoint. */
@@ -285,14 +380,15 @@ public final class GameManager implements Listener {
             return false;
         }
         if (!visitors.contains(p.getUniqueId())) {
-            if (!plugin.stash().save(p)) {
+            if (!plugin.stash().save(p, true)) {
                 Msg.send(p, "general.stash-failed");
                 return false;
             }
             visitors.add(p.getUniqueId());
+            markOn(p);
         }
         p.setGameMode(org.bukkit.GameMode.SPECTATOR);
-        p.teleport(l);
+        PlayerStash.moveTo(p, l);
         Msg.send(p, "command.visit-ok", "game", gameName(m.id()));
         return true;
     }
@@ -300,6 +396,7 @@ public final class GameManager implements Listener {
     /** Ends an admin visit and restores them. */
     public void endVisit(Player p, boolean teleport) {
         if (!visitors.remove(p.getUniqueId())) return;
+        markOff(p);
         plugin.stash().restore(p, teleport);
     }
 
@@ -317,8 +414,10 @@ public final class GameManager implements Listener {
         if (playing.containsKey(p.getUniqueId())) {
             leave(p, LeaveReason.QUIT);
         } else if (visitors.remove(p.getUniqueId())) {
+            markOff(p);
             plugin.stash().restoreOnQuit(p);
         }
+        markOff(p); // Bukkit keeps player metadata across a rejoin: never leave ours behind
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

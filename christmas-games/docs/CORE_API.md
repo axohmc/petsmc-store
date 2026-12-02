@@ -110,7 +110,8 @@ listeners and removes your spawned entities. Fields: `protected XmasGames plugin
 String name()                                  // display name (MiniMessage) from menu.games.<id>.name
 String key(String suffix)                      // "<id>.<suffix>" message key
 List<Player> players(); int playerCount(); boolean isPlaying(Player)
-boolean prepare(Player p, Location at)         // stash save (to disk FIRST) + clear + playerGameMode() + teleport; false = refuse the join
+boolean prepare(Player p, Location at)         // stash save (to disk FIRST) + clear + playerGameMode() + teleport (off vehicles,
+                                               // passengers ejected); false (stash failed, or teleport refused: all put back) = refuse the join
 void giveLeaveItem(Player p)                   // red bed "Leave Game" in hotbar slot 9 (index Items.LEAVE_SLOT = 8)
 void broadcast(String key, String... kv)       // Msg.send to every player of this game
 BukkitTask every(long periodTicks, Runnable r) // main thread, cancelled on disable, exceptions logged (not rethrown)
@@ -181,27 +182,54 @@ Settings (your section first, then global `arena:`): `min-players`, `max-players
   `boolean isInGame(Player)`, `GameMode mode(String id)`, `boolean isEnabled(GameMode)`, `static String gameName(String id)`.
   One game per player. A join while in another game first leaves it when the player is only waiting in an arena lobby,
   spectating after being knocked out, or `hasFinished` (then owed rewards are paid at once); anyone alive in a round or
-  on a solo run is refused ("already in a game").
+  on a solo run is refused ("already in a game"). `String joinRefusal(Player)`: a messages key when the player may not
+  join from where they are (`join.worlds`, `join.busy-marks`; checked by `join` before anything is saved), else null.
+  `boolean heldByOther(Player)`: a `join.busy-marks` mark is on them (another plugin's game holds their things; admins
+  too). `boolean barTaken(Player)`: a `join.quiet-marks` mark is on them (another plugin's action-bar line; send none
+  of yours outside a game). A join is also refused while the player's stash still waits to come back.
+  While a player is in a game or on a visit they carry the Bukkit metadata mark `join.mark` (`xmasgames.game`).
   It routes quit/kick, death (keep inventory, then leave), world change, plugin disable and the Leave item to `leave`.
 - `PlayerStash` (`plugin.stash()`): `prepare` writes `plugins/XmasGames/stash/<uuid>.yml` (inventory incl. armour/offhand as
-  `serializeAsBytes` Base64, xp, health, food, saturation, game mode, location, effects, flight, speeds, fire, fall)
-  **before** clearing. `restore(p, teleport)` puts it all back and deletes the file (safe to call twice).
+  `serializeAsBytes` Base64, xp, health, food, saturation, game mode, location, effects except never-ending ones, flight,
+  speeds, fire, fall) **before** clearing. `restore(p, teleport)` puts it all back, adds every item without the game-item
+  mark that reached the player meanwhile (what doesn't fit is owed in `stash/owed/`), saves the player's data and
+  deletes the file (safe to call twice; the data is saved on a plugin disable too). While `heldByOther` is true it
+  applies nothing: the file is marked `elsewhere` and restored (teleported back) once the player is out of that game,
+  and after a restart 40 ticks after the join, behind that plugin's own give back. `has(p)` stays true meanwhile. `keepIncoming(Player)`: call it before clearing a player's game inventory
+  mid-game (ArenaGame does at round start and knock-out) so such items are written into the file first (owed
+  instead when the file can't be read or written, so your clear never takes them).
+  Owed items are given every 2 s, only while the player is out of every game (ours, and `joinRefusal` != null:
+  another plugin's `join.busy-marks` mark or a world outside `join.worlds`), with a crash-safe `giving` journal +
+  token in the player's data (never given twice, never lost); never dropped (held in memory if no file can be written).
   Quit mid-game: everything but the location is restored at once; the next join teleports them back.
-  Crash: the file is restored on the next join. `static void clear(Player, org.bukkit.GameMode)` resets a player in place.
+  Crash: the file is restored on the next join; an unreadable file goes to `stash/failed/`, never applied (the player
+  loses the game items and gets SURVIVAL, no flight, default speeds, then the main spawn).
+  `static void clear(Player, org.bukkit.GameMode)` resets a player in place.
+  `static boolean moveTo(Player, Location)` teleports off vehicles / without passengers, true when they arrived.
   **Never clear a player's inventory before `prepare` succeeded.**
 - `Items`: `LEAVE_SLOT` (8), `leaveItem()`, `isLeaveItem(ItemStack)`, `giveLeaveItem(Player)` (it can't be dropped, moved or
   swapped; right-click leaves), `named(Material, Component, List<Component>)`, `named(Material, nameKey, loreKey, kv...)`,
   `tag(ItemStack, String)` / `tagOf(ItemStack)` (a PDC string, e.g. which house a present is for).
+  Every `named` item carries the game-item mark (`isGameItem(ItemStack)`): **make every kit item with `named`**, or the
+  restore treats it as the player's own and they keep it.
 
 ## 6. Protections (GameWorldListener, every xmas world)
 
 Cancelled at `EventPriority.LOW` unless your policy allows it: all damage (also void/fall/fire), hunger loss, explosions,
 TNT priming, fire, leaf decay, **all block physics**, fading/melting/forming (snow and ice never melt), liquid flow, growth,
-creature spawns (only entities tagged by this plugin's `spawn` pass as CUSTOM/DEFAULT, so other plugins' pets and NPCs
-stay out; `/summon` and spawn eggs are allowed for admins), non-player entities teleporting in from another world,
+creature spawns (only entities tagged by this plugin's `spawn` pass as CUSTOM/DEFAULT, so other plugins' NPCs
+stay out; a plugin that un-cancels its own spawn later, like PetMCPets' pets, still gets in; `/summon` and spawn eggs
+are allowed for admins), non-player entities teleporting in from another world,
 portals, beds, ender pearls, item drops/pickups, block break/place, buckets, item frames / armour stands, and
 right-click use of blocks. Plugin fireworks never hurt anyone anywhere. Weather: snowfall follows the game's `snowing`
 (a `weather clear` is cancelled), thunder never starts.
+
+For players in a game (any phase): commands outside `protections.allowed-commands` (or a non-empty
+`<id>.allowed-commands`; an empty one means the global list; message `<id>.command-blocked` if it exists, else
+`general.command-blocked`) are cancelled unless `xmas.admin`, except `/xmas` and its aliases, which always work; no
+inventory opens except CRAFTING / PLAYER / the `/xmas` menu; game items can't be clicked into another inventory;
+`protections.blocked-effects` (speed, jump_boost, slow_falling, levitation, dolphins_grace) are refused when added or
+changed (other plugins' pets re-add theirs every tick; they come back after the leave, which unbinds before the restore).
 
 ```java
 @FunctionalInterface interface DamagePolicy { boolean allow(Entity victim, EntityDamageEvent e);   NONE, ALL }

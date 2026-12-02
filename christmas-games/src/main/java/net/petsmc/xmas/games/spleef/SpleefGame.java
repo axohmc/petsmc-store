@@ -604,6 +604,10 @@ public final class SpleefGame extends ArenaGame {
     @EventHandler(priority = EventPriority.HIGH)
     public void onSnowballHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof Snowball s) || s.getWorld() != world) return;
+        if (e.getHitEntity() != null && !(e.getHitEntity() instanceof Player)) {
+            e.setCancelled(true); // a pet or another plugin's entity: the snowball flies on to the floor
+            return;
+        }
         if (!(s.getShooter() instanceof Player shooter) || !isAlive(shooter) || !isGo()) return;
         if (e.getHitEntity() instanceof Player target) {
             if (target.equals(shooter) || !isAlive(target)) return;

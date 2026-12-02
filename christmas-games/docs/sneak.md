@@ -17,7 +17,9 @@ Code: `net.petsmc.xmas.games.sneak`.
   - When every copy is busy (or others are already waiting), the player **waits in line**:
     - Waiting players are **not in the game**: they stay where they are, keep their things and play normally
       (a death while waiting is a normal death, a world change doesn't drop them from the line).
-    - The action bar shows their place in line every second.
+    - The action bar shows their place in line every second (not while another plugin's game holds them or they
+      stand where they can't join from, `join.*`, so a level's, the Pit's or a parkour timer's action bar stays,
+      nor over a spawn event's mini-game line, `join.quiet-marks`).
     - The first free sleigh lets the head of the line in for real ("Your sleigh is ready!"). A dead,
       riding or sleeping player keeps the place and is tried again a second later; a player who joined
       another game meanwhile is dropped from the line. New joins never take a sleigh ahead of the line.
@@ -116,11 +118,16 @@ Code: `net.petsmc.xmas.games.sneak`.
   - The core restores the player's stash.
 - **Keeping a run honest** (players with `xmas.admin` are exempt from the first two):
   - Only the commands in `allowed-commands` work during a run (default: /xmas and its aliases, /msg, /tell,
-    /w, /r, /reply, /me, /list, /help): no /home, /tpa, /back, /ec, /pv, /sell, /fly, /speed...
+    /w, /r, /reply, /me, /list, /help): no /home, /tpa, /back, /ec, /pv, /sell, /fly, /speed... The core does
+    this for every game (`protections.allowed-commands`); this section's list replaces it for Santa's Sneak (an
+    empty list means the global one) and the blocked line is `sneak.command-blocked`. /xmas and its aliases always
+    work, whatever either list says.
   - Teleports inside the village that this game didn't make are cancelled ("No shortcuts, Santa!"). A teleport
     to another world is allowed and ends the run (the core's world-change leave restores the player).
   - No other inventory opens during a run (ender chests, vaults, shops), except the /xmas menu, and present items
-    can't be clicked into another inventory.
+    can't be clicked into another inventory (the core's guards, the same in every game).
+  - A player waiting in line who is busy when a sleigh frees up (riding, on a parkour run, in a world they can't
+    join from: `join.*`) keeps their place and is asked again the next second.
   - Every tick: flight is switched off and the walk speed is put back to normal (not in creative/spectator).
 - **Stats:** `topStat()` is `best-ms`. `plays` goes up at each start and `wins` at each win.
 
@@ -145,7 +152,7 @@ Code: `net.petsmc.xmas.games.sneak`.
 | `vision.notice-ticks` | `10` | ticks of unbroken sight before a spot (half within `range-sneaking`); 0 = instant |
 | `watcher-speed` | `0.1` | base speed (blocks/tick). Each watcher has a factor: slow kid 0.6, Mum 1.35 |
 | `doze-chance-scale` | `1.0` | multiplies every watcher's doze chance per stop |
-| `allowed-commands` | xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help | the only commands during a run (namespaces like `essentials:` are stripped first) |
+| `allowed-commands` | xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help | the only commands during a run, instead of `protections.allowed-commands` (namespaces like `essentials:` are stripped first; empty = the global list; /xmas, /christmas, /xmasgames always work) |
 
 Rewards: `rewards.sneak.complete` (global `rewards:` section, off by default).
 

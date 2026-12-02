@@ -9,7 +9,6 @@ import net.petsmc.xmas.core.Fx;
 import net.petsmc.xmas.core.GameBar;
 import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
-import net.petsmc.xmas.core.Menu;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
@@ -34,9 +33,6 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -59,7 +55,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -93,8 +88,6 @@ public final class SantaSneakGame extends BaseGame {
     private static final String[] BOWS = {"yellow_carpet", "white_carpet", "red_carpet", "red_carpet"};
     private static final String TAG_PRESENT = "sneak:present:", TAG_MAP = "sneak:map";
     private static final int[] WARN_AT = {60, 30, 10};
-    private static final List<String> DEFAULT_COMMANDS = List.of("xmas", "christmas", "xmasgames", "msg", "tell",
-            "w", "r", "reply", "me", "list", "help");
     private static final Pattern LEAVE_CMD = Pattern.compile("^/(?:[a-z0-9_.-]+:)?(?:xmas|christmas|xmasgames)\\s+leave\\b.*",
             Pattern.CASE_INSENSITIVE);
 
@@ -119,7 +112,6 @@ public final class SantaSneakGame extends BaseGame {
     private int lives, timeLimitS, graceTicks, finishDelay, noticeTicks;
     private double range, rangeSneak, cosHalf, bump, speedBase, dozeScale;
     private boolean hideOthers, sunriseSky;
-    private final Set<String> allowedCommands = new HashSet<>();
 
     public SantaSneakGame() {
         super("sneak");
@@ -232,11 +224,6 @@ public final class SantaSneakGame extends BaseGame {
         noticeTicks = Math.max(0, cfgInt("vision.notice-ticks", 10));
         speedBase = Math.max(0.01, cfgDouble("watcher-speed", 0.1));
         dozeScale = Math.max(0, cfgDouble("doze-chance-scale", 1.0));
-        allowedCommands.clear();
-        List<String> cmds = cfgStringList("allowed-commands");
-        for (String c : cmds.isEmpty() ? DEFAULT_COMMANDS : cmds) {
-            allowedCommands.add(c.toLowerCase(Locale.ROOT).replace("/", "").trim());
-        }
     }
 
     @Override
@@ -328,7 +315,9 @@ public final class SantaSneakGame extends BaseGame {
                 queue.remove(u);
                 continue;
             }
-            if (q.isDead() || q.isInsideVehicle() || q.isSleeping()) continue; // keeps the place, next second
+            // busy elsewhere (riding, another plugin's game such as a parkour run, a world they can't be
+            // taken from): keeps the place and is asked again next second, nothing is saved or cleared
+            if (q.isDead() || q.isInsideVehicle() || q.isSleeping() || plugin.games().joinRefusal(q) != null) continue;
             queue.remove(u);
             Msg.send(q, key("queue-ready"));
             admitting = u;
@@ -370,7 +359,10 @@ public final class SantaSneakGame extends BaseGame {
         int pos = 1;
         for (UUID u : queue) {
             Player q = Bukkit.getPlayer(u);
-            if (q != null && !plugin.games().isVisiting(q)) {
+            // not over another plugin's action bar (a level, a parkour timer, the Pit, a spawn event's mini-game:
+            // join.quiet-marks) or where they can't join from
+            if (q != null && !plugin.games().isVisiting(q) && plugin.games().joinRefusal(q) == null
+                    && !plugin.games().barTaken(q)) {
                 Msg.actionBar(q, key("queue-bar"), "position", String.valueOf(pos));
             }
             pos++;
@@ -1028,53 +1020,21 @@ public final class SantaSneakGame extends BaseGame {
     }
 
     // ---- keeping a run honest
+    // Other inventories, game items moving out and commands (only sneak.allowed-commands, line
+    // sneak.command-blocked) are the core's, for every game (GameWorldListener).
 
-    /** No other inventories during a run (ender chest, vaults, shops...): nothing can go in or out. */
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onOpen(InventoryOpenEvent e) {
-        if (!(e.getPlayer() instanceof Player p) || !runs.containsKey(p.getUniqueId())) return;
-        InventoryType t = e.getInventory().getType();
-        if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
-        if (e.getInventory().getHolder(false) instanceof Menu.Holder) return; // the /xmas menu is harmless
-        e.setCancelled(true);
-    }
-
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onClickOut(InventoryClickEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p) || !runs.containsKey(p.getUniqueId())) return;
-        InventoryType top = e.getView().getTopInventory().getType();
-        if (top == InventoryType.CRAFTING || top == InventoryType.PLAYER) return;
-        String a = Items.tagOf(e.getCurrentItem()), b = Items.tagOf(e.getCursor());
-        if ((a != null && a.startsWith("sneak:")) || (b != null && b.startsWith("sneak:"))) e.setCancelled(true);
-    }
-
-    /** Only chat and /xmas (config sneak.allowed-commands) during a run; admins are not limited. */
+    /** Waiting players are not in the game: "/xmas leave" gives up their place in line. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         UUID u = p.getUniqueId();
-        String msg = e.getMessage();
-        if (queue.contains(u) && !runs.containsKey(u) && LEAVE_CMD.matcher(msg).matches()) {
-            // waiting players are not in the game: "/xmas leave" gives up their place in line
-            queue.remove(u);
-            Msg.send(p, key("queue-left"));
-            // in another game (or on a visit) as well: let the command leave that too
-            if (plugin.games().isInGame(p) || plugin.games().isVisiting(p)) return;
-            e.setCancelled(true);
-            Sfx.click(p);
-            return;
-        }
-        if (!runs.containsKey(u) || p.hasPermission("xmas.admin")) return;
-        String label = msg.length() > 1 ? msg.substring(1).trim() : "";
-        int sp = label.indexOf(' ');
-        if (sp >= 0) label = label.substring(0, sp);
-        int colon = label.indexOf(':');
-        if (colon >= 0) label = label.substring(colon + 1);
-        label = label.toLowerCase(Locale.ROOT);
-        if (allowedCommands.contains(label)) return;
+        if (!queue.contains(u) || runs.containsKey(u) || !LEAVE_CMD.matcher(e.getMessage()).matches()) return;
+        queue.remove(u);
+        Msg.send(p, key("queue-left"));
+        // in another game (or on a visit) as well: let the command leave that too
+        if (plugin.games().isInGame(p) || plugin.games().isVisiting(p)) return;
         e.setCancelled(true);
-        Msg.send(p, key("command-blocked"));
-        Sfx.error(p);
+        Sfx.click(p);
     }
 
     /** No shortcuts inside the village (/home, /tpa, /back...): only this game moves a running Santa. */

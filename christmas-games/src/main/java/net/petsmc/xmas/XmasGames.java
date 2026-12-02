@@ -12,9 +12,13 @@ import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Stats;
 import net.petsmc.xmas.core.XmasCommand;
 import net.petsmc.xmas.core.CoreInit;
+import net.petsmc.xmas.core.VoidGenerator;
 import net.petsmc.xmas.npc.SantaNpc;
 import org.bukkit.Bukkit;
+import org.bukkit.block.Biome;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
+import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -81,7 +85,28 @@ public final class XmasGames extends JavaPlugin {
         Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.getOnlinePlayers().forEach(Rewards::payOwed), 40L);
         Bukkit.getScheduler().runTaskTimer(this, stats::save, 20L * 60, 20L * 60);
         Bukkit.getScheduler().runTaskTimer(this, worldListener::sweep, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, stash::giveOwedOnline, 50L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, stash::restoreWaiting, 5L, 5L); // stashes another plugin's game held
         getLogger().info("Christmas Games enabled with " + games.modes().size() + " game(s).");
+    }
+
+    /**
+     * A void generator for the game worlds when something else loads them by name (bukkit.yml
+     * {@code worlds.<name>.generator: XmasGames}, or a world manager set to this generator), so they never
+     * get normal terrain round the maps.
+     */
+    @Override
+    public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        return new VoidGenerator(Biome.SNOWY_PLAINS);
+    }
+
+    /**
+     * For other plugins (reflection, the way PetsPit asks its peers): false while this plugin holds the
+     * player's things (in a game, on a visit, or a restore pending), so they don't stash them again.
+     */
+    public boolean allowsExternalInventory(Player p) {
+        return p == null || games == null || stash == null
+                || !(games.isInGame(p) || games.isVisiting(p) || stash.has(p));
     }
 
     @Override
@@ -89,6 +114,7 @@ public final class XmasGames extends JavaPlugin {
         if (npc != null) npc.stop();
         if (menu != null) menu.stop();
         if (games != null) games.disableAll();
+        if (stash != null) stash.shutdown(); // owed items only held in memory (a disk error): one more try
         BuildQueue.shutdown();
         if (stats != null) stats.save();
         Bukkit.getScheduler().cancelTasks(this);
@@ -100,6 +126,8 @@ public final class XmasGames extends JavaPlugin {
         reloadConfig();
         Msg.load(this);
         games.refreshWorldNames();
+        stash.reload();
+        worldListener.reload();
         BuildQueue.configure(getConfig().getInt("build.blocks-per-tick", 60_000),
                 getConfig().getInt("build.max-ms-per-tick", 10),
                 getConfig().getBoolean("build.log-progress", true));
