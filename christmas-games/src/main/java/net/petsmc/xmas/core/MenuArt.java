@@ -15,19 +15,21 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * The drawn /xmas picker's title art (sample B, "one game a row"): glyphs of the font {@code xmasgames:menu} from the
- * pack PetsMC-XmasGames-&lt;version&gt;.zip, placed as {@code ui/xmas-ui.properties} says. Both come from
- * {@code ui/build_xmas_ui.py}, which draws every piece with the PetsMC UI kit, so the menu looks like the live
- * PetsMC menus. A chest title is one line of text starting at GUI x 8; every glyph already has its height in the
+ * The drawn /xmas picker's title art (sample A, "four picture cards" in a 2x2 grid): glyphs of the font
+ * {@code xmasgames:menu} from the pack PetsMC-XmasGames-&lt;version&gt;.zip, placed as {@code ui/xmas-ui.properties} says.
+ * Both come from {@code ui/build_xmas_ui.py}, which draws every piece with the PetsMC UI kit, so the menu looks like the
+ * live PetsMC menus. A chest title is one line of text starting at GUI x 8; every glyph already has its height in the
  * font, so drawing is only moving the pen along x (the space glyphs U+F800 + i = -2^i px, U+F820 + i = +2^i px) and
- * writing glyphs in the order they stack (frame, tab, lights, bars, words).
+ * writing glyphs in the order they stack (frame, tab, lights, cards, the X).
  */
 public final class MenuArt {
 
-    /** A placed glyph: its code point, the GUI x of its left edge (or a trophy's ink width), its advance. */
+    /** A placed glyph: its code point, the GUI x of its left edge, its advance. */
     record Piece(char cp, int x, int adv) {
     }
 
+    /** The cards, in menu order. */
+    public static final int CARDS = 4;
     private static final int PEN_START = 8;
 
     private final Key font;
@@ -35,46 +37,33 @@ public final class MenuArt {
     private final String packFile;
     private final String packSha1;
     private final Map<String, Piece> pieces;
-    private final char[] textBase;
-    private final List<String> styles;
-    private final int[] widths;
-    private final int gap, space;
-    private final char neg;
-    private final int nameX, valueEnd, valueGap, trophyGap;
+    private final String[] cardGame = new String[CARDS];
 
-    private MenuArt(Properties p) {
+    MenuArt(Properties p) {
         String[] f = p.getProperty("font").split(":", 2);
         font = Key.key(f[0], f[1]);
         version = p.getProperty("version", "?");
         packFile = p.getProperty("pack", "").trim();
         packSha1 = p.getProperty("pack.sha1", "").trim().toLowerCase(Locale.ROOT);
         if (packFile.isEmpty() || packSha1.isEmpty()) throw new IllegalStateException("no pack / pack.sha1");
+        if (!"cards".equals(p.getProperty("layout", "").trim())) throw new IllegalStateException("not the cards layout");
         pieces = new HashMap<>();
         for (String k : p.stringPropertyNames()) {
             if (k.equals("frame") || k.equals("tab") || k.equals("lights") || k.equals("close")
-                    || k.startsWith("bar.") || k.startsWith("trophy.")) {
+                    || (k.startsWith("card.") && (k.endsWith(".on") || k.endsWith(".off")))) {
                 String[] v = p.getProperty(k).split(",");
                 pieces.put(k, new Piece((char) Integer.parseInt(v[0].trim(), 16), Integer.parseInt(v[1].trim()),
                         Integer.parseInt(v[2].trim())));
             }
         }
-        textBase = new char[4];
-        for (int r = 0; r < textBase.length; r++) {
-            textBase[r] = (char) Integer.parseInt(p.getProperty("text." + r).trim(), 16);
-        }
-        styles = List.of(p.getProperty("text.styles").split(","));
-        String[] w = p.getProperty("text.widths").split(",");
-        widths = new int[w.length];
-        for (int i = 0; i < w.length; i++) widths[i] = Integer.parseInt(w[i].trim());
-        gap = Integer.parseInt(p.getProperty("text.gap").trim());
-        space = Integer.parseInt(p.getProperty("text.space").trim());
-        neg = (char) Integer.parseInt(p.getProperty("text.neg").trim(), 16);
-        nameX = Integer.parseInt(p.getProperty("layout.name.x").trim());
-        valueEnd = Integer.parseInt(p.getProperty("layout.value.end").trim());
-        valueGap = Integer.parseInt(p.getProperty("layout.value.gap").trim());
-        trophyGap = Integer.parseInt(p.getProperty("layout.trophy.gap").trim());
         for (String must : List.of("frame", "tab", "lights", "close")) {
             if (!pieces.containsKey(must)) throw new IllegalStateException("no " + must + " in xmas-ui.properties");
+        }
+        for (int i = 0; i < CARDS; i++) {
+            cardGame[i] = p.getProperty("card." + i + ".game", "").trim();
+            if (cardGame[i].isEmpty() || !pieces.containsKey("card." + i + ".on") || !pieces.containsKey("card." + i + ".off")) {
+                throw new IllegalStateException("card " + i + " is incomplete in xmas-ui.properties");
+            }
         }
     }
 
@@ -107,52 +96,9 @@ public final class MenuArt {
         return packSha1;
     }
 
-    public boolean hasBar(int row, String colour) {
-        return pieces.containsKey("bar." + row + "." + colour);
-    }
-
-    public boolean hasStyle(String colour) {
-        return styles.contains("cap_" + colour);
-    }
-
-    /** Fill width of s in the bars' capitals (what the layout measures; the kit's lettering.width). */
-    public int textWidth(String s) {
-        int w = 0;
-        for (int i = 0; i < s.length(); i++) {
-            int cw = charWidth(Character.toUpperCase(s.charAt(i)));
-            w += cw < 0 ? space : cw + gap;
-        }
-        return Math.max(0, w - gap);
-    }
-
-    /** A capital's fill width, or -1 when it is a space or the capitals have no such glyph (drawn as a space). */
-    private int charWidth(char ch) {
-        if (ch == ' ' || ch < 32 || ch > 126) return -1;
-        int w = widths[ch - 32];
-        return w <= 0 ? -1 : w;
-    }
-
-    /** The trophy's ink width (its glyph without the shadow column), for the layout. */
-    public int trophyInk(int row, String colour) {
-        Piece p = pieces.get("trophy." + row + "." + colour);
-        return p == null ? 0 : p.x();
-    }
-
-    public int nameX() {
-        return nameX;
-    }
-
-    /**
-     * Where a live line of fill width {@code w} starts so that it ends at the layout's end, or -1 when it would come
-     * closer than the layout's gap to the name ({@code nameW} wide): then the bar shows the name only.
-     */
-    public int valueStart(int nameW, int w) {
-        int x = valueEnd - w + 1;
-        return x - (nameX + nameW) >= valueGap ? x : -1;
-    }
-
-    public int trophyGap() {
-        return trophyGap;
+    /** The game whose picture and name card {@code i} carries. */
+    public String cardGame(int i) {
+        return cardGame[i];
     }
 
     /** A title being drawn. */
@@ -161,7 +107,7 @@ public final class MenuArt {
     }
 
     public final class Title {
-        private final StringBuilder sb = new StringBuilder(256);
+        private final StringBuilder sb = new StringBuilder(64);
         private int pen = PEN_START;
 
         private Title() {
@@ -185,7 +131,7 @@ public final class MenuArt {
             return this;
         }
 
-        /** A piece at its own place (frame, tab, lights, close, bar.&lt;row&gt;.&lt;colour&gt;); false if there is none. */
+        /** A piece at its own place (frame, tab, lights, close, card.&lt;i&gt;.on|off); false if there is none. */
         public boolean piece(String name) {
             Piece p = pieces.get(name);
             if (p == null) return false;
@@ -195,36 +141,9 @@ public final class MenuArt {
             return true;
         }
 
-        /** The trophy of a row in a colour with its ink's left edge at GUI x. */
-        public boolean trophy(int row, String colour, int x) {
-            Piece p = pieces.get("trophy." + row + "." + colour);
-            if (p == null) return false;
-            moveTo(x);
-            sb.append(p.cp());
-            pen += p.adv();
-            return true;
-        }
-
-        /**
-         * s in the bars' capitals of a colour (cap_&lt;colour&gt;) on a game row, its first fill pixel at GUI x fillX
-         * (each glyph's outline is 1 px left of its fill, so the pen starts 1 px earlier).
-         */
-        public void text(int row, String colour, String s, int fillX) {
-            int si = styles.indexOf("cap_" + colour);
-            if (si < 0 || row < 0 || row >= textBase.length || s.isEmpty()) return;
-            moveTo(fillX - 1);
-            for (int i = 0; i < s.length(); i++) {
-                char ch = Character.toUpperCase(s.charAt(i));
-                int cw = charWidth(ch);
-                if (cw < 0) {
-                    sb.append(' ');
-                    pen += space;
-                    continue;
-                }
-                sb.append((char) (textBase[row] + si * 96 + (ch - 32)));
-                sb.append(neg);
-                pen += cw + gap;
-            }
+        /** Card {@code i} in its game's colour ({@code on}) or dark (the game is switched off). */
+        public boolean card(int i, boolean on) {
+            return piece("card." + i + (on ? ".on" : ".off"));
         }
 
         /** The finished title: one run in the art's font, white so the glyphs keep their own colours. */
@@ -236,10 +155,5 @@ public final class MenuArt {
         public String toString() {
             return sb.toString();
         }
-    }
-
-    /** "TNT Run" or "&lt;#E23C3C&gt;TNT Run" as the bars draw it: plain words in capitals. */
-    public static String capitals(String miniMessage) {
-        return Msg.plain(miniMessage).toUpperCase(Locale.ROOT).trim();
     }
 }

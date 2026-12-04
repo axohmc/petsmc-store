@@ -1,7 +1,5 @@
 package net.petsmc.xmas.core;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.petsmc.xmas.XmasGames;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -29,26 +27,31 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The /xmas menu, a 5-row chest with one game a row (picker B): TNT Run, Spleef, Chimney Drop and Santa's Sneak on
- * rows 1-4, Close across row 5. Every slot of a row is that row's button.
+ * The /xmas menu (the Santa NPC opens it too), a 6-row chest of four picture cards in a 2x2 grid (picker A, owner Owen
+ * 2026-12-04: "When you right-click Santa, it should be a 2x2 UI with the icons of the games"): TNT Run top left, Spleef
+ * top right, Chimney Drop bottom left, Ice Skating bottom right. Each card is half the window and three rows tall (the
+ * language screen's cards); column 4 lies under both cards of a row and does nothing; the red X is slot 8, in Spleef's
+ * corner notch. Every other slot of a card is that card's button. See {@link #cardOf(int)}.
  * <p>
  * <b>Drawn</b> (Java players while the pack PetsMC-XmasGames-&lt;version&gt;.zip, exactly as built, is in Nexo's
- * external_packs folder): the title draws the PetsMC window, the CHRISTMAS GAMES cat-ear tab, the lights, a full-width
- * bar per game in its colour with its name on the left and its live line on the right, and the red CLOSE bar (see
- * {@link MenuArt}). The slots hold invisible items that carry the tooltips. The title is sent again only when a live
- * line changes. <b>Plain</b> (Bedrock, or the pack not there): the same slots with the game's item in the middle of its
- * row, coloured glass round it, a barrier in the middle of the bottom row, the title "Christmas Games".
+ * external_packs folder): the title draws the PetsMC window, the CHRISTMAS GAMES cat-ear tab, the lights, the four cards
+ * (a switched-off game's card is dark) and the X (see {@link MenuArt}). The slots hold invisible items that carry the
+ * tooltips, which hold each game's live state. <b>Plain</b> (Bedrock, or the pack not there): the same slots, each card
+ * coloured glass with the game's item in its middle (slots 11, 15, 38, 42), a barrier in slot 8, the title
+ * "Christmas Games".
  * <p>
  * Every click and drag in the menu (top or bottom inventory) is cancelled, so no item can be taken. The tooltips
- * refresh every second.
+ * refresh every second; the title is sent again only when a game is switched on or off.
  */
 public final class Menu implements Listener {
 
-    private static final int ROWS = 5;
-    private static final int SIZE = ROWS * 9;
-    private static final int GAME_ROWS = 4;
-    private static final int CLOSE_ROW = 4;
-    /** The game on each row; another registered game takes the row of one of these that isn't registered. */
+    static final int ROWS = 6;
+    static final int SIZE = ROWS * 9;
+    static final int CARDS = MenuArt.CARDS;
+    static final int CLOSE_SLOT = 8;
+    /** The slot that shows a card's item in the plain chest (the middle of its slots). */
+    static final int[] ITEM_SLOT = {11, 15, 38, 42};
+    /** The game of each card; another registered game takes the card of one of these that isn't registered. */
     private static final List<String> ORDER = List.of("tntrun", "spleef", "dropper", "skate");
     private static final Map<String, String> COLOURS = Map.of("tntrun", "red", "spleef", "blue", "dropper", "gold",
             "skate", "green");
@@ -73,7 +76,7 @@ public final class Menu implements Listener {
         private Inventory inv;
         private boolean drawn;
         private String titleText = "";
-        private final String[] rowGame = new String[GAME_ROWS];
+        private final String[] cardGame = new String[CARDS];
         private boolean done;
 
         @Override
@@ -82,11 +85,23 @@ public final class Menu implements Listener {
         }
     }
 
+    /**
+     * The card a slot belongs to (0 TNT Run, 1 Spleef, 2 Chimney Drop, 3 Ice Skating), {@code -2} for the X (slot 8),
+     * {@code -1} for column 4 (under both cards of a row) and anything outside the menu.
+     */
+    static int cardOf(int slot) {
+        if (slot < 0 || slot >= SIZE) return -1;
+        if (slot == CLOSE_SLOT) return -2;
+        int col = slot % 9;
+        if (col == 4) return -1;
+        return (slot / 9 >= 3 ? 2 : 0) + (col > 4 ? 1 : 0);
+    }
+
     public void start() {
         art = MenuArt.load(plugin);
         retitleWorks = art != null && TitleSender.available(plugin.getLogger());
         if (art != null) {
-            plugin.getLogger().info("/xmas menu art " + art.version() + ": drawn for Java players while "
+            plugin.getLogger().info("/xmas menu art " + art.version() + " (2x2 cards): drawn for Java players while "
                     + art.packFile() + " is in " + packFolder().getPath() + (packReady() ? " (it is)." : " (it is not: plain chest)."));
         }
         refresher = Bukkit.getScheduler().runTaskTimer(plugin, this::refreshAll, 20L,
@@ -109,15 +124,14 @@ public final class Menu implements Listener {
     public void open(Player p, boolean sound) {
         Holder h = new Holder();
         h.drawn = drawsFor(p);
-        Component title;
+        Inventory inv;
         if (h.drawn) {
-            MenuArt.Title t = drawnTitle(p);
+            MenuArt.Title t = drawnTitle();
             h.titleText = t.toString();
-            title = t.build();
+            inv = Bukkit.createInventory(h, SIZE, t.build());
         } else {
-            title = Msg.component("menu.title");
+            inv = Bukkit.createInventory(h, SIZE, Msg.component("menu.title"));
         }
-        Inventory inv = Bukkit.createInventory(h, SIZE, title);
         h.inv = inv;
         fill(p, h);
         p.openInventory(inv);
@@ -129,6 +143,10 @@ public final class Menu implements Listener {
     private boolean drawsFor(Player p) {
         if (art == null || !plugin.getConfig().getBoolean("menu.drawn.enabled", true)) return false;
         if (Bedrock.is(p)) return false;
+        String[] ids = cardIds();
+        for (int i = 0; i < CARDS; i++) {
+            if (!art.cardGame(i).equals(ids[i])) return false; // the art shows another game's picture there
+        }
         return packReady();
     }
 
@@ -165,16 +183,16 @@ public final class Menu implements Listener {
         return packOk;
     }
 
-    // ================================================================================ rows
+    // ================================================================================ cards
 
-    /** Which game id each game row shows (an id may be unregistered: its row shows Coming Soon). */
-    private String[] rowIds() {
+    /** Which game id each card shows (an id may be unregistered: its card shows Coming Soon). */
+    private String[] cardIds() {
         String[] ids = ORDER.toArray(new String[0]);
         for (GameMode m : plugin.games().modes()) {
             if (ORDER.contains(m.id())) continue;
-            for (int r = 0; r < GAME_ROWS; r++) {
-                if (plugin.games().mode(ids[r]) == null) {
-                    ids[r] = m.id();
+            for (int i = 0; i < CARDS; i++) {
+                if (plugin.games().mode(ids[i]) == null) {
+                    ids[i] = m.id();
                     break;
                 }
             }
@@ -198,26 +216,23 @@ public final class Menu implements Listener {
 
     private void fill(Player p, Holder h) {
         Inventory inv = h.inv;
-        String[] ids = rowIds();
-        for (int r = 0; r < GAME_ROWS; r++) {
-            GameMode m = playable(ids[r]);
-            h.rowGame[r] = m == null ? null : m.id();
-            ItemStack item = m == null ? comingSoon(ids[r]) : icon(m, p);
-            if (h.drawn) {
-                ItemStack b = blank(item);
-                for (int c = 0; c < 9; c++) inv.setItem(r * 9 + c, b);
-            } else {
-                ItemStack glass = filler(m == null ? DARK : colourOf(m.id()));
-                for (int c = 0; c < 9; c++) inv.setItem(r * 9 + c, c == 4 ? item : glass);
-            }
+        String[] ids = cardIds();
+        ItemStack[] item = new ItemStack[CARDS];
+        ItemStack[] glass = new ItemStack[CARDS];
+        for (int i = 0; i < CARDS; i++) {
+            GameMode m = playable(ids[i]);
+            h.cardGame[i] = m == null ? null : m.id();
+            item[i] = m == null ? comingSoon(ids[i]) : icon(m, p);
+            glass[i] = h.drawn ? blank(item[i]) : filler(m == null ? DARK : colourOf(m.id()));
         }
         ItemStack close = Items.named(Material.BARRIER, Msg.item("menu.close.name"), Msg.lore("menu.close.lore"));
-        if (h.drawn) {
-            ItemStack b = blank(close);
-            for (int c = 0; c < 9; c++) inv.setItem(CLOSE_ROW * 9 + c, b);
-        } else {
-            ItemStack glass = filler(DARK);
-            for (int c = 0; c < 9; c++) inv.setItem(CLOSE_ROW * 9 + c, c == 4 ? close : glass);
+        ItemStack nothing = h.drawn ? null : filler(DARK);
+        for (int s = 0; s < SIZE; s++) {
+            int c = cardOf(s);
+            if (c == -2) inv.setItem(s, h.drawn ? blank(close) : close);
+            else if (c < 0) inv.setItem(s, nothing);
+            else if (h.drawn) inv.setItem(s, glass[c]);
+            else inv.setItem(s, s == ITEM_SLOT[c] ? item[c] : glass[c]);
         }
     }
 
@@ -238,7 +253,7 @@ public final class Menu implements Listener {
                 Msg.lore("menu.coming-soon.lore"));
     }
 
-    /** The item's tooltip on an invisible item (the drawn bar is the button). */
+    /** The item's tooltip on an invisible item (the drawn card is the button). */
     private static ItemStack blank(ItemStack src) {
         ItemStack it = new ItemStack(Material.PAPER);
         ItemMeta from = src.getItemMeta();
@@ -273,61 +288,15 @@ public final class Menu implements Listener {
 
     // ================================================================================ the drawn title
 
-    private MenuArt.Title drawnTitle(Player p) {
+    private MenuArt.Title drawnTitle() {
         MenuArt.Title t = art.title();
         t.piece("frame");
         t.piece("tab");
         if (plugin.getConfig().getBoolean("menu.drawn.lights", true)) t.piece("lights");
-        String[] ids = rowIds();
-        String[] colour = new String[GAME_ROWS];
-        GameMode[] mode = new GameMode[GAME_ROWS];
-        for (int r = 0; r < GAME_ROWS; r++) {
-            mode[r] = playable(ids[r]);
-            String c = mode[r] == null ? DARK : colourOf(ids[r]);
-            if (!art.hasBar(r, c) || !art.hasStyle(c)) c = DARK;
-            colour[r] = c;
-            t.piece("bar." + r + "." + c);
-        }
-        t.piece("close");
-        for (int r = 0; r < GAME_ROWS; r++) {
-            String nameKey = "menu.games." + ids[r] + ".name";
-            String name = ids[r] != null && Msg.has(nameKey) ? MenuArt.capitals(Msg.raw(nameKey)) : "";
-            MenuLine line;
-            if (mode[r] == null) {
-                line = MenuLine.of("coming-soon");
-            } else {
-                try {
-                    line = mode[r].menuLine(p);
-                } catch (Throwable ex) {
-                    plugin.getLogger().warning("menuLine of " + ids[r] + " threw: " + ex);
-                    line = null;
-                }
-            }
-            String value = line == null ? "" : card(line);
-            if (name.isEmpty()) { // no name for this row: its line takes the name's place
-                name = value;
-                value = "";
-                line = null;
-            }
-            int nameW = art.textWidth(name);
-            t.text(r, colour[r], name, art.nameX());
-            if (value.isEmpty()) continue;
-            int ink = line.trophy() ? art.trophyInk(r, colour[r]) : 0;
-            int lead = ink > 0 ? ink + art.trophyGap() : 0;
-            int x = art.valueStart(nameW, lead + art.textWidth(value));
-            if (x < 0) continue; // too long beside this name: the bar shows the name only
-            if (ink > 0) t.trophy(r, colour[r], x);
-            t.text(r, colour[r], value, x + lead);
-        }
+        String[] ids = cardIds();
+        for (int i = 0; i < CARDS; i++) t.card(i, playable(ids[i]) != null);
+        t.piece("close"); // over Spleef's notch
         return t;
-    }
-
-    /** A live line as the bars letter it: menu.card.&lt;key&gt; with its values, plain capitals. */
-    private static String card(MenuLine line) {
-        String key = "menu.card." + line.key();
-        if (!Msg.has(key)) return "";
-        Component c = Msg.component(key, line.args());
-        return PlainTextComponentSerializer.plainText().serialize(c).toUpperCase(Locale.ROOT).trim();
     }
 
     // ================================================================================ refresh
@@ -338,7 +307,7 @@ public final class Menu implements Listener {
             if (!(p.getOpenInventory().getTopInventory().getHolder(false) instanceof Holder h) || h.done) continue;
             fill(p, h);
             if (h.drawn && retitle) {
-                MenuArt.Title t = drawnTitle(p);
+                MenuArt.Title t = drawnTitle();
                 String text = t.toString();
                 if (!text.equals(h.titleText) && TitleSender.send(p, t.build())) h.titleText = text;
             }
@@ -355,14 +324,15 @@ public final class Menu implements Listener {
         if (e.getClickedInventory() != e.getView().getTopInventory()) return;
         int slot = e.getRawSlot();
         if (slot < 0 || slot >= SIZE || h.done) return;
-        int row = slot / 9;
-        if (row == CLOSE_ROW) {
+        int card = cardOf(slot);
+        if (card == -2) {
             h.done = true;
             Sfx.click(p);
             p.closeInventory();
             return;
         }
-        String id = h.rowGame[row];
+        if (card < 0) return; // column 4: under both cards, does nothing
+        String id = h.cardGame[card];
         if (id == null) return; // Coming Soon
         if (!p.hasPermission(XmasCommand.PERM_PLAY)) { // every way into the menu (/xmas, the Santa NPC) ends here
             h.done = true;

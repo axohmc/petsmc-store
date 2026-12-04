@@ -1,5 +1,13 @@
 # Christmas Games picker: drawn UI samples (round 2)
 
+**Now A (2026-12-04, XmasGames 0.9.0, pack 1.1.0).** The owner: "When you right-click Santa, it should be a 2x2 UI
+with the icons of the games ... You had made a previous version previously. Use that one if possible." Sample A is
+built: `ui/build_xmas_ui.py` draws the four `h:9x3` cards, the `g:1x1:red:close:-` X in Spleef's notch, the window,
+tab and lights from the PetsMC kit (UI pack 3.12.187), with Ice Skating (0.8.0's fourth game, green, the blue ice
+block) where Santa's Sneak was. The four pictures are the client's textures read from the 26.2 jar at build time, as
+the sample took them; they are still not in the PetsMC icon set. The plain chest uses A's slot map below. B's live
+lines on the bars are gone; the state stays in the tooltips. The B notes below are history.
+
 **Picked: B (2026-12-02), now built.** The owner picked sample B. It is built as `ui/build_xmas_ui.py` (the pack
 `PetsMC-XmasGames-<version>.zip` and `src/main/resources/ui/xmas-ui.properties`) plus `core/Menu.java`, `MenuArt.java`
 and `TitleSender.java`; the README's "The drawn menu" says how it ships. Decisions taken for the open questions below:
