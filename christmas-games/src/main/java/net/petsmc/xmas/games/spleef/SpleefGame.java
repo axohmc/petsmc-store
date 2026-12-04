@@ -67,10 +67,10 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class SpleefGame extends ArenaGame {
 
     /** Bump whenever the map code changes: the map is rebuilt on the next start. */
-    static final int MAP_VERSION = 5;
+    static final int MAP_VERSION = 6;
 
-    /** Nothing to land on beyond this horizontal radius below the balcony (bottom rim is 16.5). */
-    private static final double ARENA_R = SpleefMap.FLOOR_R[0] + 1 + 3;
+    /** Nothing to land on beyond this horizontal radius below the balcony. */
+    private static final double ARENA_R = SpleefMap.ARENA_R;
     /** Ticks a player may rest on a non-floor block before they are out. */
     private static final int PERCH_TICKS = 10;
     /** Seconds after the last ring has melted before anyone still standing is out (safety net). */
@@ -151,10 +151,10 @@ public final class SpleefGame extends ArenaGame {
     private void ensureSign() {
         if (world == null || !isReady()) return;
         if (sign != null && sign.isValid()) return;
-        int cx = SpleefMap.CX >> 4, cz = (SpleefMap.CZ + 12) >> 4;
+        int cx = SpleefMap.CX >> 4, cz = (SpleefMap.CZ + 15) >> 4;
         if (!world.isChunkLoaded(cx, cz) || !world.getChunkAt(cx, cz).isEntitiesLoaded()) return;
-        // over the hole in front of the lobby spawn, low enough to sit in the spawn view
-        Location at = new Location(world, SpleefMap.CX + 0.5, SpleefMap.BALCONY_Y + 0.9, SpleefMap.CZ + 12.5);
+        // over the hole in front of the lobby spawn (kept in chunk 0,0), low enough to sit in the spawn view
+        Location at = new Location(world, SpleefMap.CX + 0.5, SpleefMap.BALCONY_Y + 1.0, SpleefMap.CZ + 15.0);
         sign = spawn(at, TextDisplay.class, t -> {
             t.text(signText());
             t.setBillboard(Display.Billboard.CENTER);
@@ -172,7 +172,7 @@ public final class SpleefGame extends ArenaGame {
 
     @Override
     public Location visitLocation() {
-        return new Location(world, SpleefMap.CX + 0.5, 86, SpleefMap.CZ + 80.5, 180f, -6f);
+        return new Location(world, SpleefMap.CX + 0.5, 84, SpleefMap.CZ + 96.5, 180f, -4f);
     }
 
     // =====================================================================================
@@ -181,13 +181,12 @@ public final class SpleefGame extends ArenaGame {
 
     @Override
     protected Location lobbySpawn() {
-        // a spread spot on the south side of the deck, a step behind the glass railing (so the
-        // floors below are in view, not the deck) and between two railing posts, facing the
-        // middle; spread so a full lobby doesn't stand inside each other
+        // a spread spot on the south side of the deck in front of the Arrival Gateway,
+        // a step behind the glass railing looking down at all three floors
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        double a = Math.PI / 2 + r.nextDouble(-0.1, 0.1), d = 17.8 + r.nextDouble(-0.4, 0.4);
+        double a = Math.PI / 2 + r.nextDouble(-0.08, 0.08), d = 27.4 + r.nextDouble(-0.4, 0.4);
         double x = SpleefMap.CX + 0.5 + Math.cos(a) * d, z = SpleefMap.CZ + 0.5 + Math.sin(a) * d;
-        return new Location(world, x, SpleefMap.BALCONY_Y + 1, z, faceMiddle(x, z), 26f);
+        return new Location(world, x, SpleefMap.BALCONY_Y + 1, z, faceMiddle(x, z), 28f);
     }
 
     /** Lobby = the balcony deck (not the hole, not the floors under it). */
@@ -196,7 +195,9 @@ public final class SpleefGame extends ArenaGame {
         if (world == null || l.getWorld() != world) return false;
         double dx = l.getX() - SpleefMap.CX - 0.5, dz = l.getZ() - SpleefMap.CZ - 0.5;
         double r2 = dx * dx + dz * dz;
-        return l.getY() >= SpleefMap.BALCONY_Y - 0.5 && r2 >= SpleefMap.BALCONY_INNER * SpleefMap.BALCONY_INNER && r2 <= 32 * 32;
+        double outer = SpleefMap.R + 2.0;
+        return l.getY() >= SpleefMap.BALCONY_Y - 0.5
+                && r2 >= SpleefMap.BALCONY_INNER * SpleefMap.BALCONY_INNER && r2 <= outer * outer;
     }
 
     private static float faceMiddle(double x, double z) {
@@ -206,28 +207,19 @@ public final class SpleefGame extends ArenaGame {
 
     @Override
     protected List<Location> spawnPoints() {
-        // 16 spots on the top floor, ordered so the first players start far apart; more on two
-        // extra rings when max-players is set above 16
-        double[] deg = {0, 180, 90, 270, 45, 225, 135, 315, 22.5, 202.5, 112.5, 292.5, 67.5, 247.5, 157.5, 337.5};
-        int y = SpleefMap.FLOOR_Y[2] + 1;
+        // Verified solid spots on the top floor (FLOOR_Y[length - 1]), spread far apart
+        int y = SpleefMap.FLOOR_Y[SpleefMap.FLOOR_Y.length - 1] + 1;
         List<Location> out = new ArrayList<>();
-        for (double dg : deg) out.add(spot(Math.toRadians(dg), 7.5, y));
-        int extra = Math.max(0, maxPlayers() - deg.length);
-        int inner = (extra + 1) / 2, outer = extra - inner;
-        for (int i = 0; i < inner; i++) out.add(spot(2 * Math.PI * i / inner + 0.2, 3.5, y));
-        for (int i = 0; i < outer; i++) out.add(spot(2 * Math.PI * i / outer + 0.1, 10.0, y));
+        for (double[] s : SpleefMap.topFloorSpawnSpots(maxPlayers())) {
+            out.add(new Location(world, s[0], y, s[1], faceMiddle(s[0], s[1]), 10f));
+        }
         return out;
-    }
-
-    private Location spot(double a, double r, int y) {
-        double x = SpleefMap.CX + 0.5 + Math.cos(a) * r, z = SpleefMap.CZ + 0.5 + Math.sin(a) * r;
-        double bx = Math.floor(x) + 0.5, bz = Math.floor(z) + 0.5;
-        return new Location(world, bx, y, bz, faceMiddle(bx, bz), 10f);
     }
 
     @Override
     protected Location spectateSpot() {
-        return new Location(world, SpleefMap.CX + 0.5, SpleefMap.FLOOR_Y[2] + 7, SpleefMap.CZ + 14.5, 180f, 42f);
+        return new Location(world, SpleefMap.CX + 0.5, SpleefMap.FLOOR_Y[SpleefMap.FLOOR_Y.length - 1] + 9,
+                SpleefMap.CZ + 22.5, 180f, 38f);
     }
 
     @Override
@@ -653,11 +645,12 @@ public final class SpleefGame extends ArenaGame {
     private void globeSnow() {
         if (!cfgBool("globe-snow", true) || world == null || world.getPlayers().isEmpty()) return;
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        for (int i = 0; i < 14; i++) {
-            double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()) * 26;
-            double y = SpleefMap.FLOOR_Y[0] - 10 + r.nextDouble() * 44;
+        double maxR = SpleefMap.R - 3.0;
+        for (int i = 0; i < 18; i++) {
+            double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()) * (maxR - 1.5);
+            double y = SpleefMap.VILLAGE_Y + 2 + r.nextDouble() * (SpleefMap.BALCONY_Y + 12 - SpleefMap.VILLAGE_Y);
             double dx = Math.cos(a) * d, dz = Math.sin(a) * d, h = y - SpleefMap.CY;
-            if (dx * dx + h * h + dz * dz > 27.5 * 27.5) continue;
+            if (dx * dx + h * h + dz * dz > maxR * maxR) continue;
             world.spawnParticle(Particle.SNOWFLAKE, SpleefMap.CX + 0.5 + dx, y, SpleefMap.CZ + 0.5 + dz, 1, 0, 0, 0, 0);
         }
     }

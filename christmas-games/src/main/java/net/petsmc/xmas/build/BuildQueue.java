@@ -132,23 +132,52 @@ public final class BuildQueue {
      * Palette/BlockData parsing, never touch a World or entity), then pastes it.
      */
     public static CompletableFuture<Void> build(World world, Supplier<Blueprint> maker, int blocksPerTick) {
+        return buildAndReplace(world, maker, null, blocksPerTick);
+    }
+
+    /**
+     * Generates and prepares a blueprint off the main thread, then (only after it succeeds) runs
+     * {@code beforePaste} on the main thread (for example, invalidating the old version and clearing
+     * the old bounding box) before pasting. If {@code maker} throws, {@code beforePaste} is never called,
+     * leaving the existing map intact.
+     */
+    public static CompletableFuture<Void> buildAndReplace(
+            World world,
+            Supplier<Blueprint> maker,
+            Supplier<CompletableFuture<Void>> beforePaste,
+            int blocksPerTick) {
         CompletableFuture<Void> f = new CompletableFuture<>();
         if (!checkWorld(world, f)) return f;
         CompletableFuture.supplyAsync(() -> {
             Blueprint bp = maker.get();
-            return new Object[]{bp, PasteJob.prepare(bp)};
+            if (bp == null) throw new IllegalStateException("blueprint() returned null");
+            return new Object[]{bp, bp.isEmpty() ? null : PasteJob.prepare(bp)};
         }, async).whenComplete((res, err) -> onMain(f, () -> {
             if (err != null) {
                 f.completeExceptionally(err);
                 return;
             }
             Blueprint bp = (Blueprint) res[0];
-            if (bp.isEmpty()) {
-                f.complete(null);
+            PasteJob.Prepared prep = (PasteJob.Prepared) res[1];
+            CompletableFuture<Void> pre;
+            try {
+                pre = beforePaste == null ? CompletableFuture.completedFuture(null) : beforePaste.get();
+            } catch (Throwable t) {
+                f.completeExceptionally(t);
                 return;
             }
-            enqueue(new PasteJob(world, world.getName() + " (" + bp.count() + " blocks)",
-                    (PasteJob.Prepared) res[1], blocksPerTick, f), false);
+            pre.whenComplete((v, preErr) -> onMain(f, () -> {
+                if (preErr != null) {
+                    f.completeExceptionally(preErr);
+                    return;
+                }
+                if (bp.isEmpty()) {
+                    f.complete(null);
+                    return;
+                }
+                enqueue(new PasteJob(world, world.getName() + " (" + bp.count() + " blocks)",
+                        prep, blocksPerTick, f), false);
+            }));
         }));
         return f;
     }

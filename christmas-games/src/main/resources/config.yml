@@ -154,7 +154,7 @@ rewards:
 tntrun:
   # World time (6000 noon, 13000 dusk) and snowfall.
   time: 6000
-  snowing: true
+  snowing: false
   icon: TNT
   min-players: 2
   max-players: 16
@@ -208,9 +208,9 @@ spleef:
 # --- end spleef ---
 
 # --- dropper ---
-# Chimney Drop: single-player dropper, five shafts (docs/dropper.md).
+# Chimney Drop: single-player multi-stage dropper across 10 Christmas maps (docs/dropper.md).
 dropper:
-  # World time (6000 = noon: daylight reaches down the open shafts).
+  # World time (6000 = noon: daylight reaches down the open shafts; aurora uses per-player midnight).
   time: 6000
   # Snowfall in the dropper world (off: falling snow hides the holes below you).
   snowing: false
@@ -218,7 +218,9 @@ dropper:
   icon: WATER_BUCKET
   # Players on a run can't see each other.
   hide-others: true
-  # Ticks between landing in a pool and the next level's start.
+  # Ticks between landing in an intermediate stage pool and moving to the next stage's board.
+  next-stage-delay: 10
+  # Ticks between finishing a map and moving to the next map's first stage board.
   next-level-delay: 20
   # Ticks after the last pool before the player is sent home.
   finish-delay: 100

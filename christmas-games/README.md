@@ -35,13 +35,7 @@ the snow melts from the edge inwards, so a round always ends. Most rounds last 1
 
 ### Chimney Drop (`dropper`)
 
-A solo dropper game. There are five Christmas shafts (Candy Cane Forest, Ornament Drop, Gingerbread
-Tower, Present Avalanche, Santa's Chimney), from Easy to Hard. Walk off the diving board, steer while you
-fall, and land in the water at the bottom. If you hit anything, it is "Splat!": you go back to the top of
-that level and a fail is counted. The clock starts when you jump and stops in the last pool. Finishing all
-five is a win, and your best time goes on the leaderboard. Any number of players can play at the same time,
-each on their own run. They cannot see each other. There is no time limit. A good run takes about 30 to 45
-seconds.
+A solo multi-stage dropper game across **10 original Christmas maps** (Frosted Pines, Peppermint Factory, Gift Wrap Avalanche, Ornament Ballroom, Gingerbread Skyscraper, Toy Workshop Gears, Frozen Falls Cavern, Reindeer Hayloft, Northern Lights Abyss, Santa's Last Chimney), each with 3–4 vertical stages. Each run picks 5 of the 10 maps at random (2 easy, 2 medium, 1 hard). Walk off the diving board, steer while you fall, and land in the glowing water pool at the bottom. If you hit anything, it is "Splat!": you return to that stage's board and a fail is counted. Per-map best times (`best-ms.<map>`) and your 5-map run best (`best-ms-v5`) go on the leaderboard. Any number of players can play at the same time, hidden from each other.
 
 ### Santa's Sneak (`sneak`)
 
@@ -310,7 +304,7 @@ Then run `/xmas reload`.
 
 - `win`: the winner of a TNT Run or Spleef round.
 - `play`: every player in a TNT Run or Spleef round (also the winner).
-- `complete`: finishing all five Chimney Drop levels, or delivering all six Santa's Sneak presents.
+- `complete`: finishing a Chimney Drop run, or delivering all six Santa's Sneak presents.
 - `%player%` is the player's name and `%uuid%` their UUID.
 
 Rewards are paid just after the player's own things are back, so item and XP rewards are safe. If the player

@@ -119,8 +119,21 @@ public final class XmasCommand implements TabExecutor {
             case "npc" -> npc(s, label, args);
             default -> {
                 GameMode m = plugin.games().mode(sub);
-                if (m != null && s instanceof Player p) plugin.games().join(p, m.id()); // /xmas tntrun
-                else help(s);
+                if (m != null && args.length >= 2) {
+                    if (!s.hasPermission(PERM_ADMIN)) {
+                        Msg.send(s, "general.no-permission");
+                        return true;
+                    }
+                    if (!plugin.games().isEnabled(m)) {
+                        Msg.send(s, "general.not-ready", "game", GameManager.gameName(m.id()));
+                        return true;
+                    }
+                    if (!m.adminSubcommand(s, label, args)) help(s);
+                } else if (m != null && s instanceof Player p) {
+                    plugin.games().join(p, m.id()); // /xmas tntrun
+                } else {
+                    help(s);
+                }
             }
         }
         return true;
@@ -217,11 +230,24 @@ public final class XmasCommand implements TabExecutor {
         for (GameMode m : plugin.games().modes()) {
             long plays = plugin.stats().get(u, m.id(), Stats.PLAYS);
             long wins = plugin.stats().get(u, m.id(), Stats.WINS);
-            long best = plugin.stats().best(u, m.id());
-            String key = Stats.BEST_MS.equals(m.topStat()) ? "stats.line-best" : "stats.line-wins";
+            boolean timed = Stats.isTimeField(m.topStat());
+            long best = timed ? plugin.stats().best(u, m.id(), m.topStat()) : -1;
+            String key = timed ? "stats.line-best" : "stats.line-wins";
             Msg.sendRaw(s, key, "game", GameManager.gameName(m.id()), "plays", Msg.num(plays), "wins", Msg.num(wins),
                     "best", best < 0 ? Msg.raw("stats.none") : Msg.timeExact(best));
         }
+    }
+
+    private List<String> allowedTopFields(GameMode m) {
+        List<String> fields = new ArrayList<>();
+        fields.add(Stats.WINS);
+        fields.add(Stats.PLAYS);
+        if (!fields.contains(m.topStat())) fields.add(m.topStat());
+        if (!fields.contains(Stats.BEST_MS)) fields.add(Stats.BEST_MS);
+        for (String extra : m.extraTopFields()) {
+            if (!fields.contains(extra)) fields.add(extra);
+        }
+        return fields;
     }
 
     private void top(CommandSender s, String label, String[] args) {
@@ -235,19 +261,25 @@ public final class XmasCommand implements TabExecutor {
             return;
         }
         String field = m.topStat();
-        if (args.length >= 3 && List.of(Stats.PLAYS, Stats.WINS, Stats.BEST_MS).contains(args[2].toLowerCase(Locale.ROOT))) {
-            field = args[2].toLowerCase(Locale.ROOT);
+        if (args.length >= 3) {
+            String req = args[2].toLowerCase(Locale.ROOT);
+            if (allowedTopFields(m).contains(req)) field = req;
         }
         List<Stats.Entry> top = plugin.stats().top(m.id(), field, 10);
-        String fieldName = Msg.has("top.fields." + field) ? Msg.raw("top.fields." + field) : field;
+        String customName = m.topFieldName(field);
+        String fieldName = customName != null ? customName
+                : Msg.has("top.fields." + field) ? Msg.raw("top.fields." + field)
+                : Stats.isTimeField(field) && Msg.has("top.fields." + Stats.BEST_MS) ? Msg.raw("top.fields." + Stats.BEST_MS)
+                : field;
         Msg.sendRaw(s, "top.header", "game", GameManager.gameName(m.id()), "field", fieldName);
         if (top.isEmpty()) {
             Msg.sendRaw(s, "top.empty");
             return;
         }
         int rank = 1;
+        boolean timed = Stats.isTimeField(field);
         for (Stats.Entry e : top) {
-            String v = Stats.BEST_MS.equals(field) ? Msg.timeExact(e.value()) : Msg.num(e.value());
+            String v = timed ? Msg.timeExact(e.value()) : Msg.num(e.value());
             Msg.sendRaw(s, "top.line", "rank", String.valueOf(rank++), "player", e.name(), "value", v);
         }
     }
@@ -281,10 +313,19 @@ public final class XmasCommand implements TabExecutor {
                 }
                 case "stats" -> Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
                 default -> {
+                    if (s.hasPermission(PERM_ADMIN)) {
+                        GameMode m = plugin.games().mode(sub);
+                        if (m != null && plugin.games().isEnabled(m)) out.addAll(m.adminTabComplete(s, args));
+                    }
                 }
             }
         } else if (args.length == 3 && args[0].equalsIgnoreCase("top")) {
-            out.addAll(List.of(Stats.WINS, Stats.PLAYS, Stats.BEST_MS));
+            GameMode m = plugin.games().mode(args[1]);
+            if (m != null) out.addAll(allowedTopFields(m));
+            else out.addAll(List.of(Stats.WINS, Stats.PLAYS, Stats.BEST_MS));
+        } else if (args.length >= 3 && s.hasPermission(PERM_ADMIN)) {
+            GameMode m = plugin.games().mode(args[0].toLowerCase(Locale.ROOT));
+            if (m != null && plugin.games().isEnabled(m)) out.addAll(m.adminTabComplete(s, args));
         }
         String last = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(last));

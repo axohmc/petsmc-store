@@ -17,13 +17,14 @@ Spec: DESIGN.md section 4.1. World `xmas_tntrun` (config `worlds.tntrun`).
   - `remove-delay` ticks later (8) that block **and the TNT under it** (and any icicle hanging under it)
     are set to air without physics, with a small snowflake puff and a soft snow sound;
   - a Set dedupes the scheduling; standing still drops you through.
-- Four floors, 12 blocks apart, **nested like Hypixel's layers**: every floor lies inside the outline of the
-  floor under it (the map code clips any leftover overhang and logs the count at enable), so a block that
-  vanishes under you drops you onto the next floor, except over the deliberate cut-outs.
+- Five floors, 11 blocks apart (`y 104, 93, 82, 71, 60`), **nested bottom-up**: every floor lies inside
+  the nesting outline of the floor under it (the map code clips any leftover overhang and logs the count
+  at enable), so a block that vanishes under you drops you onto the next floor, except over deliberate
+  cut-outs and chokepoint gaps.
 - Out:
-  - below y 55 ("fell through every floor");
-  - more than 34 blocks from the middle ("flew out of the plaza"); the biggest floor ends at r 31.6 and
-    everything else (crater, lobby tower and its decor) starts at r 35.7;
+  - below y 50 ("fell through every floor") — into a glowing icy chasm below (`y 16..46`);
+  - more than 34 blocks from the middle ("flew out of the plaza"); the biggest floor ends at r 32.5 and
+    everything else (alpine cliffs, lobby lodge and its decor) starts at r >= 38;
   - standing on anything that is not a floor block for 10 ticks (anti-perch: decor, ledges, a block an
     admin left behind): cause `perch`, broadcast "stood off the floors", logged as "stood on a non-floor block
     at x y z";
@@ -57,7 +58,7 @@ Spec: DESIGN.md section 4.1. World `xmas_tntrun` (config `worlds.tntrun`).
 | key | default | meaning |
 |---|---|---|
 | `time` | 6000 | world time |
-| `snowing` | true | snowfall |
+| `snowing` | false | snowfall (off by default so distant landmarks stay crisp) |
 | `icon` | TNT | menu icon |
 | `min-players` / `max-players` | 2 / 16 | core arena settings (also `lobby-countdown`, `full-countdown`, `go-countdown`, `ending-seconds` from `arena:`) |
 | `remove-delay` | 8 | ticks between touching a block and it vanishing |
@@ -79,23 +80,25 @@ Spec: DESIGN.md section 4.1. World `xmas_tntrun` (config `worlds.tntrun`).
 `meltdown-title`, `meltdown-subtitle`. Placeholders: `<jumps>`, `<alive>`, `<seconds>`, `<time>`, `<player>`, `<left>`.
 Every other line comes from the core `arena.*` set.
 
-## Map (MAP_VERSION 6, 680,507 blocks, builds in ~5-14 s; 5 s in the full jar's first boot)
+## Map (MAP_VERSION 7, 312,020 blocks, builds in ~14 s on upgrade)
 
 Everything is centred on x 0, z 0.
 
 | what | where |
 |---|---|
-| Floor 1 (top) | y 100, TNT y 99: six-armed snowflake (hexagon core apothem 11, arms to r 23.4 with side branches), 1,233 blocks. Snow with red/green/gold border rings and ice-blue snowflake lines |
-| Floor 2 | y 88: round peppermint (r 23.5) with a red/white swirl, 3 round cut-outs at r 14.5 between the arms, 1,669 blocks |
-| Floor 3 | y 76: rounded-square gingerbread cookie (half 24, corner 10) with an icing lattice and gumdrops, 4 cut-outs at (+-12, +-12), 2,169 blocks (16 corner-edge blocks clipped so it nests) |
-| Floor 4 | y 64: flower-shaped present (disc r 26.8 + 8 lobes under the cookie's sides and corners, to r 31.6) in red/green paper with dots and a gold ribbon cross, 4 cut-outs, 2,597 blocks |
-| Icicles | packed ice (+ an ice step on long ones) ending in a glowing downward end rod, 1-3 long (1-5 under floor 4), under 25% (35% on floor 4) of the edge blocks; they vanish with their block |
-| Death y / bounds | y < 55; horizontal distance > 34 |
-| Spawns | 16 on floor 1 (y 101): 6 on the arms (r 16), 6 between them (r 9), 4 near the middle (r 4), all facing the middle; none above a lower floor's cut-out |
-| Lobby | deck y 110 (stand on 111), spawn (0.5, 111, -41.5) facing the arena; railed area x -11..11, z -66..-36 (fence + barrier 3 high; the front rail is plain fence with lantern posts only at the corners, small parcels and snow drifts along it); log cabin x -6..6, z -65..-57 |
+| Floor 1 (top) | y 104, TNT y 103: six-armed crystalline snowflake (hexagon core + arms to r 22.8). Calm matte snow/calcite/light-blue terracotta palette that strongly contrasts with the magma meltdown telegraph |
+| Floor 2 | y 93: pine-wreath ring with 4 timber bridges and central hub (r 25.5), calm moss/green terracotta & pale oak |
+| Floor 3 | y 82: archipelago of a centre island plus 6 perimeter islands linked by 2-wide chokepoint bridges (r 28.0), calm purple/magenta terracotta & calcite |
+| Floor 4 | y 71: 8-point polar star with 4 diagonal cut-outs (r 30.2), calm cyan/light-blue terracotta & snow |
+| Floor 5 (bottom) | y 60: glacier basin with cut-outs (r 32.5), calm light-gray concrete / snow / calcite / cyan rim |
+| Icicles | packed ice + blue ice + downward end rod tips under floor edges (vanish with their block) |
+| Death y / bounds | y < 50; horizontal distance > 34 |
+| Ice chasm | y 16..46 below the arena: sculpted deepslate canyon, glowing sea-lantern/ice veins, crystal spires |
+| Spawns | 16 on floor 1 (y 105): 6 on the arms, 6 on the inner ring, 4 near the centre, all facing inward |
+| Lobby | Alpine Timber & Stone Lodge on the north overlook: deck y 112 (stand on 113), spawn (0.5, 113, -43.5) facing south over the arena; railed deck x -13..13, z -66..-38 with explicitly connected spruce/glass railings (no barrier wall); warm hearth cabin behind |
 | Spectate | (0.5, 122, 38.5), yaw 180, pitch 36 |
-| Visit / world spawn | (40.5, 120, 40.5), yaw 135, pitch 24 |
-| Surroundings | a crater of snow cliffs from r 38 to ~99: terraces at y 70 (gingerbread houses + small trees), 86 (houses, trees, snowmen with candy canes), 102 (ring of 24-28 tall trees, big candy canes), then snowy mountains up to ~150 with small trees and ice spikes. Frozen waterfalls (blue/packed ice, 3 wide, frozen pools at the foot) run down the cliff faces every ~24 degrees, and 3-wide snowy ledges with spruce tufts break up the faces. Lamp posts with string lights line every terrace rim; lanterns on fence brackets light each cliff face (72 on the inner wall); ice stalactites hang under the inner rim. A 64-tall giant tree stands in a clearing on the south side (0, 87, 62). Six candy pillars (tops y 134) carry three strings of lights across the sky (lowest bulb ~y 126, well above the top floor's view) and five ring strings between them (none through the lobby cabin). The lobby tower's face has garlands, wreaths and lanterns at every floor's eye level. Invisible light blocks between the floors keep the lower floors bright. |
+| Visit / world spawn | (36.5, 126, -34.5), yaw 42, pitch 22 |
+| Surroundings | Sculpted alpine crater cliffs (r 38..94) with geological strata (snow cap -> calcite -> stone/andesite/tuff -> deepslate base), carved overhangs, rock buttresses, deep 3D frozen waterfalls with splash pools, organic multi-tier pine groves, and four asymmetric orientation landmarks: Grand Santa's Workshop & Clock Tower (South), Sleigh Launch Ramp with Reindeer (East), Holiday Express Train on a stone cliff viaduct (West), and the Alpine Lodge Lobby (North). All fences, panes, walls and corner stairs have explicit connected states via `Connect.finish`. |
 
 ## Testing (local stack, server `tntrun`, port 25641)
 

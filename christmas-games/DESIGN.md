@@ -6,7 +6,7 @@ Owner's brief (2026-12-01): four Christmas event game modes, each with its own f
 3. and 4. **Two single-player modes**: you can win alone, with no other players needed. They are Christmas-themed and based on Hypixel modes.
 
 Picks for 3 and 4:
-- **Chimney Drop** is a dropper, like Hypixel Arcade's Dropper. You fall down five Christmas shafts and land in the water at the bottom.
+- **Chimney Drop** is a multi-stage dropper, like popular arcade droppers. You fall through multi-stage Christmas maps (10 original maps, 5 picked per run) and land in the glowing water pool at the bottom of each stage.
 - **Santa's Sneak** is a stealth delivery game, like Hypixel's holiday Santa Simulator. You drop down chimneys and leave presents under every tree without the kids seeing you.
 
 The names, maps and art are our own. Only the mechanics follow the Hypixel genres.
@@ -252,33 +252,16 @@ Tab completion is included.
 
 ### 4.3 Chimney Drop (`dropper`): single player
 
-**Mechanics (Hypixel Dropper)**
-- 5 levels in order, easy → hard. Jump off the start ledge, fall, and **land in the water** at the bottom.
-- **Fail:** touching ground anywhere else (`isOnGround()` and not on the start ledge or in water), or leaving the shaft bounds. Sound + "Splat!" title, then instantly back to the level's start ledge (count the fails).
-- **Success:** land in water → "Level 2/5 » Ornament Drop" title, then the next level's ledge 1 s later.
+**Mechanics**
+- 10 original Christmas maps (4 easy, 4 medium, 2 hard), each with 3–4 vertical stages (450–840 blocks of total fall per map). Each ranked run picks 5 of the 10 maps at random (2 easy, 2 medium, 1 hard) in ladder order.
+- **Fail:** touching ground anywhere else (`isOnGround()` or server-side collision under feet, outside the board), or leaving shaft bounds. Sound + "Splat!" title, then back to **the current stage's board** (fail counted).
+- **Success:** land in water → next stage's board (or next map's first stage, recording per-map `best-ms.<mapKey>`).
 - No fall damage.
-- **Timer:** starts when you leave the first ledge and stops when you land in the last pool. Boss bar total time; action bar shows level and fails.
-- **Finish:** win title, fireworks, personal best saved (`best-ms`), rewards `complete`, then back to where you were after 5 s (or `/xmas leave`).
-- Players may run at the same time, each with their own run. Others are hidden from each other (`hide-others: true`).
+- **Timer:** starts when you leave the first board and stops when you land in the last pool. Boss bar shows total time, map and stage; action bar shows map, stage and fails.
+- **Finish:** win title, private fireworks on Map 10's Grand Finish Balcony, personal best saved (`best-ms-v5`, leaving legacy `best-ms` untouched), rewards `complete`, then home after 5 s (or `/xmas leave`).
+- Players may run at the same time, each with their own run (`hide-others: true`). Admin `/xmas dropper goto <map> <stage>` jumps to any stage as an unranked practice run.
 
-**Levels** (each its own shaft; interior about 15-21 blocks across, 90-140 tall, enclosed so nobody can leave):
-1. **Candy Cane Forest** (easy): big striped candy canes and peppermint discs as obstacles.
-2. **Ornament Drop** (easy): giant hanging ornament balls on strings inside a huge tree trunk.
-3. **Gingerbread Tower** (medium): falling through a gingerbread house tower; icing floors with holes.
-4. **Present Avalanche** (medium): stacks of giant presents with narrow gaps.
-5. **Santa's Chimney** (hard): a narrow brick chimney with offset openings, soot and embers. Land in the hot-cocoa (water) pot by the fireplace.
-
-**Fairness rules (must be checked by code or by reasoning written in comments)**
-- Falling physics per tick: `vy = (vy - 0.08) * 0.98` (terminal about -3.92 blocks/tick).
-- Air strafe accelerates about 0.02 (0.026 sprinting) per tick, with drag 0.91, so the top horizontal speed is about 0.22-0.29 blocks/tick.
-- Between two obstacle layers, the sideways move needed must be **at most half** of what is reachable in the fall time between them.
-- Holes are at least 2x2 (3x3 for easy levels).
-- A complete path always exists.
-
-**Map extras**
-- Each level has a start ledge with the level name as a TextDisplay and a lit, decorated top.
-- Each level has a landing pool with festive rim lights.
-- The shafts have windows/lights so they aren't dark.
+See `docs/dropper.md` for the full 10-map table and v5 velocity-bucket fairness model.
 
 ### 4.4 Santa's Sneak (`sneak`): single player
 

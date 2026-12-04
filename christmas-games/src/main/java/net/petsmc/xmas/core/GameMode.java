@@ -84,9 +84,32 @@ public interface GameMode {
         return org.bukkit.GameMode.ADVENTURE;
     }
 
-    /** Stats field used by /xmas top and the menu: {@link Stats#WINS} or {@link Stats#BEST_MS}. */
+    /** Stats field used by /xmas top and the menu: {@link Stats#WINS} or any {@code best-ms*} time field. */
     default String topStat() {
         return Stats.WINS;
+    }
+
+    /** Extra stat fields accepted by {@code /xmas top <game> <field>} (e.g. per-map {@code best-ms.<key>}). */
+    default java.util.List<String> extraTopFields() {
+        return java.util.List.of();
+    }
+
+    /** Optional display name (MiniMessage) for a {@code /xmas top} field; null uses the default lookup. */
+    default String topFieldName(String field) {
+        return null;
+    }
+
+    /**
+     * Optional game-specific admin subcommand ({@code /xmas <id> <args[1]> ...}, gated by {@code xmas.admin}).
+     * Return true if handled.
+     */
+    default boolean adminSubcommand(CommandSender s, String label, String[] args) {
+        return false;
+    }
+
+    /** Tab completions for {@link #adminSubcommand}; {@code args} is the full command args array. */
+    default java.util.List<String> adminTabComplete(CommandSender s, String[] args) {
+        return java.util.List.of();
     }
 
     /** Config/messages were reloaded. */

@@ -12,19 +12,20 @@ import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
 import net.petsmc.xmas.core.Stats;
 import net.petsmc.xmas.games.dropper.DropperLevels.Level;
+import net.petsmc.xmas.games.dropper.DropperLevels.Stage;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -38,59 +39,87 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
 /**
- * Chimney Drop (DESIGN.md 4.3): a single-player dropper in five Christmas shafts.
+ * Chimney Drop: single-player multi-stage dropper across 10 original Christmas maps (4 easy, 4 medium,
+ * 2 hard; 31 stages total).
  * <ul>
- *   <li>Each player has their own run (level, fails, timer) and is hidden from the others.</li>
- *   <li>Walk off the board and land in the water. Touching ground anywhere else (not the start room or
- *       board), leaving the shaft or dropping below the pool is a "Splat!": back to that level's start
- *       at once, velocity and fall distance cleared, fail counted (debounced).</li>
- *   <li>Water: the next level's board 1 s later; after the fifth pool the run is finished: personal best,
- *       fireworks on the finish balcony, home 5 s later, then the "complete" rewards (given only once the
- *       player has their own inventory back).</li>
- *   <li>The clock runs from leaving the first board to landing in the last pool: boss bar = total time,
- *       action bar = level and fails.</li>
+ *   <li>Each ranked run picks 5 of the 10 maps at random (2 easy, 2 medium, 1 hard) in order, playing
+ *       all stages of each map with per-stage checkpoints.</li>
+ *   <li>Splatting sends the player back to the current stage's board (not the map start), clearing
+ *       velocity and fall distance and counting the fail.</li>
+ *   <li>Per-map best times ({@code best-ms.<mapKey>}) and 5-map run best times ({@code best-ms-v5}) are
+ *       tracked independently from legacy {@code best-ms}.</li>
+ *   <li>Night-sky stages (Northern Lights Abyss) set per-player midnight time and always reset it on
+ *       stage exit, leave, finish or rejoin.</li>
+ *   <li>Admins ({@code xmas.admin}) can jump directly to any stage via {@code /xmas dropper goto <map> <stage>}
+ *       (marks the run unranked).</li>
  * </ul>
- * All checks run in one main-thread task every tick; per-player delayed steps are tracked and cancelled
- * when the player leaves (any reason), and a watchdog moves a run on if such a step was ever lost.
  */
 public final class ChimneyDropGame extends BaseGame {
 
-    /** Bump whenever the map code changes: the map is rebuilt on the next start. */
-    static final int MAP_VERSION = 4;
+    /** Bump whenever the map code changes: the map rebuilds on next boot. */
+    static final int MAP_VERSION = 5;
+    /** Versioned run-time leaderboard field (leaves legacy pre-v5 best-ms untouched). */
+    static final String BEST_MS_V5 = "best-ms-v5";
+    /** Number of maps played per standard run (2 easy, 2 medium, 1 hard). */
+    static final int RUN_MAPS = 5;
 
     private enum Phase { LEDGE, FALLING, LANDED, FINISHED }
 
-    /** One player's run. */
+    /** One player's active run. */
     private static final class Run {
-        int level;
+        List<Level> sequence;
+        int mapPos;
+        int stagePos;
         int fails;
+        boolean unranked;
         long startMs = -1;
         long endMs = -1;
-        /** When the feet dropped below this level's board (plausibility check of the fall time). */
-        long levelDropMs = -1;
+        long mapStartMs = -1;
+        long stageDropMs = -1;
         Phase phase = Phase.LEDGE;
-        /** Server tick at which the phase last changed to LANDED / FINISHED (watchdog). */
         int phaseTick;
         int cooldown;
         BukkitTask pending;
         GameBar bar;
+
+        Level currentLevel() {
+            return sequence.get(Math.max(0, Math.min(sequence.size() - 1, mapPos)));
+        }
+
+        Stage currentStage() {
+            return currentLevel().stage(stagePos);
+        }
+
+        int totalStages() {
+            int sum = 0;
+            for (Level lv : sequence) sum += lv.stageCount();
+            return sum;
+        }
+
+        int completedStages() {
+            int sum = stagePos;
+            for (int i = 0; i < mapPos && i < sequence.size(); i++) sum += sequence.get(i).stageCount();
+            return sum;
+        }
     }
 
-    /** Effects that change falling or steering: never allowed during a run. */
     private static final PotionEffectType[] BANNED_EFFECTS = {PotionEffectType.SLOW_FALLING,
             PotionEffectType.LEVITATION, PotionEffectType.JUMP_BOOST, PotionEffectType.SPEED,
             PotionEffectType.DOLPHINS_GRACE};
 
     private final Map<UUID, Run> runs = new HashMap<>();
-    /** The floating level signs: entity UUID -> level index (entity objects go stale when their chunk unloads). */
-    private final Map<UUID, Integer> signs = new HashMap<>();
+    /** Floating stage signs: entity UUID -> Stage. */
+    private final Map<UUID, Stage> signs = new HashMap<>();
     private final Random random = new Random();
     private int ticks;
     private int tickErrors;
@@ -108,39 +137,80 @@ public final class ChimneyDropGame extends BaseGame {
         return MAP_VERSION;
     }
 
-    /** Runs async: builds every shaft and checks each level's fairness (logged PASS/FAIL per level). */
+    /**
+     * Runs async: builds all 10 maps + composed valley/mountains, checks every stage's fairness,
+     * writes dropper-fairness.txt, logs per-map block counts, and throws if ANY stage fails
+     * (safe because BaseGame computes blueprint() before clearing the existing map).
+     */
     @Override
     protected Blueprint blueprint() {
         List<DropperFairness.Result> results = new ArrayList<>();
-        Blueprint bp = DropperMap.build(results);
-        StringBuilder all = new StringBuilder("Chimney Drop fairness report (map v" + MAP_VERSION + ")\n\n");
-        boolean allPass = true;
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Blueprint bp = DropperMap.build(results, counts);
+
+        StringBuilder report = new StringBuilder("Chimney Drop fairness report (map v" + MAP_VERSION
+                + ", " + DropperLevels.count() + " maps, " + results.size() + " stages)\n\n");
+        int failed = 0;
         for (DropperFairness.Result r : results) {
             if (r.pass()) log().info("Chimney Drop fairness " + r.summary());
-            else log().severe("Chimney Drop fairness " + r.summary());
-            allPass &= r.pass();
-            all.append(r.detail()).append('\n');
+            else {
+                log().severe("Chimney Drop fairness " + r.summary());
+                failed++;
+            }
+            report.append(r.detail()).append('\n');
         }
-        log().info("Chimney Drop fairness: " + (allPass ? "every level PASSES" : "SOME LEVELS FAIL") + " ("
-                + bp.count() + " blocks)");
+        StringBuilder countLine = new StringBuilder("Chimney Drop blocks (" + bp.count() + " total):");
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            countLine.append(' ').append(e.getKey()).append('=').append(e.getValue());
+        }
+        log().info(countLine.toString());
+        report.append(countLine).append('\n');
+
         try {
             File f = new File(plugin.getDataFolder(), "dropper-fairness.txt");
-            Files.writeString(f.toPath(), all.toString(), StandardCharsets.UTF_8);
+            Files.writeString(f.toPath(), report.toString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             log().warning("Could not write dropper-fairness.txt: " + e);
         }
+
+        if (failed > 0) {
+            throw new IllegalStateException("Chimney Drop fairness check FAILED on " + failed + " stage(s); see dropper-fairness.txt");
+        }
+        log().info("Chimney Drop fairness: ALL " + results.size() + " stages PASS (" + bp.count() + " blocks)");
         return bp;
     }
 
     @Override
     public Location visitLocation() {
-        // over the snowy plain (it is also the world spawn), all five towers in view
-        return new Location(world, 96.5, 118, 116.5, 180f, 15f);
+        return DropperLevels.visitLocation(world);
     }
 
     @Override
     public String topStat() {
-        return Stats.BEST_MS;
+        return BEST_MS_V5;
+    }
+
+    @Override
+    public List<String> extraTopFields() {
+        List<String> out = new ArrayList<>();
+        for (Level lv : DropperLevels.LEVELS) out.add(mapBestField(lv));
+        return out;
+    }
+
+    @Override
+    public String topFieldName(String field) {
+        if (BEST_MS_V5.equals(field)) return Msg.has("top.fields.best-ms") ? Msg.raw("top.fields.best-ms") : "Best Times";
+        if (Stats.BEST_MS.equals(field)) return "Legacy Best Times";
+        if (field != null && field.startsWith(Stats.BEST_MS + ".")) {
+            String key = field.substring((Stats.BEST_MS + ".").length());
+            Level lv = DropperLevels.byKey(key);
+            if (lv != null) return levelName(lv) + " Best";
+        }
+        return null;
+    }
+
+    static String mapBestField(Level lv) {
+        return Stats.BEST_MS + "." + lv.key;
     }
 
     @Override
@@ -164,56 +234,170 @@ public final class ChimneyDropGame extends BaseGame {
     protected void onMapReady(boolean freshlyBuilt) {
         signs.clear();
         for (Level lv : DropperLevels.LEVELS) {
-            Component text = signText(lv);
-            TextDisplay sign = spawn(lv.signAt(world), TextDisplay.class, td -> {
-                td.text(text);
-                td.setBillboard(Display.Billboard.CENTER);
-                td.setShadowed(true);
-                td.setAlignment(TextDisplay.TextAlignment.CENTER);
-                td.setBackgroundColor(Color.fromARGB(110, 20, 24, 32));
-                td.setLineWidth(240);
-                td.setViewRange(1.5f);
-            });
-            signs.put(sign.getUniqueId(), lv.index);
+            for (Stage st : lv.stages) {
+                Component text = signText(lv, st);
+                TextDisplay sign = spawn(st.signAt(world), TextDisplay.class, td -> {
+                    td.text(text);
+                    td.setBillboard(Display.Billboard.CENTER);
+                    td.setShadowed(true);
+                    td.setAlignment(TextDisplay.TextAlignment.CENTER);
+                    td.setBackgroundColor(Color.fromARGB(120, 18, 22, 30));
+                    td.setLineWidth(250);
+                    td.setViewRange(1.5f);
+                });
+                signs.put(sign.getUniqueId(), st);
+            }
         }
     }
 
-    /** /xmas reload: the floating signs pick up edited messages.yml lines (loaded ones now, the rest on load). */
     @Override
     protected void onReload() {
-        for (Map.Entry<UUID, Integer> s : signs.entrySet()) {
-            if (Bukkit.getEntity(s.getKey()) instanceof TextDisplay td) td.text(signText(DropperLevels.get(s.getValue())));
+        for (Map.Entry<UUID, Stage> s : signs.entrySet()) {
+            if (Bukkit.getEntity(s.getKey()) instanceof TextDisplay td) {
+                Stage st = s.getValue();
+                td.text(signText(DropperLevels.get(st.levelIndex), st));
+            }
         }
     }
 
-    /** A sign whose chunk was unloaded during a reload gets the current text when it loads again. */
     @EventHandler
     public void onSignsLoad(EntitiesLoadEvent e) {
         if (world == null || signs.isEmpty() || !e.getWorld().equals(world)) return;
         for (Entity ent : e.getEntities()) {
-            Integer i = signs.get(ent.getUniqueId());
-            if (i != null && ent instanceof TextDisplay td) td.text(signText(DropperLevels.get(i)));
+            Stage st = signs.get(ent.getUniqueId());
+            if (st != null && ent instanceof TextDisplay td) {
+                td.text(signText(DropperLevels.get(st.levelIndex), st));
+            }
         }
     }
 
-    private static Component signText(Level lv) {
-        return Msg.component("dropper.sign", "level", String.valueOf(lv.index + 1),
-                "levels", String.valueOf(DropperLevels.count()), "name", levelName(lv),
+    @EventHandler
+    public void onPlayerJoinResetSky(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Run r = runs.get(p.getUniqueId());
+        if (r == null || !r.currentStage().nightSky) p.resetPlayerTime();
+    }
+
+    private static Component signText(Level lv, Stage st) {
+        return Msg.component("dropper.sign",
+                "level", String.valueOf(lv.index + 1),
+                "levels", String.valueOf(DropperLevels.count()),
+                "stage", String.valueOf(st.stageIndex + 1),
+                "stages", String.valueOf(lv.stageCount()),
+                "name", levelName(lv),
                 "difficulty", Msg.raw("dropper.difficulty." + lv.difficulty));
+    }
+
+    // =====================================================================================
+    // Admin subcommand: /xmas dropper goto <map> <stage>
+    // =====================================================================================
+
+    @Override
+    public boolean adminSubcommand(CommandSender s, String label, String[] args) {
+        if (args.length < 2 || !args[1].equalsIgnoreCase("goto")) return false;
+        if (!(s instanceof Player p)) {
+            Msg.send(s, "general.players-only");
+            return true;
+        }
+        if (args.length < 4) {
+            Msg.send(p, "command.usage", "usage", Msg.escape("/" + label + " dropper goto <map> <stage>"));
+            return true;
+        }
+        Level lv = DropperLevels.byKeyOrNumber(args[2]);
+        if (lv == null) {
+            Msg.send(p, "dropper.goto-unknown-map", "map", Msg.escape(args[2]));
+            return true;
+        }
+        int stageNum;
+        try {
+            stageNum = Integer.parseInt(args[3]);
+        } catch (NumberFormatException ex) {
+            Msg.send(p, "dropper.goto-bad-stage", "stages", String.valueOf(lv.stageCount()));
+            return true;
+        }
+        if (stageNum < 1 || stageNum > lv.stageCount()) {
+            Msg.send(p, "dropper.goto-bad-stage", "stages", String.valueOf(lv.stageCount()));
+            return true;
+        }
+        if (!isPlaying(p)) {
+            if (!plugin.games().join(p, id())) return true;
+        }
+        Run r = runs.get(p.getUniqueId());
+        if (r == null) return true;
+        if (r.pending != null) {
+            r.pending.cancel();
+            r.pending = null;
+        }
+        r.unranked = true;
+        List<Level> seq = new ArrayList<>();
+        for (int i = lv.index; i < DropperLevels.count(); i++) seq.add(DropperLevels.get(i));
+        r.sequence = seq;
+        r.mapPos = 0;
+        r.stagePos = stageNum - 1;
+        r.phase = Phase.LEDGE;
+        r.cooldown = 5;
+        r.stageDropMs = -1;
+        r.mapStartMs = -1;
+        r.endMs = -1;
+        Stage st = r.currentStage();
+        toBoard(p, st);
+        Msg.send(p, "dropper.goto-ok", "name", levelName(lv),
+                "stage", String.valueOf(stageNum), "stages", String.valueOf(lv.stageCount()));
+        return true;
+    }
+
+    @Override
+    public List<String> adminTabComplete(CommandSender s, String[] args) {
+        if (args.length == 2) return List.of("goto");
+        if (args.length == 3 && args[1].equalsIgnoreCase("goto")) {
+            List<String> out = new ArrayList<>();
+            for (Level lv : DropperLevels.LEVELS) out.add(lv.key);
+            return out;
+        }
+        if (args.length == 4 && args[1].equalsIgnoreCase("goto")) {
+            Level lv = DropperLevels.byKeyOrNumber(args[2]);
+            if (lv == null) return List.of("1", "2", "3");
+            List<String> out = new ArrayList<>();
+            for (int i = 1; i <= lv.stageCount(); i++) out.add(String.valueOf(i));
+            return out;
+        }
+        return List.of();
     }
 
     // =====================================================================================
     // Join / leave
     // =====================================================================================
 
+    /** Picks 5 maps for a run: 2 easy, 2 medium, 1 hard (shuffled within each difficulty tier). */
+    private List<Level> pickRunSequence() {
+        List<Level> easy = new ArrayList<>(DropperLevels.byDifficulty(DropperLevels.EASY));
+        List<Level> med = new ArrayList<>(DropperLevels.byDifficulty(DropperLevels.MEDIUM));
+        List<Level> hard = new ArrayList<>(DropperLevels.byDifficulty(DropperLevels.HARD));
+        Collections.shuffle(easy, random);
+        Collections.shuffle(med, random);
+        Collections.shuffle(hard, random);
+        List<Level> seq = new ArrayList<>(RUN_MAPS);
+        for (int i = 0; i < Math.min(2, easy.size()); i++) seq.add(easy.get(i));
+        for (int i = 0; i < Math.min(2, med.size()); i++) seq.add(med.get(i));
+        for (int i = 0; i < Math.min(1, hard.size()); i++) seq.add(hard.get(i));
+        return seq;
+    }
+
     @Override
     protected boolean onJoin(Player p) {
-        Level first = DropperLevels.get(0);
-        if (!prepare(p, first.spawn(world))) return false;
+        List<Level> seq = pickRunSequence();
+        Level first = seq.get(0);
+        Stage firstStage = first.firstStage();
+        if (!prepare(p, firstStage.boardSpawn(world))) return false;
         giveLeaveItem(p);
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
+        syncSky(p, firstStage);
+
         Run r = new Run();
+        r.sequence = seq;
+        r.mapPos = 0;
+        r.stagePos = 0;
         r.cooldown = 5;
         r.bar = new GameBar(Msg.component("dropper.bar-ready"), BossBar.Color.RED);
         try {
@@ -222,15 +406,17 @@ public final class ChimneyDropGame extends BaseGame {
             if (cfgBool("hide-others", true)) isolate(p);
             stats().addPlay(p, id());
             Msg.title(p, "dropper.welcome-title", "dropper.welcome-subtitle", 10, 50, 15,
-                    "level", "1", "levels", String.valueOf(DropperLevels.count()), "name", levelName(first));
-            Msg.send(p, "dropper.welcome");
-            long best = stats().best(p.getUniqueId(), id());
+                    "level", "1", "levels", String.valueOf(seq.size()),
+                    "stage", "1", "stages", String.valueOf(first.stageCount()),
+                    "name", levelName(first));
+            Msg.send(p, "dropper.welcome", "levels", String.valueOf(seq.size()));
+            long best = bestTime(p.getUniqueId());
             if (best >= 0) Msg.send(p, "dropper.your-best", "best", Msg.timeExact(best));
             Sfx.join(p);
         } catch (RuntimeException ex) {
-            // the core restores the stash on a failed join, but knows nothing of our bar, run or hiding
             runs.remove(p.getUniqueId());
             r.bar.hideAll();
+            p.resetPlayerTime();
             showAll(p);
             throw ex;
         }
@@ -240,32 +426,33 @@ public final class ChimneyDropGame extends BaseGame {
     @Override
     protected void onLeave(Player p, LeaveReason reason) {
         Run r = runs.remove(p.getUniqueId());
+        p.resetPlayerTime();
         if (r == null) return;
         if (r.pending != null) r.pending.cancel();
         r.bar.hideAll();
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
-        // the finish reward is owed by the core (Rewards) and paid once the stash is restored
     }
 
     @Override
     protected void onDisable() {
-        for (Run r : runs.values()) {
-            if (r.pending != null) r.pending.cancel();
-            r.bar.hideAll();
+        for (Map.Entry<UUID, Run> e : runs.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) p.resetPlayerTime();
+            if (e.getValue().pending != null) e.getValue().pending.cancel();
+            e.getValue().bar.hideAll();
         }
         runs.clear();
         signs.clear();
     }
 
-    /** No flying during a run (a server /fly would let you glide to every hole). */
     @EventHandler(ignoreCancelled = true)
     public void onToggleFlight(PlayerToggleFlightEvent e) {
         if (e.isFlying() && isPlaying(e.getPlayer())) e.setCancelled(true);
     }
 
     // =====================================================================================
-    // The tick
+    // Tick loop
     // =====================================================================================
 
     private void tick() {
@@ -277,36 +464,23 @@ public final class ChimneyDropGame extends BaseGame {
             try {
                 tickPlayer(p, r);
             } catch (Throwable t) {
-                // never let one player's odd state break everyone's tick
                 if (tickErrors++ < 20) log().log(java.util.logging.Level.SEVERE, "dropper tick for " + p.getName(), t);
             }
         }
     }
 
-    /**
-     * One player's checks.
-     * <ul>
-     *   <li>{@code isOnGround()} is the client's flag (the spec's rule). Server-side, a dropped player whose
-     *       feet rest on a collidable block ({@link #restingOnBlock}) splats too: that catches clients that
-     *       hide their on-ground flag, and unlike a "not going down" timer it never fires on a client or
-     *       network hitch in open air.</li>
-     *   <li>Flight, a different game mode and fall/steer-changing effects are taken away at once; if that
-     *       happens mid-fall, the drop doesn't count (splat).</li>
-     *   <li>The short cooldown after a splat / level change only debounces the fail count: a player who is
-     *       off the ledge during it goes back to the start without a fail.</li>
-     * </ul>
-     */
     @SuppressWarnings("deprecation")
     private void tickPlayer(Player p, Run r) {
-        Level lv = DropperLevels.get(r.level);
+        Level lv = r.currentLevel();
+        Stage st = r.currentStage();
         Location l = p.getLocation();
         double x = l.getX(), y = l.getY(), z = l.getZ();
         boolean tampered = untamper(p);
+
         if (r.phase == Phase.LANDED && ticks - r.phaseTick > nextLevelDelay() + 40) {
-            // the next-level step was lost (should never happen): move on now
-            log().warning("Chimney Drop: next-level step for " + p.getName() + " was lost, moving on");
+            log().warning("Chimney Drop: next-step for " + p.getName() + " was lost, advancing now");
             if (r.pending != null) r.pending.cancel();
-            nextLevel(p, r, DropperLevels.get(r.level + 1));
+            advanceAfterLanding(p, r);
             return;
         }
         if (r.phase == Phase.FINISHED && ticks - r.phaseTick > finishDelay() + 40) {
@@ -315,31 +489,33 @@ public final class ChimneyDropGame extends BaseGame {
             plugin.games().leave(p, LeaveReason.FINISHED);
             return;
         }
+
         if (r.phase == Phase.LEDGE || r.phase == Phase.FALLING) {
-            boolean onLedge = lv.onLedge(x, y, z);
+            boolean onLedge = st.onLedge(x, y, z);
             if (r.cooldown > 0) {
                 r.cooldown--;
-                if (!onLedge) toStart(p, r, lv); // debounce: back to the start, no second fail
+                if (!onLedge) toBoard(p, st);
             } else {
-                if (!lv.inBounds(x, y, z) || (tampered && lv.dropped(y) && !onLedge)) {
-                    splat(p, r, lv, tampered ? "tampered" : "out of bounds");
+                if (!st.inBounds(x, y, z) || (tampered && st.dropped(y) && !onLedge)) {
+                    splat(p, r, lv, st, tampered ? "tampered" : "out of bounds");
                     return;
                 }
-                if (p.isInWater() && lv.inPoolZone(x, y, z)) {
-                    landed(p, r, lv);
+                if (p.isInWater() && st.inPoolZone(x, y, z)) {
+                    landed(p, r, lv, st);
                     return;
                 }
-                if (!onLedge && (p.isOnGround() || (lv.dropped(y) && restingOnBlock(p)))) {
-                    splat(p, r, lv, p.isOnGround() ? "on ground (client)" : "resting on a block (server)");
+                if (!onLedge && (p.isOnGround() || (st.dropped(y) && restingOnBlock(p)))) {
+                    splat(p, r, lv, st, p.isOnGround() ? "on ground (client)" : "resting on a block (server)");
                     return;
                 }
-                if (lv.dropped(y)) {
+                if (st.dropped(y)) {
                     if (r.phase == Phase.LEDGE) {
                         r.phase = Phase.FALLING;
                         long now = System.currentTimeMillis();
-                        r.levelDropMs = now;
+                        r.stageDropMs = now;
+                        if (r.mapStartMs < 0) r.mapStartMs = now;
                         if (r.startMs < 0) {
-                            r.startMs = now; // the clock starts on the first jump
+                            r.startMs = now;
                             Sfx.play(p, Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.6f);
                         }
                     }
@@ -351,16 +527,16 @@ public final class ChimneyDropGame extends BaseGame {
         }
         if (ticks % 2 == 0) updateBar(r);
         if (ticks % 10 == 0 && r.phase != Phase.FINISHED) {
-            Msg.actionBar(p, "dropper.action-bar", "level", String.valueOf(r.level + 1),
-                    "levels", String.valueOf(DropperLevels.count()), "name", levelName(lv), "fails", Msg.num(r.fails));
+            Msg.actionBar(p, "dropper.action-bar",
+                    "level", String.valueOf(r.mapPos + 1),
+                    "levels", String.valueOf(r.sequence.size()),
+                    "stage", String.valueOf(r.stagePos + 1),
+                    "stages", String.valueOf(lv.stageCount()),
+                    "name", levelName(lv),
+                    "fails", Msg.num(r.fails));
         }
     }
 
-    /**
-     * True when a collidable block is directly under the player's feet (server-side, from the world's
-     * collision shapes: light blocks, air, water and thin snow have none). The probe is 0.06 deep and
-     * shrunk by 0.01 at the sides so touching a wall never counts.
-     */
     private boolean restingOnBlock(Player p) {
         BoundingBox bb = p.getBoundingBox();
         BoundingBox under = new BoundingBox(bb.getMinX() + 0.01, bb.getMinY() - 0.06, bb.getMinZ() + 0.01,
@@ -368,10 +544,6 @@ public final class ChimneyDropGame extends BaseGame {
         return world.hasCollisionsIn(under);
     }
 
-    /**
-     * Takes away anything that changes the fall: flight, another game mode, slow falling / levitation /
-     * jump boost / speed / dolphin's grace. True when something had to be taken away.
-     */
     private boolean untamper(Player p) {
         boolean bad = false;
         if (p.getAllowFlight() || p.isFlying()) {
@@ -392,6 +564,10 @@ public final class ChimneyDropGame extends BaseGame {
         return bad;
     }
 
+    private int nextStageDelay() {
+        return Math.max(1, Math.min(100, cfgInt("next-stage-delay", 10)));
+    }
+
     private int nextLevelDelay() {
         return Math.max(1, Math.min(200, cfgInt("next-level-delay", 20)));
     }
@@ -405,28 +581,32 @@ public final class ChimneyDropGame extends BaseGame {
     }
 
     private void updateBar(Run r) {
-        int n = DropperLevels.count();
+        Level lv = r.currentLevel();
         if (r.startMs < 0) {
             r.bar.set(Msg.component("dropper.bar-ready"), 0f);
             return;
         }
         long ms = (r.endMs >= 0 ? r.endMs : System.currentTimeMillis()) - r.startMs;
         String key = r.endMs >= 0 ? "dropper.bar-finished" : "dropper.bar-running";
-        r.bar.set(Msg.component(key, "time", Msg.timeExact(ms), "level", String.valueOf(r.level + 1),
-                "levels", String.valueOf(n)), r.endMs >= 0 ? 1f : r.level / (float) n);
+        float prog = r.endMs >= 0 ? 1f : r.completedStages() / (float) Math.max(1, r.totalStages());
+        r.bar.set(Msg.component(key,
+                "time", Msg.timeExact(ms),
+                "level", String.valueOf(r.mapPos + 1),
+                "levels", String.valueOf(r.sequence.size()),
+                "stage", String.valueOf(r.stagePos + 1),
+                "stages", String.valueOf(lv.stageCount())), Math.max(0f, Math.min(1f, prog)));
     }
 
-    /**
-     * Small festive particles around a falling player (only they see them): on a ring beside and above
-     * them, never between their eyes and the hole below.
-     */
     private void fallParticles(Player p, Level lv, Location l) {
-        boolean chimney = lv.index == DropperLevels.count() - 1;
+        boolean chimney = "chimney".equals(lv.key);
+        boolean aurora = "aurora".equals(lv.key);
         for (int i = 0; i < 3; i++) {
             double a = random.nextDouble() * Math.PI * 2, rad = 1.6 + random.nextDouble() * 1.2;
             Location at = l.clone().add(Math.cos(a) * rad, 0.5 + random.nextDouble() * 2.5, Math.sin(a) * rad);
             if (chimney) {
                 p.spawnParticle(i == 0 ? Particle.SMALL_FLAME : Particle.ASH, at, i == 0 ? 1 : 4, 0.2, 0.4, 0.2, 0.0);
+            } else if (aurora) {
+                p.spawnParticle(Particle.END_ROD, at, 1, 0.2, 0.4, 0.2, 0.0);
             } else {
                 p.spawnParticle(Particle.SNOWFLAKE, at, 1, 0.2, 0.4, 0.2, 0.0);
             }
@@ -437,107 +617,148 @@ public final class ChimneyDropGame extends BaseGame {
     // Outcomes
     // =====================================================================================
 
-    /** Touched the wrong ground (or left the shaft): back to this level's start. */
-    private void splat(Player p, Run r, Level lv, String why) {
+    private void splat(Player p, Run r, Level lv, Stage st, String why) {
         if (cfgBool("debug", false)) {
             Location w = p.getLocation();
-            log().info(String.format(java.util.Locale.ROOT, "Chimney Drop debug: %s splat on %s (%s) at %.2f %.2f %.2f",
-                    p.getName(), lv.key, why, w.getX(), w.getY(), w.getZ()));
+            log().info(String.format(Locale.ROOT, "Chimney Drop debug: %s splat on %s (%s) at %.2f %.2f %.2f",
+                    p.getName(), st.id(), why, w.getX(), w.getY(), w.getZ()));
         }
-        // state first: if anything below throws, the cooldown still stops a fail on every tick
         r.phase = Phase.LEDGE;
         r.cooldown = failCooldown();
         Location where = p.getLocation();
-        toStart(p, r, lv);
+        toBoard(p, st);
         r.fails++;
         p.spawnParticle(Particle.ITEM_SNOWBALL, where, 25, 0.4, 0.2, 0.4, 0.1);
         Sfx.fail(p);
         Msg.title(p, "dropper.splat-title", "dropper.splat-subtitle", 0, 20, 8,
-                "fails", Msg.num(r.fails), "name", levelName(lv));
+                "fails", Msg.num(r.fails),
+                "name", levelName(lv),
+                "stage", String.valueOf(st.stageIndex + 1),
+                "stages", String.valueOf(lv.stageCount()));
     }
 
-    /** Landed in the water: next level after a moment, or the finish. */
-    private void landed(Player p, Run r, Level lv) {
+    private void landed(Player p, Run r, Level lv, Stage st) {
         long now = System.currentTimeMillis();
-        if (r.levelDropMs > 0 && now - r.levelDropMs < minFallMs(lv)) {
-            // faster than free fall from the board allows: a modified client; the landing doesn't count
-            log().warning("Chimney Drop: " + p.getName() + " reached the " + lv.key + " pool in "
-                    + (now - r.levelDropMs) + " ms (free fall needs at least " + minFallMs(lv) + " ms): splat");
-            splat(p, r, lv, "too fast");
+        if (r.stageDropMs > 0 && now - r.stageDropMs < st.minFallMs) {
+            log().warning("Chimney Drop: " + p.getName() + " reached the " + st.id() + " pool in "
+                    + (now - r.stageDropMs) + " ms (free fall needs at least " + st.minFallMs + " ms): splat");
+            splat(p, r, lv, st, "too fast");
             return;
         }
         r.phase = Phase.LANDED;
         r.phaseTick = ticks;
         if (r.startMs < 0) r.startMs = now;
-        long ms = now - r.startMs;
+        if (r.mapStartMs < 0) r.mapStartMs = now;
+        long totalMs = now - r.startMs;
         p.setFallDistance(0f);
         p.spawnParticle(Particle.SPLASH, p.getLocation().add(0, 0.8, 0), 40, 0.6, 0.3, 0.6, 0.2);
         Sfx.play(p, Sound.ENTITY_PLAYER_SPLASH, 0.8f, 1.2f);
-        if (r.level >= DropperLevels.count() - 1) {
-            finish(p, r, ms);
+
+        boolean lastStageOfMap = r.stagePos >= lv.stageCount() - 1;
+        if (!lastStageOfMap) {
+            // Advance to next stage inside the same map
+            Sfx.play(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.3f);
+            int nextSt = r.stagePos + 2;
+            Msg.title(p, "dropper.stage-title", "dropper.stage-subtitle", 2, 18, 6,
+                    "stage", String.valueOf(nextSt),
+                    "stages", String.valueOf(lv.stageCount()),
+                    "name", levelName(lv),
+                    "time", Msg.timeExact(totalMs));
+            UUID u = p.getUniqueId();
+            r.pending = later(nextStageDelay(), () -> {
+                Player q = Bukkit.getPlayer(u);
+                if (q == null || runs.get(u) != r || !isPlaying(q) || r.phase != Phase.LANDED) return;
+                advanceAfterLanding(q, r);
+            });
             return;
         }
+
+        // Completed all stages of this map — record per-map best time if ranked
+        long mapMs = now - r.mapStartMs;
+        if (!r.unranked && mapMs > 0) {
+            boolean mapPb = recordBest(p, mapBestField(lv), mapMs);
+            if (mapPb && Msg.has("dropper.map-best")) {
+                Msg.send(p, "dropper.map-best", "name", levelName(lv), "time", Msg.timeExact(mapMs));
+            }
+        }
+
+        if (r.mapPos >= r.sequence.size() - 1) {
+            finish(p, r, totalMs);
+            return;
+        }
+
         Sfx.success(p);
-        Level next = DropperLevels.get(r.level + 1);
+        Level nextMap = r.sequence.get(r.mapPos + 1);
         Msg.title(p, "dropper.level-title", "dropper.level-subtitle", 4, 30, 10,
-                "level", String.valueOf(next.index + 1), "levels", String.valueOf(DropperLevels.count()),
-                "name", levelName(next), "time", Msg.timeExact(ms));
+                "level", String.valueOf(r.mapPos + 2),
+                "levels", String.valueOf(r.sequence.size()),
+                "stage", "1",
+                "stages", String.valueOf(nextMap.stageCount()),
+                "name", levelName(nextMap),
+                "time", Msg.timeExact(totalMs));
         UUID u = p.getUniqueId();
         r.pending = later(nextLevelDelay(), () -> {
             Player q = Bukkit.getPlayer(u);
             if (q == null || runs.get(u) != r || !isPlaying(q) || r.phase != Phase.LANDED) return;
-            nextLevel(q, r, next);
+            advanceAfterLanding(q, r);
         });
     }
 
-    /** Puts a landed player on the next level's board (state first, then the teleport). */
-    private void nextLevel(Player p, Run r, Level next) {
+    private void advanceAfterLanding(Player p, Run r) {
         r.pending = null;
-        r.level = next.index;
+        Level lv = r.currentLevel();
+        if (r.stagePos < lv.stageCount() - 1) {
+            r.stagePos++;
+        } else {
+            r.mapPos = Math.min(r.sequence.size() - 1, r.mapPos + 1);
+            r.stagePos = 0;
+            r.mapStartMs = -1;
+        }
         r.phase = Phase.LEDGE;
         r.cooldown = 5;
-        toStart(p, r, next);
+        r.stageDropMs = -1;
+        toBoard(p, r.currentStage());
         Sfx.play(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.4f);
-    }
-
-    /**
-     * The shortest honest time from the feet dropping below the board ({@code ledgeY + 0.4}) to the
-     * water surface, from vanilla free fall (a jump only makes it longer), with 30% slack for packet
-     * timing. About 1.5-2 s on these heights.
-     */
-    static long minFallMs(Level lv) {
-        int t = DropperFairness.ticksTo(lv.ledgeY + 1, DropperLevels.WATER_TOP + 1)
-                - DropperFairness.ticksTo(lv.ledgeY + 1, lv.ledgeY + 0.4);
-        return (long) (Math.max(0, t) * 50L * 0.7);
     }
 
     private void finish(Player p, Run r, long ms) {
         r.phase = Phase.FINISHED;
         r.phaseTick = ticks;
         r.endMs = r.startMs + ms;
-        long old = stats().best(p.getUniqueId(), id());
-        boolean pb = recordBest(p, ms);
-        stats().addWin(p, id());
-        // owed by the core until the stash is restored (items / XP given now would be wiped by the restore)
-        Rewards.give(id(), Rewards.COMPLETE, p);
-        // out of the pot onto the finish balcony on the chimney's crown, under the open sky
-        Level last = DropperLevels.get(DropperLevels.count() - 1);
+        p.resetPlayerTime();
+
+        boolean pb = false;
+        long old = -1;
+        if (!r.unranked) {
+            old = bestTime(p.getUniqueId());
+            pb = recordBest(p, ms);
+            stats().addWin(p, id());
+            Rewards.give(id(), Rewards.COMPLETE, p);
+        }
+
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
         p.setRemainingAir(p.getMaximumAir());
-        p.teleport(last.finishSpot(world));
+        p.teleport(DropperLevels.finishSpot(world));
         r.bar.colour(BossBar.Color.GREEN);
         updateBar(r);
         fireworks(p);
+
         String time = Msg.timeExact(ms), fails = Msg.num(r.fails);
-        log().info("Chimney Drop: " + p.getName() + " finished in " + time + " with " + r.fails + " fails"
-                + (pb ? " (personal best)" : ""));
+        log().info("Chimney Drop: " + p.getName() + " finished " + r.sequence.size() + " maps in " + time
+                + " with " + r.fails + " fails" + (r.unranked ? " (unranked)" : pb ? " (personal best)" : ""));
         Msg.title(p, "dropper.win-title", pb ? "dropper.win-best-subtitle" : "dropper.win-subtitle", 5, 70, 20,
                 "time", time, "fails", fails);
-        Msg.send(p, "dropper.finished", "time", time, "fails", fails);
-        if (pb && old >= 0) Msg.send(p, "dropper.new-best", "old", Msg.timeExact(old));
-        else if (pb) Msg.send(p, "dropper.first-best");
-        else Msg.send(p, "dropper.your-best", "best", Msg.timeExact(old));
+        Msg.send(p, "dropper.finished", "time", time, "fails", fails, "levels", String.valueOf(r.sequence.size()));
+        if (r.unranked) {
+            Msg.send(p, "dropper.unranked-finish");
+        } else if (pb && old >= 0) {
+            Msg.send(p, "dropper.new-best", "old", Msg.timeExact(old));
+        } else if (pb) {
+            Msg.send(p, "dropper.first-best");
+        } else {
+            Msg.send(p, "dropper.your-best", "best", Msg.timeExact(old));
+        }
         p.sendActionBar(Msg.component("dropper.action-finished", "time", time));
         int delay = finishDelay();
         Msg.send(p, "dropper.going-home", "seconds", String.valueOf(delay / 20));
@@ -546,14 +767,10 @@ public final class ChimneyDropGame extends BaseGame {
             Player q = Bukkit.getPlayer(u);
             if (q == null || runs.get(u) != r || !isPlaying(q)) return;
             r.pending = null;
-            plugin.games().leave(q, LeaveReason.FINISHED); // restores the stash; the core then pays the owed reward
+            plugin.games().leave(q, LeaveReason.FINISHED);
         });
     }
 
-    /**
-     * Harmless fireworks over the village in front of the finish balcony plus the win jingle. Only the
-     * finisher sees them: they are hidden from every other dropper player (who are on their own runs).
-     */
     private void fireworks(Player p) {
         Sfx.win(p);
         Location base = p.getLocation();
@@ -571,21 +788,23 @@ public final class ChimneyDropGame extends BaseGame {
         }
     }
 
-    /**
-     * Back to a level's start with all motion cleared: the start room before the clock runs (level 1),
-     * the board root once it runs (no running time spent walking through the room).
-     */
-    private void toStart(Player p, Run r, Level lv) {
+    private void toBoard(Player p, Stage st) {
+        syncSky(p, st);
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
         p.setFireTicks(0);
-        p.teleport(r.startMs >= 0 ? lv.boardSpawn(world) : lv.spawn(world));
+        p.teleport(st.boardSpawn(world));
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
     }
 
+    private static void syncSky(Player p, Stage st) {
+        if (st != null && st.nightSky) p.setPlayerTime(18000L, false);
+        else p.resetPlayerTime();
+    }
+
     private static String levelName(Level lv) {
-        return Msg.raw("dropper.levels." + lv.key);
+        return Msg.has("dropper.levels." + lv.key) ? Msg.raw("dropper.levels." + lv.key) : lv.key;
     }
 
     // =====================================================================================
@@ -597,11 +816,11 @@ public final class ChimneyDropGame extends BaseGame {
         if (isBuilding()) return List.of(Msg.item("menu.status-building"));
         if (!isReady()) return List.of(Msg.item("menu.status-closed"));
         return List.of(Msg.item("dropper.menu-status", "count", String.valueOf(playerCount()),
-                "levels", String.valueOf(DropperLevels.count())));
+                "levels", String.valueOf(RUN_MAPS)));
     }
 
     @Override
     protected String[] menuArgs() {
-        return new String[]{"levels", String.valueOf(DropperLevels.count())};
+        return new String[]{"levels", String.valueOf(RUN_MAPS), "total", String.valueOf(DropperLevels.count())};
     }
 }

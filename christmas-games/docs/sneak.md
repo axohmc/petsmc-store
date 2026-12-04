@@ -179,7 +179,7 @@ Rewards: `rewards.sneak.complete` (global `rewards:` section, off by default).
 
 **World and version**
 - The world is `xmas_sneak`: void, SNOWY_PLAINS, time 18000 and snowing.
-- `MAP_VERSION = 4`. `mapVersion()` returns `MAP_VERSION * 100 + instances` (404 with the defaults).
+- `MAP_VERSION = 5`. `mapVersion()` returns `MAP_VERSION * 100 + instances` (504 with the defaults).
 - Building it is 125k blocks per copy, or 500,956 for 4 copies. A rebuild alone takes about 14 s at TPS 20 with
   the shipped 10 ms build budget (4-6 s at the old 25 ms); 15 s in the full jar's first boot.
 
@@ -192,32 +192,27 @@ Rewards: `rewards.sneak.complete` (global `rewards:` section, off by default).
 
 | What | Where |
 |---|---|
-| Ground | y 64 (stand at 65) |
-| Fenced village | x ±34, z -58..52. Snowy hills (up to +11) and a spruce forest outside it, with a few decorated trees at the edge |
-| Start | (0.5, 78, -47.5), facing south, on the plank path of the hill plateau (x ±14, z -58..-40, top y 77); the rules sign floats at (-2.5, 79.6, -41), "To the Rooftops" over both bridge heads (-10.5 / 11.5, 79.9, -40.5); the hill lamp posts stand at (±9, -42), outside the start view |
-| Sleigh | x -11..-3, z -57..-53, with two reindeer and Rudolph (red nose) in front of it |
-| Bridges to the first roofs | x -11 and x 11, z -39..-32 |
-| Staircase down to the street | x -1..1, z -44..-32 |
-| Street | x -4..4 (sidewalks ±5), z -31..24 |
-| Bridges | ridges at y 77: x ±11 at z -16..-15 and z 3..4; a cross bridge at z 8, x -10..10 on candy pillars |
-| Town square | the big tree at (0, 65, 38) with presents and a lamp ring with string lights; the frozen pond at (-24, 38); the giant snowman at (24, 40); a cocoa stall at (16, 27) |
-| Admin viewpoint (`/xmas visit sneak`) | (24.5, 102, 64.5), yaw 160, pitch 24 |
+| Ground | y 64 inside houses/street; gentle snow contours and curbs outside watcher lanes |
+| Fenced village | x ±38, z -60..56; hollow snow-capped alpine mountain ring and North Pole spire silhouette beyond |
+| Start | (0.5, 78, -47.5), facing south, on the timber plateau (x ±16, z -60..-40, top y 77); bridge signs over rope bridges at x ±13.5 |
+| Sleigh | x -12..-4, z -58..-54, with two reindeer and Rudolph in front of it |
+| Rooftop bridges & loops | Rope suspension bridges from the hill to H1/H2 (x ±13), stepped timber skywalks along the staggered West/East spines, an **arched stone bridge** across the curving street at z -15, a **covered timber skywalk** at z +5, a **south square arched stone bridge** at z +24 (zero candy pillars in the street), plus back-garden gravel paths, ladders and snow ramps |
+| Curved street | S-curve cobblestone street with raised stone curbs (`streetCenterX(z)`), trodden stone paths to every front door, warm window light pools & timber bracket lanterns (moody night lighting) |
+| Landmarks & square | **Clock-Tower Church** (0, 47, copper spire to y 95, four glowing clock faces, brass bell), **Holly-Bough Inn** (27, 35, jettied timber upper floor), **Santa's Workshop** (-27, -42, toyshop & awning), **Reindeer Stable** (27, -44, open stalls & paddock), focal square tree (-2, 33), frozen skating pond (-26, 36) |
+| Admin viewpoint (`/xmas visit sneak`) | (28.5, 102, 66.5), yaw 155, pitch 24 |
 
 **Houses**
-- Every house has: floor y 64, room y 65-69, ceiling y 70, ridge y 77, chimney top y 75 (stand at 76), and 9 interior rows from the back wall to the door.
-- Furnishings: a fireplace with campfires and stockings (banners hung above the mantel, clear of the opening Santa
-  looks out of), bookshelves with candles, a garland of lights, a rug, armchairs or beds, barrels, a chest and plants,
-  lanterns, and a tree with ornaments.
-- The columns below are village-local (x, z). The chimney hole and the delivery spot are block positions, and "roof spot" is where a spotted Santa lands (y 76).
+- Every house has: flat floor y 64, room y 65-69, ceiling y 70, **varied ridge heights (y 76-79)** and **varied chimney heights (y 75-77)**, detailed snow-capped roofs with overhanging bargeboards, icicles and front dormers/bay windows/jettied eaves, distinct partitioned interiors (parlor, alpine kitchen, study/bedroom wing, gingerbread bakery, manor dining hall, Nordic lodge), and **2-block-tall cover in all 6 houses** (including Houses 1-2).
+- `SneakVillage.checkPaths` verifies watcher lanes, flat floors, delivery spots, empty present cells, gray-stained-glass eave bulbs and closed chimney shafts (> y 66) on every build.
 
-| # | Family | Centre | Door faces | Interior width | Footprint | Chimney hole | Delivery spot (y 64) | Roof spot (y 76) | Watchers |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | The Hollys | -11,-24 | E | 11 | x -16..-6, z -30..-18 | -15 -26 | -10 -24 | -13 -26 | Sleepy Kid |
-| 2 | The Frosts | 11,-24 | W | 11 | x 6..16, z -30..-18 | 15 -26 | 10 -24 | 13 -26 | Little Tommy |
-| 3 | The Pines | -11,-6 | E | 13 | x -16..-6, z -13..1 | -15 -3 | -10 -7 | -13 -3 | Little Sue, Billy |
-| 4 | The Jollys | 11,-6 | W | 13 | x 6..16, z -13..1 | 15 -3 | 10 -7 | 13 -3 | Jimmy, Rosie |
-| 5 | The Snows | -11,14 | E | 15 | x -16..-6, z 6..22 | -15 10 | -10 16 | -13 10 | Noah, Dad |
-| 6 | The Merrys | 11,14 | W | 15 | x 6..16, z 6..22 | 15 10 | 10 16 | 13 10 | Ellie, Max, Mum |
+| # | Family | Centre | Door faces | Width | Ridge / Chimney | Watchers |
+|---|---|---|---|---|---|---|
+| 1 | The Hollys | -13,-25 | E | 11 | 76 / 75 | Sleepy Kid |
+| 2 | The Frosts | 13,-23 | W | 11 | 78 / 77 | Little Tommy (retuned around cover) |
+| 3 | The Pines | -11,-6 | E | 13 | 77 / 76 | Little Sue, Billy |
+| 4 | The Jollys | 15,-4 | W | 13 | 79 / 77 | Jimmy, Rosie |
+| 5 | The Snows | -15,14 | E | 15 | 78 / 76 | Noah, Dad |
+| 6 | The Merrys | 11,16 | W | 15 | 77 / 75 | Ellie, Max, Mum |
 
 **House styles:** timber frame with calcite plaster, spruce boards, brick, gingerbread (candy corners and icing), a stone cottage, and red Scandinavian. The roofs are dark oak, deepslate tile, deepslate brick, red nether brick and blackstone; the style shows on the
 lower 4-5 rows and through about half of the snow above, so each house keeps its colour from the hill.

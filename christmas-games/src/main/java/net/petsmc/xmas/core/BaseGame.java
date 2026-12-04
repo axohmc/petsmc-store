@@ -31,7 +31,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -144,8 +146,8 @@ public abstract class BaseGame implements GameMode, Listener {
     public MenuLine menuLine(Player viewer) {
         if (building) return MenuLine.of("building");
         if (!ready) return MenuLine.of("closed");
-        if (Stats.BEST_MS.equals(topStat())) {
-            long best = viewer == null ? -1 : plugin.stats().best(viewer.getUniqueId(), id);
+        if (Stats.isTimeField(topStat())) {
+            long best = viewer == null ? -1 : plugin.stats().best(viewer.getUniqueId(), id, topStat());
             return best < 0 ? MenuLine.of("solo") : MenuLine.best(MenuLine.cardTime(best));
         }
         return MenuLine.of("playing", "count", String.valueOf(players.size()));
@@ -174,6 +176,14 @@ public abstract class BaseGame implements GameMode, Listener {
     /** Builds the map. Default: {@link #blueprint()} off-thread, then a throttled paste. */
     protected CompletableFuture<Void> buildMap(World w) {
         return BuildQueue.build(w, this::blueprint, BuildQueue.defaultPerTick());
+    }
+
+    /**
+     * Computes the blueprint off-thread first and only invokes {@code beforePaste} (clearing the old
+     * map) once the blueprint succeeds.
+     */
+    protected CompletableFuture<Void> buildMap(World w, Supplier<CompletableFuture<Void>> beforePaste) {
+        return BuildQueue.buildAndReplace(w, this::blueprint, beforePaste, BuildQueue.defaultPerTick());
     }
 
     // package hooks used by ArenaGame
@@ -337,8 +347,8 @@ public abstract class BaseGame implements GameMode, Listener {
         List<Component> lore = new ArrayList<>();
         if (Msg.has(base + ".description")) lore.addAll(Msg.lore(base + ".description", args));
         if (Msg.has(base + ".facts")) lore.addAll(Msg.lore(base + ".facts", args));
-        if (Stats.BEST_MS.equals(topStat())) {
-            long best = plugin.stats().best(p.getUniqueId(), id);
+        if (Stats.isTimeField(topStat())) {
+            long best = plugin.stats().best(p.getUniqueId(), id, topStat());
             lore.add(best < 0 ? Msg.item("menu.no-best") : Msg.item("menu.your-best", "time", Msg.time(best)));
         } else {
             long wins = plugin.stats().get(p.getUniqueId(), id, Stats.WINS);
@@ -402,26 +412,35 @@ public abstract class BaseGame implements GameMode, Listener {
     // =====================================================================================
 
     private void startBuild(boolean clearOld, CommandSender notify) {
+        boolean wasReady = ready;
         building = true;
         ready = false;
-        removeTrackedEntities();
         BoundingBox old = plugin.maps().bounds(id);
-        plugin.maps().invalidate(id);
-        BuildQueue.resetTouched(world);
+        AtomicBoolean cleared = new AtomicBoolean(false);
         long t0 = System.currentTimeMillis();
-        CompletableFuture<Void> f;
-        if (clearOld && old != null) {
-            f = BuildQueue.clear(world, old, false).thenCompose(v -> buildMap(world));
-        } else {
-            f = buildMap(world);
-        }
+        Supplier<CompletableFuture<Void>> beforePaste = () -> {
+            cleared.set(true);
+            removeTrackedEntities();
+            plugin.maps().invalidate(id);
+            BuildQueue.resetTouched(world);
+            if (clearOld && old != null) {
+                return BuildQueue.clear(world, old, false);
+            }
+            return CompletableFuture.completedFuture(null);
+        };
+        CompletableFuture<Void> f = buildMap(world, beforePaste);
         f.whenComplete((v, err) -> runMain(() -> {
             building = false;
             if (!enabled) return;
             if (err != null) {
                 log().severe(Msg.plain(name()) + ": map build FAILED: " + err);
                 if (err.getCause() != null) err.getCause().printStackTrace();
-                if (notify instanceof Player np && np.isOnline()) Msg.send(np, "command.rebuild-failed", "game", name());
+                if (!cleared.get() && wasReady) {
+                    ready = true; // blueprint threw before touching the live map; keep the previous map open
+                }
+                if (notify != null && (!(notify instanceof Player np) || np.isOnline())) {
+                    Msg.send(notify, "command.rebuild-failed", "game", name());
+                }
                 return;
             }
             plugin.maps().markBuilt(id, mapVersion(), world, BuildQueue.touched(world));
@@ -643,9 +662,21 @@ public abstract class BaseGame implements GameMode, Listener {
         return plugin.stats();
     }
 
-    /** Records a finish time for this game; true when it is a personal best. */
+    /** Best time in ms for this game's configured time field (or -1). */
+    protected long bestTime(UUID u) {
+        String field = Stats.isTimeField(topStat()) ? topStat() : Stats.BEST_MS;
+        return plugin.stats().best(u, id, field);
+    }
+
+    /** Records a finish time for this game's configured time field; true when it is a personal best. */
     protected boolean recordBest(Player p, long ms) {
-        return plugin.stats().recordBest(p, id, ms);
+        String field = Stats.isTimeField(topStat()) ? topStat() : Stats.BEST_MS;
+        return plugin.stats().recordBest(p, id, field, ms);
+    }
+
+    /** Records a finish time in a specific {@code best-ms*} field; true when it is a personal best. */
+    protected boolean recordBest(Player p, String field, long ms) {
+        return plugin.stats().recordBest(p, id, field, ms);
     }
 
     protected Logger log() {

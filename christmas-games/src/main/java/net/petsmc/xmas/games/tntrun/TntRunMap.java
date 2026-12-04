@@ -2,35 +2,33 @@ package net.petsmc.xmas.games.tntrun;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.petsmc.xmas.build.Blueprint;
+import net.petsmc.xmas.build.Connect;
 import net.petsmc.xmas.build.Decor;
 import net.petsmc.xmas.build.Dir;
 import net.petsmc.xmas.build.Palette;
-import net.petsmc.xmas.build.Pos;
+import net.petsmc.xmas.build.Pattern;
 import net.petsmc.xmas.build.Shapes;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Random;
 
 /**
- * "North Pole Plaza": the TNT Run map, built purely from code (no World access here, so it can
- * run on the blueprint thread).
- * <p>Layout (centre 0,0):
+ * "North Pole Plaza" (v7): rebuilt TNT Run arena with:
  * <ul>
- *   <li>4 floors 12 blocks apart, each with TNT under every block: y 100 snowflake (snow with
- *       red/green border rings and ice-blue snowflake lines), y 88 peppermint disc (red/white
- *       candy swirl), y 76 rounded-square gingerbread cookie (icing lattice, gumdrops),
- *       y 64 flower-shaped wrapped present (red/green paper, gold ribbon). Short icicles hang
- *       under the floor edges (they vanish with the block above them).</li>
- *   <li>Around the floors (from radius 38 out) a crater of snow cliffs in terraces: T1 y 70,
- *       T2 y 86, T3 y 102, then mountains up to ~150. Gingerbread houses, Christmas trees,
- *       snowmen, candy canes and lamp posts with string lights on the terraces; a giant tree
- *       in a clearing on the south side; six candy pillars carry string lights across the sky
- *       above the arena.</li>
- *   <li>Lobby: a rock tower on the north side (deck at y 110, players stand at y 111) with a
- *       log cabin and a railed balcony looking over the arena.</li>
+ *   <li>5 distinct, nested playable floors 11 blocks apart ({@code y = 104, 93, 82, 71, 60}), each
+ *       with its own silhouette (Snowflake, Wreath Ring + Bridges, Archipelago Islands + 2-wide
+ *       Chokepoint Bridges, Polar Star, Glacier Basin) and a calm matte top palette that strongly
+ *       contrasts with the magma meltdown telegraph;</li>
+ *   <li>A deep glowing icy chasm below {@code DEATH_Y} ({@code y = 16..46}) so falling looks dramatic;</li>
+ *   <li>Real sculpted alpine cliffs (snow -> calcite -> stone/andesite/tuff -> deepslate strata,
+ *       overhangs, rock buttresses, deep 3D frozen waterfalls with icicles);</li>
+ *   <li>Asymmetric orientation landmarks around the crater: Grand Santa's Workshop &amp; Clock Tower
+ *       (South), Holiday Express Train on a stone cliff viaduct (West), Sleigh Launch Ramp with
+ *       reindeer (East), and a timber-and-stone Alpine Lodge balcony lobby (North);</li>
+ *   <li>Explicit connected fences, walls, panes and stair corners via {@link Connect#finish}.</li>
  * </ul>
  */
 final class TntRunMap {
@@ -40,73 +38,88 @@ final class TntRunMap {
 
     // ---------------------------------------------------------------- layout constants
 
-    /** Floor top-block heights, top floor first. TNT is at y - 1. */
-    static final int[] FLOOR_Y = {100, 88, 76, 64};
+    /** 5 nested floor heights, top first (11 blocks apart). TNT sits at y - 1. */
+    static final int[] FLOOR_Y = {104, 93, 82, 71, 60};
     static final int FLOORS = FLOOR_Y.length;
-    /** Alive players below this are out. */
-    static final double DEATH_Y = 55;
-    /** Floors never reach past this radius (grid half-size for floor shapes). */
+    /** Alive players below this are eliminated (below lowest Floor 4 icicle at y 53, above chasm at y 46). */
+    static final double DEATH_Y = 50;
+    /** Floors never extend past this radius. */
     static final int FLOOR_GRID = 33;
-    /**
-     * Alive players further than this from the centre are out. The biggest floor (the bottom one)
-     * ends by r 31.6; everything else on the map (crater, lobby tower and its decor) is at r 35.7+.
-     */
+    /** Alive players further than this from (0,0) are out (scenery starts at r >= 38). */
     static final double BOUNDS_R = 34;
 
-    static final int T1 = 70, T2 = 86, T3 = 102, T4 = 116;
-    /** Lobby deck block level (players stand on y + 1). */
-    static final int DECK = 110;
-    static final int LOBBY_X1 = -11, LOBBY_X2 = 11, LOBBY_Z1 = -66, LOBBY_Z2 = -36;
-    /** The giant tree's clearing on the south side. */
-    static final int GIANT_X = 0, GIANT_Z = 62, GIANT_H = 64;
-    static final double CLEARING_R = 26;
+    /** Lobby deck level (players stand on DECK + 1). */
+    static final int DECK = 112;
+    static final int LOBBY_X1 = -13, LOBBY_X2 = 13, LOBBY_Z1 = -66, LOBBY_Z2 = -38;
 
-    private static final long SEED = 0x7A7E2026L;
+    private static final long SEED = 0x7A7E2027L;
+    private static final double FLAKE_ROT = -Math.PI / 2;
+
+    // ---------------------------------------------------------------- palette (calm matte + alpine rock strata)
+
+    private static final BlockData SNOW = Palette.SNOW_BLOCK;
+    private static final BlockData CALCITE = Palette.of(Material.CALCITE);
+    private static final BlockData STONE = Palette.of(Material.STONE);
+    private static final BlockData ANDESITE = Palette.of(Material.ANDESITE);
+    private static final BlockData TUFF = Palette.of(Material.TUFF);
+    private static final BlockData TUFF_BRICKS = Palette.of(Material.TUFF_BRICKS);
+    private static final BlockData DEEPSLATE = Palette.of(Material.DEEPSLATE);
+    private static final BlockData DEEPSLATE_TILES = Palette.of(Material.DEEPSLATE_TILES);
+    private static final BlockData DEEPSLATE_BRICKS = Palette.of(Material.DEEPSLATE_BRICKS);
+    private static final BlockData SMOOTH_QUARTZ = Palette.of(Material.SMOOTH_QUARTZ);
+    private static final BlockData WHITE_CONCRETE = Palette.WHITE;
+    private static final BlockData LIGHT_BLUE_CONCRETE = Palette.of(Material.LIGHT_BLUE_CONCRETE);
+    private static final BlockData LIGHT_BLUE_TERR = Palette.of(Material.LIGHT_BLUE_TERRACOTTA);
+    private static final BlockData CYAN_TERR = Palette.of(Material.CYAN_TERRACOTTA);
+    private static final BlockData GREEN_TERR = Palette.of(Material.GREEN_TERRACOTTA);
+    private static final BlockData MOSS = Palette.of(Material.MOSS_BLOCK);
+    private static final BlockData PURPLE_TERR = Palette.of(Material.PURPLE_TERRACOTTA);
+    private static final BlockData MAGENTA_TERR = Palette.of(Material.MAGENTA_TERRACOTTA);
+    private static final BlockData GRAY_TERR = Palette.of(Material.GRAY_TERRACOTTA);
+    private static final BlockData LIGHT_GRAY_CONC = Palette.of(Material.LIGHT_GRAY_CONCRETE);
+    private static final BlockData PALE_OAK = Palette.of(Material.PALE_OAK_PLANKS);
+    private static final BlockData DARK_OAK_LOG = Palette.axis("dark_oak_log", 'y');
+    private static final BlockData COPPER = Palette.of(Material.WAXED_CUT_COPPER);
+    private static final BlockData OXIDIZED_COPPER = Palette.of(Material.WAXED_OXIDIZED_CUT_COPPER);
+    private static final BlockData TNT = Palette.of(Material.TNT);
+    static final BlockData ICICLE_TIP = Palette.of("end_rod[facing=down]");
 
     // =====================================================================================
-    // Floors
+    // Floors (deterministic, nested bottom-up, calm matte colours contrasting with magma)
     // =====================================================================================
 
-    /** Floor data: the floors blueprint (tops + TNT + icicles) and the top positions. */
     static final class Floors {
-        final Blueprint bp = new Blueprint(20_000);
-        /** Packed positions of every floor top block. */
+        final Blueprint bp = new Blueprint(26_000);
         final LongOpenHashSet tops = new LongOpenHashSet();
-        /** Per floor: top positions sorted by distance from the centre, farthest first. */
         final long[][] byRing = new long[FLOORS][];
         final double[][] dist = new double[FLOORS][];
         final int[] counts = new int[FLOORS];
-        /** Per floor: blocks of its own shape left out because nothing was under them. */
         int[] clipped = new int[FLOORS];
     }
 
     private static Floors floorsCache;
 
-    /** The floors (computed once; pure computation, safe on any thread). */
     static synchronized Floors floors() {
         if (floorsCache == null) floorsCache = buildFloors();
         return floorsCache;
     }
 
-    /** True when (x, z) is part of floor {@code f}'s own shape (0 = top), before nesting. */
     static boolean inFloor(int f, int x, int z) {
         return shape(f, x, z, true);
     }
 
-    /** Floor f's shape; {@code holes} false gives its outline without the cut-outs. */
+    /** Explicit shape per floor (no default fallback). {@code holes=false} returns the nesting outline. */
     private static boolean shape(int f, int x, int z, boolean holes) {
         return switch (f) {
             case 0 -> snowflake(x, z);
-            case 1 -> peppermint(x, z, holes);
-            case 2 -> cookie(x, z, holes);
-            default -> flower(x, z, holes);
+            case 1 -> wreathBridges(x, z, holes);
+            case 2 -> archipelago(x, z, holes);
+            case 3 -> polarStar(x, z, holes);
+            case 4 -> glacierBasin(x, z, holes);
+            default -> throw new IllegalArgumentException("Unexpected TNT Run floor index: " + f);
         };
     }
 
-    /** Arm angles of the snowflake: one arm points north at the lobby. */
-    private static final double FLAKE_ROT = -Math.PI / 2;
-
-    /** Local (u along the nearest arm, v across it) coordinates for the snowflake. */
     private static double[] armLocal(double x, double z) {
         double a = Math.atan2(z, x);
         double seg = Math.PI / 3;
@@ -115,7 +128,6 @@ final class TntRunMap {
         return new double[]{x * c + z * s, -x * s + z * c};
     }
 
-    /** Distance outward from the hexagon centre along the 3 side normals (apothem test). */
     private static double hexApothem(double x, double z) {
         double m = 0;
         for (int k = 0; k < 3; k++) {
@@ -125,156 +137,123 @@ final class TntRunMap {
         return m;
     }
 
-    // Floor sizes nest like Hypixel's layers: every floor sits inside the outline of the floor
-    // under it (buildFloors also clips any leftover overhang), so a block vanishing under you drops
-    // you onto the next floor, except over the deliberate cut-outs.
-    private static final double FLAKE_HEX = 11, FLAKE_ARM = 23.4, FLAKE_TAPER = 20.3, FLAKE_HALF = 4.7,
-            FLAKE_BRANCH_AT = 13, FLAKE_BRANCH_LEN = 9.4, FLAKE_BRANCH_HALF = 2.3;
-    private static final double PEPPER_R = 23.5, COOKIE_HALF = 24, COOKIE_CORNER = 10,
-            FLOWER_DISC = 26.8, FLOWER_LOBE_AT = 24.5, FLOWER_LOBE_R = 7;
-
-    /** Top floor: a six-armed snowflake (hexagon core, arms with side branches). */
+    /** Floor 0 (Top, y=104): Six-armed Frost Snowflake. */
     static boolean snowflake(double x, double z) {
-        if (hexApothem(x, z) <= FLAKE_HEX) return true;
+        if (hexApothem(x, z) <= 10.5) return true;
         double r = Math.hypot(x, z);
-        if (r > FLAKE_ARM + 0.6) return false;
+        if (r > 23.0) return false;
         double[] uv = armLocal(x, z);
         double u = uv[0], v = Math.abs(uv[1]);
         if (u < 0) return false;
-        double half = u > FLAKE_TAPER ? FLAKE_HALF - (u - FLAKE_TAPER) * 0.9 : FLAKE_HALF;
-        if (u <= FLAKE_ARM && v <= half) return true;
-        // two side branches per arm, leaning outward at 50 degrees
+        double half = u > 19.5 ? 4.4 - (u - 19.5) * 0.85 : 4.4;
+        if (u <= 22.5 && v <= half) return true;
         double ca = Math.cos(Math.toRadians(50)), sa = Math.sin(Math.toRadians(50));
-        double du = u - FLAKE_BRANCH_AT;
+        double du = u - 12.5;
         double t = du * ca + v * sa, perp = Math.abs(-du * sa + v * ca);
-        return t >= 0 && t <= FLAKE_BRANCH_LEN && perp <= FLAKE_BRANCH_HALF;
+        return t >= 0 && t <= 8.5 && perp <= 2.2;
     }
 
-    /** Snowflake drawing lines (ice-blue) inside the top floor. */
-    private static boolean flakeLine(double x, double z) {
+    /** Floor 1 (y=93): Evergreen Wreath Ring + Center Hub joined by 6 radial bridges (chokepoints). */
+    static boolean wreathBridges(double x, double z, boolean holes) {
+        double r = Math.hypot(x, z);
+        if (r > 24.5) return false;
+        if (!holes) return true;
+        if (r <= 8.0) return true; // center hub
+        if (r >= 15.0) return true; // outer wreath ring
+        // 6 radial 3-wide bridges aligned with snowflake arms (never leaving spawns over voids)
         double[] uv = armLocal(x, z);
-        double u = uv[0], v = Math.abs(uv[1]);
-        if (u > 3.5 && u < FLAKE_ARM - 2.4 && v < 0.55) return true;
-        double du = u - FLAKE_BRANCH_AT, ca = Math.cos(Math.toRadians(50)), sa = Math.sin(Math.toRadians(50));
-        double t = du * ca + v * sa, perp = Math.abs(-du * sa + v * ca);
-        if (t > 0.8 && t < FLAKE_BRANCH_LEN - 1.8 && perp < 0.55) return true;
-        double h = hexApothem(x, z);
-        return h >= 5.6 && h < 6.6;
+        return uv[0] >= 0 && Math.abs(uv[1]) <= 1.8;
     }
 
-    /** Second floor: a round peppermint with three round cut-outs. */
-    static boolean peppermint(double x, double z, boolean holes) {
-        if (!Shapes.inCircle(x, z, PEPPER_R)) return false;
+    /** Floor 2 (y=82): Archipelago — 4 large corner islands + central diamond joined by 2-wide bridges. */
+    static boolean archipelago(double x, double z, boolean holes) {
+        double r = Math.hypot(x, z);
+        if (r > 26.8) return false;
         if (!holes) return true;
-        // holes between the snowflake's arms (never right under a spawn point)
-        for (int k = 0; k < 3; k++) {
-            double a = Math.toRadians(k * 120);
-            double hx = Math.cos(a) * 14.5, hz = Math.sin(a) * 14.5;
-            if (Shapes.inCircle(x - hx, z - hz, 3.2)) return false;
+        // Central diamond hub
+        if (Math.abs(x) + Math.abs(z) <= 11.5) return true;
+        // Four corner islands
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                if (Math.hypot(x - sx * 14.5, z - sz * 14.5) <= 9.2) return true;
+            }
         }
-        return true;
+        // 2-wide perimeter bridges joining adjacent islands (true TNT Run chokepoints!)
+        if (Math.abs(x) <= 15.0 && Math.abs(Math.abs(z) - 16.0) <= 1.3) return true;
+        if (Math.abs(z) <= 15.0 && Math.abs(Math.abs(x) - 16.0) <= 1.3) return true;
+        // Diagonal 2-wide causeways from center diamond to each island
+        if (Math.abs(Math.abs(x) - Math.abs(z)) <= 1.6 && r <= 17.0) return true;
+        return false;
     }
 
-    /** Third floor: a rounded-square gingerbread cookie with four round cut-outs. */
-    static boolean cookie(double x, double z, boolean holes) {
-        double half = COOKIE_HALF, corner = COOKIE_CORNER, inner = half - corner;
-        if (Math.abs(x) > half || Math.abs(z) > half) return false;
-        double ex = Math.max(0, Math.abs(x) - inner), ez = Math.max(0, Math.abs(z) - inner);
-        if (ex * ex + ez * ez > corner * corner + corner * 0.6) return false;
+    /** Floor 3 (y=71): Polar Star — bold 8-point star with 4 clean inner diamond cutouts. */
+    static boolean polarStar(double x, double z, boolean holes) {
+        if (!Shapes.inStar(x, z, 29.5, 22.0, 8, Math.PI / 8)) return false;
         if (!holes) return true;
-        for (int sx = -1; sx <= 1; sx += 2)
-            for (int sz = -1; sz <= 1; sz += 2)
-                if (Shapes.inCircle(x - sx * 12, z - sz * 12, 2.8)) return false;
-        return true;
-    }
-
-    /** Bottom floor: a flower-shaped present (disc + 8 lobes under the cookie's corners and sides). */
-    static boolean flower(double x, double z, boolean holes) {
-        boolean in = Shapes.inCircle(x, z, FLOWER_DISC);
-        for (int k = 0; k < 8 && !in; k++) {
-            double a = Math.toRadians(k * 45);
-            if (Shapes.inCircle(x - Math.cos(a) * FLOWER_LOBE_AT, z - Math.sin(a) * FLOWER_LOBE_AT, FLOWER_LOBE_R)) in = true;
-        }
-        if (!in) return false;
-        if (!holes) return true;
-        // holes placed away from the spawn columns and from the holes of the floors above
         for (int k = 0; k < 4; k++) {
-            double a = Math.toRadians(22.5 + k * 90);
-            if (Shapes.inCircle(x - Math.cos(a) * 12, z - Math.sin(a) * 12, 2.6)) return false;
+            double a = k * Math.PI / 2 + Math.PI / 4;
+            if (Math.hypot(x - Math.cos(a) * 14.0, z - Math.sin(a) * 14.0) <= 2.9) return false;
         }
         return true;
     }
 
-    private static final BlockData RED = Palette.RED, RED_W = Palette.RED_WOOL, WHITE = Palette.WHITE,
-            WHITE_W = Palette.WHITE_WOOL, SNOW = Palette.SNOW_BLOCK, GREEN = Palette.GREEN,
-            GREEN_W = Palette.of(Material.GREEN_WOOL), ICE_BLUE = Palette.of(Material.LIGHT_BLUE_CONCRETE),
-            ICE_BLUE_W = Palette.of(Material.LIGHT_BLUE_WOOL), BROWN = Palette.BROWN_TERRACOTTA,
-            BROWN_DARK = Palette.of(Material.BROWN_CONCRETE), YELLOW = Palette.of(Material.YELLOW_CONCRETE),
-            GOLD = Palette.GOLD, TNT = Palette.of(Material.TNT), WHITE_T = Palette.WHITE_TERRACOTTA,
-            LIME = Palette.LIME;
-
-    private static BlockData mix(int x, int y, int z, BlockData a, BlockData b, double chance) {
-        return Shapes.rand01(SEED + 77, x, y, z) < chance ? b : a;
-    }
-
-    /** The block of floor f at (x, z) given its distance (in steps) to the floor's edge. */
-    private static BlockData floorBlock(int f, int x, int y, int z, int edge) {
-        switch (f) {
-            case 0 -> { // snow + red/green border rings + ice-blue snowflake lines
-                if (edge == 0) return mix(x, y, z, RED, RED_W, 0.25);
-                if (edge == 1) return mix(x, y, z, GREEN, GREEN_W, 0.25);
-                if (edge == 2) return mix(x, y, z, YELLOW, GOLD, 0.25);
-                if (flakeLine(x, z)) return mix(x, y, z, ICE_BLUE, ICE_BLUE_W, 0.15);
-                return SNOW;
-            }
-            case 1 -> { // peppermint swirl
-                if (edge == 0) return mix(x, y, z, RED, RED_W, 0.08);
-                if (edge == 1) return mix(x, y, z, WHITE, WHITE_W, 0.08);
-                double r = Math.hypot(x, z);
-                if (r < 2.6) return RED;
-                double a = Math.atan2(z, x) + r * 0.085;
-                int sector = (int) Math.floor((a + Math.PI * 4) / (2 * Math.PI / 14));
-                return (sector & 1) == 0 ? mix(x, y, z, RED, RED_W, 0.08) : mix(x, y, z, WHITE, WHITE_W, 0.08);
-            }
-            case 2 -> { // gingerbread cookie with an icing lattice and gumdrops
-                if (edge == 0) return WHITE;
-                if (edge == 2 && Math.floorMod(x + z, 2) == 0) return WHITE;
-                boolean a = Math.floorMod(x + z, 8) == 0, b = Math.floorMod(x - z, 8) == 0;
-                if (edge >= 3 && a && b) {
-                    int k = Math.floorMod(Math.floorDiv(x + z, 8) + Math.floorDiv(x - z, 8) * 3, 3);
-                    return k == 0 ? RED : k == 1 ? GREEN : YELLOW;
-                }
-                if (edge >= 3 && (a || b)) return WHITE;
-                return mix(x, y, z, BROWN, BROWN_DARK, 0.08);
-            }
-            default -> { // wrapped present: red/green paper with white dots, gold ribbon cross
-                if (edge == 0) return Math.floorMod(x + z, 2) == 0 ? GOLD : YELLOW;
-                if (Math.abs(x) <= 1 && Math.abs(z) <= 1) return GOLD;
-                if (x == 0 || z == 0) return GOLD;
-                if (Math.abs(x) == 1 || Math.abs(z) == 1) return YELLOW;
-                boolean red = (x > 0) == (z > 0);
-                boolean dot = Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 2
-                        || Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 0;
-                if (dot) return red ? WHITE_W : LIME;
-                return red ? mix(x, y, z, RED, RED_W, 0.15) : mix(x, y, z, GREEN, GREEN_W, 0.15);
-            }
+    /** Floor 4 (Bottom, y=60): Deep Glacier Basin — wide rounded octagon with 4 off-axis voids. */
+    static boolean glacierBasin(double x, double z, boolean holes) {
+        double oct = Math.max(Math.max(Math.abs(x), Math.abs(z)), (Math.abs(x) + Math.abs(z)) * 0.72);
+        if (oct > 30.8) return false;
+        if (!holes) return true;
+        for (int k = 0; k < 4; k++) {
+            double a = k * Math.PI / 2;
+            if (Math.hypot(x - Math.cos(a) * 16.0, z - Math.sin(a) * 16.0) <= 2.8) return false;
         }
+        return true;
     }
 
-    /** The icicle tip: a downward end rod (it glows a little under the floors). */
-    static final BlockData ICICLE_TIP = Palette.of("end_rod[facing=down]");
+    /** Calm matte top colour per floor — zero busy stripes, zero red/orange edges so magma stands out clearly. */
+    private static BlockData floorBlock(int f, int x, int y, int z, int edge) {
+        double n = Shapes.noise2(SEED + 40 + f, x, z, 6.0);
+        return switch (f) {
+            case 0 -> { // Snow-white + subtle pale ice-blue filigree & cool cyan rim
+                if (edge == 0) yield LIGHT_BLUE_CONCRETE;
+                if (edge == 1) yield CALCITE;
+                double[] uv = armLocal(x, z);
+                boolean vein = (uv[0] > 3.5 && uv[0] < 20.0 && Math.abs(uv[1]) < 0.6)
+                        || (hexApothem(x, z) >= 5.2 && hexApothem(x, z) < 6.2);
+                yield vein ? LIGHT_BLUE_TERR : (n < 0.25 ? CALCITE : SNOW);
+            }
+            case 1 -> { // Calm spruce-evergreen wreath with frosted pale rim
+                if (edge == 0) yield SNOW;
+                if (edge == 1) yield Palette.SPRUCE_PLANKS;
+                yield n < 0.42 ? MOSS : GREEN_TERR;
+            }
+            case 2 -> { // Cool glacial cyan-slate islands with crisp quartz trim
+                if (edge == 0) yield SMOOTH_QUARTZ;
+                if (edge == 1) yield LIGHT_BLUE_TERR;
+                yield n < 0.45 ? CYAN_TERR : LIGHT_BLUE_TERR;
+            }
+            case 3 -> { // Calm twilight plum-purple star with pale calcite edge
+                if (edge == 0) yield CALCITE;
+                if (edge == 1) yield MAGENTA_TERR;
+                yield n < 0.35 ? MAGENTA_TERR : PURPLE_TERR;
+            }
+            case 4 -> { // Deep alpine slate-stone basin with bright snow-quartz rim
+                if (edge == 0) yield WHITE_CONCRETE;
+                if (edge == 1) yield LIGHT_GRAY_CONC;
+                yield n < 0.35 ? GRAY_TERR : n < 0.72 ? Palette.STONE_BRICKS : ANDESITE;
+            }
+            default -> throw new IllegalArgumentException("Unexpected TNT Run floor index: " + f);
+        };
+    }
 
     private static Floors buildFloors() {
         Floors fl = new Floors();
         int g = FLOOR_GRID, n = 2 * g + 1;
-        // nesting: from the bottom up, every floor is clipped to the outline (no cut-outs) of the
-        // floor under it, so no top ever hangs over nothing but a deliberate hole
         boolean[][][] cells = new boolean[FLOORS][n][n];
         boolean[][] below = null;
         int[] clipped = new int[FLOORS];
         for (int f = FLOORS - 1; f >= 0; f--) {
             boolean[][] outline = new boolean[n][n];
-            for (int x = -g; x <= g; x++)
+            for (int x = -g; x <= g; x++) {
                 for (int z = -g; z <= g; z++) {
                     boolean under = below == null || below[x + g][z + g];
                     outline[x + g][z + g] = under && shape(f, x, z, false);
@@ -282,37 +261,36 @@ final class TntRunMap {
                     if (in && !under) clipped[f]++;
                     cells[f][x + g][z + g] = in && under;
                 }
+            }
             below = outline;
         }
         fl.clipped = clipped;
         for (int f = 0; f < FLOORS; f++) {
             int y = FLOOR_Y[f];
             boolean[][] in = cells[f];
-            int[][] edge = edgeDistance(in, 8);
+            int[][] edge = edgeDistance(in, 6);
             List<long[]> list = new ArrayList<>();
-            for (int x = -g; x <= g; x++)
+            for (int x = -g; x <= g; x++) {
                 for (int z = -g; z <= g; z++) {
                     if (!in[x + g][z + g]) continue;
                     int e = edge[x + g][z + g];
                     fl.bp.set(x, y, z, floorBlock(f, x, y, z, e));
                     fl.bp.set(x, y - 1, z, TNT);
-                    // icicles under the edge (only directly under a floor block: they go with it):
-                    // packed ice, a thinner ice step on longer ones, and a glowing end-rod tip
-                    int len = 0;
+                    // Clean ice-only icicles under outer edge, max 5 deep (y >= 53, strictly above DEATH_Y=50)
                     double r = Shapes.rand01(SEED + 31 + f, x, 0, z);
-                    if (e == 0 && r < (f == FLOORS - 1 ? 0.35 : 0.25)) {
+                    if (e == 0 && r < (f == FLOORS - 1 ? 0.32 : 0.22)) {
                         double r2 = Shapes.rand01(SEED + 32 + f, x, 0, z);
-                        len = 1 + (int) (r2 * r2 * (f == FLOORS - 1 ? 5 : 3));
+                        int len = 1 + (int) (r2 * r2 * (f == FLOORS - 1 ? 4 : 3));
+                        for (int i = 0; i < len; i++) {
+                            fl.bp.set(x, y - 2 - i, z, i == len - 1 && len >= 3 ? Palette.ICE : Palette.PACKED_ICE);
+                        }
+                        fl.bp.set(x, y - 2 - len, z, ICICLE_TIP);
                     }
-                    for (int i = 0; i < len; i++) {
-                        BlockData ice = i == len - 1 && len >= 3 ? Palette.ICE : Palette.PACKED_ICE;
-                        fl.bp.set(x, y - 2 - i, z, ice);
-                    }
-                    if (len > 0) fl.bp.set(x, y - 2 - len, z, ICICLE_TIP);
                     long p = Blueprint.pack(x, y, z);
                     fl.tops.add(p);
                     list.add(new long[]{p, Double.doubleToLongBits(Math.hypot(x, z))});
                 }
+            }
             list.sort((a, b) -> Double.compare(Double.longBitsToDouble(b[1]), Double.longBitsToDouble(a[1])));
             fl.byRing[f] = new long[list.size()];
             fl.dist[f] = new double[list.size()];
@@ -325,13 +303,12 @@ final class TntRunMap {
         return fl;
     }
 
-    /** 4-neighbour distance (in steps) from each inside cell to the nearest outside cell, capped. */
     private static int[][] edgeDistance(boolean[][] in, int cap) {
         int n = in.length;
         int[][] d = new int[n][n];
-        for (int[] row : d) java.util.Arrays.fill(row, cap);
+        for (int[] row : d) Arrays.fill(row, cap);
         java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
-        for (int x = 0; x < n; x++)
+        for (int x = 0; x < n; x++) {
             for (int z = 0; z < n; z++) {
                 if (!in[x][z]) continue;
                 boolean edge = x == 0 || z == 0 || x == n - 1 || z == n - 1
@@ -341,6 +318,7 @@ final class TntRunMap {
                     q.add(new int[]{x, z});
                 }
             }
+        }
         int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         while (!q.isEmpty()) {
             int[] c = q.poll();
@@ -358,659 +336,534 @@ final class TntRunMap {
         return d;
     }
 
-    // =====================================================================================
-    // Spots
-    // =====================================================================================
-
-    /** Round start spots on the top floor: {x, z, yaw}. 16 spots, every one facing the middle. */
+    /** 16 spawn spots on the top floor (6 on snowflake arms, 6 on hex ring, 4 near center), none over lower holes. */
     static List<double[]> spawnSpots() {
         List<double[]> out = new ArrayList<>();
-        for (int k = 0; k < 6; k++) { // on the arms
+        for (int k = 0; k < 6; k++) {
             double a = FLAKE_ROT + k * Math.PI / 3;
-            out.add(spot(Math.cos(a) * 16, Math.sin(a) * 16, a));
+            out.add(spot(Math.cos(a) * 16.5, Math.sin(a) * 16.5, a));
         }
-        for (int k = 0; k < 6; k++) { // between the arms, inside the hexagon
+        for (int k = 0; k < 6; k++) {
             double a = FLAKE_ROT + Math.PI / 6 + k * Math.PI / 3;
-            out.add(spot(Math.cos(a) * 9, Math.sin(a) * 9, a));
+            out.add(spot(Math.cos(a) * 7.5, Math.sin(a) * 7.5, a));
         }
-        for (int k = 0; k < 4; k++) { // near the middle
+        for (int k = 0; k < 4; k++) {
             double a = FLAKE_ROT + Math.PI / 4 + k * Math.PI / 2;
-            out.add(spot(Math.cos(a) * 4, Math.sin(a) * 4, a));
+            out.add(spot(Math.cos(a) * 3.5, Math.sin(a) * 3.5, a));
         }
         return out;
     }
 
     private static double[] spot(double x, double z, double outwardRad) {
         double bx = Math.floor(x) + 0.5, bz = Math.floor(z) + 0.5;
-        // face the middle of the floor: direction (-cos, -sin); yaw of (dx, dz) = atan2(-dx, dz)
         float yaw = (float) Math.toDegrees(Math.atan2(Math.cos(outwardRad), -Math.sin(outwardRad)));
         return new double[]{bx, bz, yaw};
     }
 
     // =====================================================================================
-    // Terrain
+    // Full Map Build
     // =====================================================================================
 
-    /** Smooth periodic noise around the crater (0..1) for angle a. */
-    private static double ring(long salt, double a) {
-        return Shapes.noise2(SEED + salt, 40 * Math.cos(a) + 100, 40 * Math.sin(a) + 100, 9.0);
-    }
-
-    /** Radii of the terrace boundaries at angle a: {inner, T1|T2, T2|T3, T3|T4, outer}. */
-    static double[] bands(double a) {
-        return new double[]{
-                38.3 + 2.2 * ring(1, a),
-                52.5 + 3 * ring(2, a),
-                66.5 + 3 * ring(3, a),
-                84 + 3 * ring(4, a),
-                95 + 4 * ring(5, a)};
-    }
-
-    static boolean inLobbyTower(int x, int z) {
-        return x >= LOBBY_X1 && x <= LOBBY_X2 && z >= LOBBY_Z1 && z <= LOBBY_Z2 - 2;
-    }
-
-    /** Terrain top y at (x, z) or Integer.MIN_VALUE when there is no ground. */
-    static int top(int x, int z) {
-        double r = Math.hypot(x, z), a = Math.atan2(z, x);
-        double[] b = bands(a);
-        if (inLobbyTower(x, z)) return DECK;
-        if (r < b[0] || r > b[4]) return Integer.MIN_VALUE;
-        int t;
-        if (r < b[1]) t = T1;
-        else if (r < b[2]) t = T2;
-        else if (r < b[3]) t = T3;
-        else {
-            double peak = Math.pow(Shapes.noise2(SEED + 9, x, z, 11.0), 1.5);
-            t = T4 + (int) ((r - b[3]) * 1.2) + (int) (24 * peak);
-        }
-        double dg = Math.hypot(x - GIANT_X, z - GIANT_Z);
-        if (dg < CLEARING_R && t > T2) t = T2;
-        return t;
-    }
-
-    /** Bottom y of the terrain column at (x, z) (its top must exist). */
-    private static int bottom(int x, int z) {
-        double r = Math.hypot(x, z), a = Math.atan2(z, x);
-        double[] b = bands(a);
-        if (r < b[1]) {
-            double k = Math.max(0, Math.min(1, (47 - r) / 9));
-            return T1 - 8 - (int) Math.round(26 * k * (0.8 + 0.4 * Shapes.noise2(SEED + 12, x, z, 5)));
-        }
-        if (r < b[2]) return T1 - 3;
-        if (r < b[3]) return T2 - 3;
-        return T3 - 3;
-    }
-
-    private static final BlockData CALCITE = Palette.of(Material.CALCITE),
-            DIORITE = Palette.of(Material.POLISHED_DIORITE);
-
-    /** Snow-cliff strata. */
-    private static BlockData cliff(int x, int y, int z) {
-        // gently undulating horizontal strata: snow, calcite, a packed-ice vein, white concrete
-        double w = Shapes.noise2(SEED + 3, x, z, 16.0);
-        int band = Math.floorMod(y + (int) Math.round(w * 6), 13);
-        double r = Shapes.rand01(SEED + 4, x, y, z);
-        return switch (band) {
-            case 0 -> r < 0.85 ? Palette.PACKED_ICE : Palette.BLUE_ICE;
-            case 1 -> r < 0.35 ? Palette.PACKED_ICE : SNOW;
-            case 4, 5 -> r < 0.8 ? CALCITE : SNOW;
-            case 8 -> r < 0.7 ? WHITE : SNOW;
-            case 10 -> r < 0.25 ? DIORITE : CALCITE;
-            default -> SNOW;
-        };
-    }
-
-    // =====================================================================================
-    // Whole map
-    // =====================================================================================
-
-    /** The whole map: terrain, decor, lobby, lights and the floors. Pure computation. */
     static Blueprint build() {
-        Blueprint bp = new Blueprint(900_000);
-        terrain(bp);
-        cliffLights(bp);
-        cliffFeatures(bp);
-        Random rnd = new Random(SEED);
-        giantTree(bp);
-        terraceDecor(bp, rnd);
-        skyLights(bp);
-        lobby(bp);
+        Blueprint bp = new Blueprint(850_000);
+        sculptCraterAndAbyss(bp);
+        frozenWaterfalls(bp);
+        alpineLodgeLobby(bp);
+        southWorkshopAndClockTower(bp);
+        eastSleighRamp(bp);
+        westTrainViaduct(bp);
+        clusteredForestAndLanterns(bp);
         betweenFloorLights(bp);
+        Connect.finish(bp);
         bp.merge(floors().bp, 0, 0, 0);
         return bp;
     }
 
-    private static void terrain(Blueprint bp) {
-        int R = 100;
-        for (int x = -R; x <= R; x++)
+    // =====================================================================================
+    // Sculpted Alpine Crater Cliffs & Deep Glowing Icy Chasm (below DEATH_Y=50)
+    // =====================================================================================
+
+    private static double innerRadiusAt(double a) {
+        return 38.5 + 3.2 * Shapes.noise2(SEED + 1, 35 * Math.cos(a) + 50, 35 * Math.sin(a) + 50, 14.0);
+    }
+
+    private static double cliffTopHeight(double x, double z) {
+        double r = Math.hypot(x, z), a = Math.atan2(z, x);
+        double ri = innerRadiusAt(a);
+        if (r < ri) return Double.NaN;
+        double t = Math.max(0.0, Math.min(1.0, (r - ri) / 56.0));
+        // Natural sweeping alpine bowl rising steeply to jagged mountain peaks (NO wedding-cake terraces!)
+        double bowl = 68.0 + 78.0 * Math.pow(t, 1.15);
+        double ridge = 24.0 * Math.pow(Shapes.noise2(SEED + 2, x, z, 24.0), 1.4) * Math.pow(t, 0.8)
+                + 8.0 * Shapes.noise2(SEED + 3, x, z, 10.0);
+        // Carve natural flat scenic plateaus for the 3 hero landmark zones (S workshop, E ramp, W viaduct)
+        double h = bowl + ridge;
+        // South Workshop & Clocktower plaza (x -28..28, z 44..78 -> y 84)
+        h = blendPad(h, x, z, 0, 62, 26, 18, 84.0);
+        // East Sleigh Launch terrace (x 44..74, z -18..18 -> y 94)
+        h = blendPad(h, x, z, 58, 0, 18, 20, 94.0);
+        // West Train Viaduct & Station shelf (x -74..-44, z -24..24 -> y 88)
+        h = blendPad(h, x, z, -58, 0, 18, 26, 88.0);
+        return h;
+    }
+
+    private static double blendPad(double cur, double x, double z, double cx, double cz, double rx, double rz, double target) {
+        double d = Math.max(Math.abs(x - cx) / rx, Math.abs(z - cz) / rz);
+        if (d >= 1.45) return cur;
+        double w = Math.max(0.0, Math.min(1.0, (1.45 - d) / 0.45));
+        w = w * w * (3 - 2 * w);
+        return cur * (1.0 - w) + target * w;
+    }
+
+    private static void sculptCraterAndAbyss(Blueprint bp) {
+        int R = 98;
+        // 1. Deep glowing icy chasm floor & steep inner abyss walls BELOW DEATH_Y (y 14..45)
+        for (int x = -46; x <= 46; x++) {
+            for (int z = -46; z <= 46; z++) {
+                double r = Math.hypot(x, z);
+                if (r > 45.5) continue;
+                double n = Shapes.noise2(SEED + 10, x, z, 9.0);
+                // Chasm bowl rises from y=16 at center to y=46 at r=44 (strictly below DEATH_Y=50!)
+                int floorY = 16 + (int) Math.round(Math.pow(r / 44.0, 2.2) * 28.0 + n * 4.0);
+                floorY = Math.min(45, floorY);
+                boolean glowingVein = Math.abs(Math.sin((x * 0.14 + z * 0.11) + n * 2.5)) > 0.90 && r < 28;
+                BlockData surf = glowingVein ? Palette.SEA_LANTERN
+                        : floorY < 22 ? Palette.BLUE_ICE
+                        : floorY < 32 ? (n < 0.45 ? Palette.PACKED_ICE : DEEPSLATE_TILES)
+                        : (n < 0.5 ? DEEPSLATE : TUFF);
+                bp.set(x, floorY, z, surf);
+                bp.set(x, floorY - 1, z, DEEPSLATE);
+                if (glowingVein) bp.set(x, floorY + 1, z, Palette.ICE); // translucent icy crust over glow veins
+            }
+        }
+        // Rising jagged blue-ice crystal spires in the abyss (capped well below DEATH_Y=50)
+        int[][] spires = {{-16, -12, 16}, {18, -10, 14}, {-14, 18, 15}, {16, 16, 17}, {0, -20, 13}, {0, 22, 15}};
+        for (int i = 0; i < spires.length; i++) {
+            int sx = spires[i][0], sz = spires[i][1], sh = spires[i][2];
+            for (int dy = 0; dy < sh; dy++) {
+                double rr = Math.max(0.6, (1.0 - dy / (double) sh) * 2.8);
+                Shapes.disc(bp, sx, 17 + dy, sz, rr, dy > sh - 4 ? Palette.BLUE_ICE : Palette.PACKED_ICE);
+            }
+            bp.set(sx, 17 + sh, sz, Palette.END_ROD_UP);
+        }
+
+        // 2. Outer sculpted alpine cliffs & strata (snow -> calcite -> stone/andesite/tuff -> deepslate)
+        for (int x = -R; x <= R; x++) {
             for (int z = -R; z <= R; z++) {
-                int t = top(x, z);
-                if (t == Integer.MIN_VALUE) continue;
-                int b = bottom(x, z);
-                for (int y = b; y <= t; y++) {
-                    bp.set(x, y, z, y >= t - 1 ? SNOW : cliff(x, y, z));
+                double r = Math.hypot(x, z);
+                if (r > R) continue;
+                double h = cliffTopHeight(x, z);
+                if (Double.isNaN(h)) continue;
+                int topY = (int) Math.round(h);
+                double ri = innerRadiusAt(Math.atan2(z, x));
+                double n = Shapes.noise2(SEED + 15, x, z, 11.0);
+
+                // Inner cliff wall drops smoothly into the abyss with slight dramatic overhang near y=64..74
+                int botY;
+                if (r < ri + 6.0) {
+                    botY = 38 + (int) Math.round(n * 8.0);
+                } else {
+                    double hx = cliffTopHeight(x + 2, z);
+                    double hz = cliffTopHeight(x, z + 2);
+                    double slope = Math.hypot(Double.isNaN(hx) ? 6 : hx - h, Double.isNaN(hz) ? 6 : hz - h) * 0.5;
+                    botY = topY - Math.max(3, Math.min(14, (int) Math.ceil(slope * 2.0) + 2));
                 }
-                // soft drifts of snow on top (not on the lobby deck)
-                if (inLobbyTower(x, z)) continue;
-                double n = Shapes.noise2(SEED + 21, x, z, 6.0);
-                if (n > 0.42) bp.set(x, t + 1, z, Palette.snowLayer(1 + (int) ((n - 0.42) * 5)));
-            }
-        // stalactites under the crater's inner rim
-        for (int k = 0; k < 64; k++) {
-            double a = k * 2 * Math.PI / 64 + Shapes.rand01(SEED, k, 1, 1) * 0.05;
-            double[] b = bands(a);
-            double r = b[0] + 1.5 + Shapes.rand01(SEED, k, 2, 1) * 3;
-            int x = (int) Math.round(Math.cos(a) * r), z = (int) Math.round(Math.sin(a) * r);
-            if (top(x, z) == Integer.MIN_VALUE) continue;
-            int by = lowestSolid(bp, x, z, 20, T1);
-            if (by == Integer.MIN_VALUE) continue;
-            int len = 6 + (int) (Shapes.rand01(SEED, k, 3, 1) * 12);
-            Decor.iceSpike(bp, x, by - 1, z, len, true, SEED + k);
-        }
-    }
 
-    /** Lowest solid y in the column between lo and hi, or MIN_VALUE. */
-    private static int lowestSolid(Blueprint bp, int x, int z, int lo, int hi) {
-        for (int y = lo; y <= hi; y++) if (bp.solid(x, y, z)) return y;
-        return Integer.MIN_VALUE;
-    }
-
-    /** Lanterns on fence brackets along each cliff face, a few blocks under the rim. */
-    private static void cliffLights(Blueprint bp) {
-        int[][] faces = {{T1, 0, 72}, {T2, 1, 52}, {T3, 2, 60}};
-        for (int[] fc : faces) {
-            int y = fc[0] - 4, band = fc[1], count = fc[2];
-            for (int k = 0; k < count; k++) {
-                double a = k * 2 * Math.PI / count + 0.03 * band;
-                double r0 = bands(a)[band] - 3;
-                int px = Integer.MIN_VALUE, pz = 0;
-                for (double r = r0; r < r0 + 9; r += 0.5) {
-                    int x = (int) Math.round(Math.cos(a) * r), z = (int) Math.round(Math.sin(a) * r);
-                    if (bp.solid(x, y, z)) break;
-                    px = x;
-                    pz = z;
-                }
-                if (px == Integer.MIN_VALUE || inLobbyTower(px, pz)) continue;
-                bp.set(px, y + 1, pz, Palette.SPRUCE_FENCE);
-                bp.set(px, y, pz, Palette.HANGING_LANTERN);
-            }
-        }
-    }
-
-    /** The cell (x, z) at radius r along angle a, shifted w blocks sideways. */
-    private static int[] along(double a, double r, double w) {
-        double c = Math.cos(a), s = Math.sin(a);
-        return new int[]{(int) Math.round(c * r - s * w), (int) Math.round(s * r + c * w)};
-    }
-
-    /** The first terrain (cliff) cell at height y walking outward along angle a from r0 (or null). */
-    private static int[] faceCell(Blueprint bp, double a, double r0, double w, int y, double maxR) {
-        for (double r = r0; r <= maxR; r += 0.5) {
-            int[] c = along(a, r, w);
-            int t = top(c[0], c[1]);
-            if (t == Integer.MIN_VALUE || y > t || y < bottom(c[0], c[1]) || inLobbyTower(c[0], c[1])) continue;
-            return bp.solid(c[0], y, c[1]) ? c : null;
-        }
-        return null;
-    }
-
-    /**
-     * Breaks up the white crater walls: frozen waterfalls (blue/packed ice, 3 wide) down each cliff
-     * face every ~24 degrees with a frozen pool at the foot, and small snowy ledges with spruce tufts.
-     */
-    private static void cliffFeatures(Blueprint bp) {
-        int[] rim = {T1, T2, T3};
-        int[] foot = {T1 - 40, T1, T2};
-        // ---- frozen waterfalls
-        for (int k = 0; k < 15; k++) {
-            double deg = k * 24 + 7 + Shapes.rand01(SEED + 61, k, 0, 0) * 8;
-            if (nearAngle(deg, 270, 30)) continue; // the lobby tower
-            double a = Math.toRadians(deg);
-            for (int i = 0; i < 3; i++) {
-                if (i == 0 && k % 2 == 1) continue; // the inner wall gets every other one
-                double[] b = bands(a);
-                int bottomY = Integer.MIN_VALUE;
-                for (int y = rim[i]; y > foot[i]; y--) {
-                    boolean any = false;
-                    for (int w = -1; w <= 1; w++) {
-                        int[] c = faceCell(bp, a, b[i] - 3, w, y, b[i] + 6);
-                        if (c == null || inLobbyTower(c[0], c[1])) continue;
-                        any = true;
-                        boolean blue = Shapes.rand01(SEED + 62, c[0], y, c[1]) < (w == 0 ? 0.7 : 0.35);
-                        bp.set(c[0], y, c[1], blue ? Palette.BLUE_ICE : Palette.PACKED_ICE);
-                        // frozen bulges stand out of the face here and there
-                        if (w == 0 && y < rim[i] - 1 && Shapes.rand01(SEED + 63, c[0], y, c[1]) < 0.15) {
-                            int[] in = along(a, Math.hypot(c[0], c[1]) - 1, 0);
-                            if (bp.get(in[0], y, in[1]) == null) bp.set(in[0], y, in[1], Palette.PACKED_ICE);
-                        }
+                for (int y = botY; y <= topY; y++) {
+                    BlockData blk;
+                    if (y >= topY - 1 && (r > ri + 3.0 || y > 84)) {
+                        blk = SNOW;
+                    } else if (y > topY - 6) {
+                        blk = n < 0.45 ? CALCITE : SNOW;
+                    } else if (y > 74) {
+                        double c = Shapes.noise2(SEED + 18, x + z * 0.6, y * 1.1, 6.0);
+                        blk = c < 0.35 ? STONE : c < 0.72 ? ANDESITE : TUFF;
+                    } else if (y > 54) {
+                        double c = Shapes.noise2(SEED + 19, x - z * 0.6, y * 1.0, 5.5);
+                        blk = c < 0.4 ? TUFF : c < 0.75 ? DEEPSLATE : STONE;
+                    } else {
+                        blk = n < 0.4 ? Palette.PACKED_ICE : DEEPSLATE;
                     }
-                    if (!any) break;
-                    bottomY = y;
+                    bp.set(x, y, z, blk);
                 }
-                // a frozen pool where it meets the terrace below
-                if (i > 0 && bottomY != Integer.MIN_VALUE) {
-                    for (double r = b[i] - 4; r <= b[i]; r += 0.5)
-                        for (int w = -2; w <= 2; w++) {
-                            int[] c = along(a, r, w);
-                            if (top(c[0], c[1]) != foot[i]) continue;
-                            if (bp.get(c[0], foot[i] + 1, c[1]) != null
-                                    && bp.get(c[0], foot[i] + 1, c[1]).getMaterial() != Material.SNOW) continue;
-                            bp.remove(c[0], foot[i] + 1, c[1]);
-                            bp.set(c[0], foot[i], c[1], Math.abs(w) == 2 ? Palette.PACKED_ICE : Palette.BLUE_ICE);
-                        }
+                if (topY > 68 && r > ri + 2.5 && bp.is(x, topY, z, Material.SNOW_BLOCK)) {
+                    bp.set(x, topY + 1, z, Palette.snowLayer(1 + (int) (n * 3)));
                 }
             }
         }
-        // ---- snowy ledges with spruce tufts on the faces
-        int[] count = {110, 120, 130};
-        for (int i = 0; i < 3; i++) {
-            for (int k = 0; k < count[i]; k++) {
-                double deg = (k + Shapes.rand01(SEED + 64, k, i, 0) * 0.6) * 360.0 / count[i];
-                if (nearAngle(deg, 270, 26)) continue;
-                double a = Math.toRadians(deg);
-                double[] b = bands(a);
-                int lowY = i == 0 ? T1 - 22 : foot[i] + 3;
-                for (int y = rim[i] - 3 - (int) (Shapes.rand01(SEED + 65, k, i, 1) * 4); y > lowY; y -= 5) {
-                    if (Shapes.rand01(SEED + 66, k, y, i) > 0.4) continue;
-                    // a ledge 3 wide along the face: snow shelf, snow layers, a spruce tuft in the middle
-                    int[][] cellsIn = new int[3][];
-                    boolean ok = true;
-                    for (int w = -1; w <= 1 && ok; w++) {
-                        int[] c = faceCell(bp, a, b[i] - 3, w, y, b[i] + 6);
-                        if (c == null) {
-                            ok = false;
-                            break;
-                        }
-                        Material m = bp.get(c[0], y, c[1]).getMaterial();
-                        if (m == Material.BLUE_ICE || m == Material.PACKED_ICE) ok = false; // a waterfall
-                        int[] in = along(a, Math.hypot(c[0], c[1]) - 0.8, w);
-                        if (bp.get(in[0], y, in[1]) != null || bp.get(in[0], y + 1, in[1]) != null) ok = false;
-                        cellsIn[w + 1] = in;
-                    }
-                    if (!ok) continue;
-                    for (int w = 0; w < 3; w++) {
-                        int[] in = cellsIn[w];
-                        bp.set(in[0], y, in[1], Palette.SNOW_BLOCK);
-                        double t = Shapes.rand01(SEED + 67, in[0], y, in[1]);
-                        if (w == 1 && t < 0.6) {
-                            bp.set(in[0], y + 1, in[1], Palette.SPRUCE_LEAVES);
-                            if (t < 0.25 && bp.get(in[0], y + 2, in[1]) == null) bp.set(in[0], y + 2, in[1], Palette.SNOW);
-                        } else {
-                            bp.set(in[0], y + 1, in[1], Palette.snowLayer(1 + (int) (t * 3)));
-                        }
+    }
+
+    /** Deep 3D cascading frozen waterfalls with protruding ice columns and hanging icicles. */
+    private static void frozenWaterfalls(Blueprint bp) {
+        double[] angles = {38, 142, 215, 318}; // asymmetric placement framing the landmarks!
+        for (int i = 0; i < angles.length; i++) {
+            double a = Math.toRadians(angles[i]);
+            double ri = innerRadiusAt(a);
+            int cx = (int) Math.round(Math.cos(a) * (ri + 2.5));
+            int cz = (int) Math.round(Math.sin(a) * (ri + 2.5));
+            double topH = cliffTopHeight(cx + Math.cos(a) * 6, cz + Math.sin(a) * 6);
+            int yTop = Double.isNaN(topH) ? 108 : Math.min(118, (int) Math.round(topH));
+            for (int y = 40; y <= yTop; y++) {
+                double bulge = Math.sin(y * 0.15 + i) * 1.1;
+                for (int w = -2; w <= 2; w++) {
+                    double px = Math.cos(a) * (ri + 0.5 - bulge * (1.0 - Math.abs(w) * 0.3)) - Math.sin(a) * w;
+                    double pz = Math.sin(a) * (ri + 0.5 - bulge * (1.0 - Math.abs(w) * 0.3)) + Math.cos(a) * w;
+                    int bx = (int) Math.round(px), bz = (int) Math.round(pz);
+                    if (Math.hypot(bx, bz) < 36.5) continue; // strictly outside BOUNDS_R=34
+                    BlockData ice = Math.abs(w) <= 1 ? Palette.BLUE_ICE : Palette.PACKED_ICE;
+                    bp.set(bx, y, bz, ice);
+                    if (Math.abs(w) == 0 && y % 6 == 0) bp.set(bx, y, bz, Palette.SEA_LANTERN);
+                }
+            }
+        }
+    }
+
+    // =====================================================================================
+    // North: Timber & Stone Alpine Lodge Balcony Lobby (real connected railing, zero barriers!)
+    // =====================================================================================
+
+    private static void alpineLodgeLobby(Blueprint bp) {
+        int y = DECK;
+        // Stone cliff foundation under the balcony & lodge (outside BOUNDS_R: z <= -38)
+        for (int x = LOBBY_X1 - 1; x <= LOBBY_X2 + 1; x++) {
+            for (int z = LOBBY_Z1; z <= LOBBY_Z2; z++) {
+                if (Math.hypot(x, z) < 37.5) continue;
+                int depth = z > -44 ? 26 : 16;
+                for (int dy = 1; dy <= depth; dy++) {
+                    int yy = y - dy;
+                    boolean pillar = (Math.abs(x) == 12 || Math.abs(x) == 5) && (z == -39 || z == -46);
+                    if (dy <= 3 || pillar || z < -45) {
+                        bp.set(x, yy, z, dy == 1 ? TUFF_BRICKS : dy % 5 == 0 ? Palette.STONE_BRICKS : STONE);
                     }
                 }
+                // Warm spruce plank balcony deck with dark-oak border
+                boolean rim = Math.abs(x) >= LOBBY_X2 || z == LOBBY_Z2 || z == LOBBY_Z1;
+                bp.set(x, y, z, rim ? Palette.STRIPPED_SPRUCE_LOG : Palette.SPRUCE_PLANKS);
+                for (int k = 1; k <= 12; k++) bp.remove(x, y + k, z);
+            }
+        }
+        // Connected stone-wall & spruce-fence viewing parapet (2 blocks high on edges so no barrier blocks needed!)
+        for (int x = LOBBY_X1; x <= LOBBY_X2; x++) {
+            if (Math.hypot(x, LOBBY_Z2) < 37.5) continue;
+            boolean post = Math.abs(x) == LOBBY_X2 || Math.abs(x) == 6 || Math.abs(x) == 2;
+            bp.set(x, y + 1, LOBBY_Z2, post ? Palette.SPRUCE_LOG : Palette.SPRUCE_FENCE);
+            bp.set(x, y + 2, LOBBY_Z2, post ? Palette.LANTERN : Palette.of(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
+        }
+        for (int z = LOBBY_Z1; z <= LOBBY_Z2; z++) {
+            for (int sx : new int[]{LOBBY_X1, LOBBY_X2}) {
+                if (Math.hypot(sx, z) < 37.5) continue;
+                boolean post = z == LOBBY_Z2 || z == -48 || z == -56;
+                bp.set(sx, y + 1, z, post ? Palette.SPRUCE_LOG : Palette.SPRUCE_FENCE);
+                bp.set(sx, y + 2, z, post ? Palette.LANTERN : Palette.SPRUCE_FENCE);
+            }
+        }
+        // Cozy Alpine Timber Lodge behind the balcony (x -8..8, z -64..-54)
+        int lx1 = -8, lx2 = 8, lz1 = -64, lz2 = -54, top = y + 6;
+        for (int x = lx1; x <= lx2; x++) {
+            for (int z = lz1; z <= lz2; z++) {
+                boolean wall = x == lx1 || x == lx2 || z == lz1 || z == lz2;
+                if (!wall) continue;
+                for (int yy = y + 1; yy <= top; yy++) {
+                    boolean door = z == lz2 && Math.abs(x) <= 2 && yy <= y + 4;
+                    boolean win = (z == lz2 && Math.abs(x) >= 4 && Math.abs(x) <= 6 && yy >= y + 2 && yy <= y + 4)
+                            || ((x == lx1 || x == lx2) && z >= -61 && z <= -57 && yy >= y + 2 && yy <= y + 4);
+                    BlockData blk = door ? Palette.AIR
+                            : win ? Palette.YELLOW_GLASS
+                            : (x == lx1 || x == lx2) && (z == lz1 || z == lz2) ? DARK_OAK_LOG
+                            : yy == y + 1 ? Palette.STONE_BRICKS : PALE_OAK;
+                    bp.set(x, yy, z, blk);
+                }
+            }
+        }
+        // Steep overhanging snowy gable roof over the lodge (ridge along X)
+        for (int i = 0; i <= 7; i++) {
+            int za = lz1 - 1 + i, zb = lz2 + 1 - i;
+            for (int x = lx1 - 1; x <= lx2 + 1; x++) {
+                if (za < zb) {
+                    bp.set(x, top + 1 + i, za, Palette.stairs(i == 0 ? "dark_oak_stairs" : "smooth_quartz_stairs", Dir.SOUTH, false));
+                    bp.set(x, top + 1 + i, zb, Palette.stairs(i == 0 ? "dark_oak_stairs" : "smooth_quartz_stairs", Dir.NORTH, false));
+                } else if (za == zb) {
+                    bp.set(x, top + 1 + i, za, SNOW);
+                    bp.set(x, top + 2 + i, za, Palette.snowLayer(2));
+                }
+                if (x == lx1 || x == lx2) {
+                    for (int gz = za + 1; gz < zb; gz++) bp.set(x, top + 1 + i, gz, Palette.SPRUCE_PLANKS);
+                }
+            }
+        }
+        // Stone hearth fireplace inside back wall + tall smoking chimney
+        for (int x = -2; x <= 2; x++) {
+            for (int yy = y + 1; yy <= y + 4; yy++) {
+                bp.set(x, yy, lz1 + 1, Math.abs(x) <= 1 && yy <= y + 2 ? Palette.AIR : Palette.STONE_BRICKS);
+            }
+        }
+        bp.set(0, y + 1, lz1 + 1, Palette.CAMPFIRE);
+        for (int yy = y + 1; yy <= top + 10; yy++) {
+            for (int dx = -1; dx <= 1; dx++) bp.set(dx, yy, lz1, Palette.STONE_BRICKS);
+        }
+        bp.set(0, top + 11, lz1, Palette.CAMPFIRE);
+        // Red carpet runner & warm hanging lanterns
+        for (int z = lz1 + 3; z <= LOBBY_Z2 - 2; z++) {
+            for (int x = -1; x <= 1; x++) bp.set(x, y + 1, z, Palette.of(Material.RED_CARPET));
+        }
+        bp.set(-3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
+        bp.set(3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
+        bp.set(0, y + 5, -59, Palette.LIGHT);
+    }
+
+    // =====================================================================================
+    // South Landmark: Grand Santa's Workshop Facade + North Pole Clock Tower
+    // =====================================================================================
+
+    private static void southWorkshopAndClockTower(Blueprint bp) {
+        int baseY = 84;
+        // Grand Workshop Hall (x -16..10, z 54..72, facing north onto arena)
+        int x1 = -16, x2 = 10, z1 = 54, z2 = 72, top = baseY + 14;
+        bp.fill(x1, baseY - 2, z1, x2, baseY, z2, Palette.STONE_BRICKS);
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= z2; z++) {
+                boolean wall = x == x1 || x == x2 || z == z1 || z == z2;
+                if (!wall) continue;
+                for (int y = baseY + 1; y <= top; y++) {
+                    boolean timber = (x == x1 || x == x2 || (x - x1) % 6 == 0) || y == baseY + 7 || y == top;
+                    boolean win = z == z1 && !timber && (y >= baseY + 3 && y <= baseY + 5 || y >= baseY + 9 && y <= baseY + 12)
+                            && Math.floorMod(x - x1, 6) >= 2 && Math.floorMod(x - x1, 6) <= 4;
+                    BlockData blk = win ? Palette.YELLOW_GLASS
+                            : timber ? DARK_OAK_LOG
+                            : y <= baseY + 2 ? Palette.STONE_BRICKS
+                            : y <= baseY + 7 ? Palette.BRICKS : PALE_OAK;
+                    bp.set(x, y, z, blk);
+                    if (win) bp.set(x, y, z + 1, Palette.OCHRE_FROGLIGHT);
+                }
+            }
+        }
+        // Steep copper & snow gabled roof (ridge along X)
+        for (int i = 0; i <= 10; i++) {
+            int za = z1 - 1 + i, zb = z2 + 1 - i;
+            for (int x = x1 - 1; x <= x2 + 1; x++) {
+                if (za < zb) {
+                    bp.set(x, top + 1 + i, za, i == 0 ? COPPER : (i % 3 == 0 ? SNOW : OXIDIZED_COPPER));
+                    bp.set(x, top + 1 + i, zb, i == 0 ? COPPER : (i % 3 == 0 ? SNOW : OXIDIZED_COPPER));
+                } else if (za == zb) {
+                    bp.set(x, top + 1 + i, za, SNOW);
+                }
+                if (x == x1 || x == x2) {
+                    for (int gz = za + 1; gz < zb; gz++) bp.set(x, top + 1 + i, gz, PALE_OAK);
+                }
+            }
+        }
+
+        // Tall North Pole Clock Tower attached on the east side (x 11..21, z 52..62, rising to y=132!)
+        int tx1 = 11, tx2 = 21, tz1 = 52, tz2 = 62, tTop = baseY + 32;
+        for (int x = tx1; x <= tx2; x++) {
+            for (int z = tz1; z <= tz2; z++) {
+                boolean wall = x == tx1 || x == tx2 || z == tz1 || z == tz2;
+                if (!wall) continue;
+                for (int y = baseY - 2; y <= tTop; y++) {
+                    boolean corner = (x == tx1 || x == tx2) && (z == tz1 || z == tz2);
+                    bp.set(x, y, z, corner ? Palette.STONE_BRICKS : y % 8 == 0 ? TUFF_BRICKS : Palette.BRICKS);
+                }
+            }
+        }
+        // Glowing Clock Face on the north face of the clock tower (facing the arena & lobby!)
+        int clkX = 16, clkY = tTop - 6;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                double d = Math.hypot(dx, dy);
+                if (d > 3.5) continue;
+                BlockData blk = d > 2.6 ? Palette.GOLD
+                        : (dx == 0 && dy >= 0 && dy <= 2) || (dy == 0 && dx >= 0 && dx <= 2) ? Palette.BLACK
+                        : Palette.OCHRE_FROGLIGHT;
+                bp.set(clkX + dx, clkY + dy, tz1, blk);
+            }
+        }
+        // Tapered oxidized-copper clock tower spire + golden finial
+        for (int dy = 1; dy <= 15; dy++) {
+            double r = Math.max(0.5, 5.5 * (1.0 - dy / 15.0));
+            Shapes.disc(bp, clkX, tTop + dy, 57, r, dy % 4 == 0 ? SNOW : OXIDIZED_COPPER);
+        }
+        bp.set(clkX, tTop + 16, 57, Palette.GOLD);
+        bp.set(clkX, tTop + 17, 57, Palette.END_ROD_UP);
+    }
+
+    // =====================================================================================
+    // East Landmark: Sleigh Launch Ramp with Reindeer (x +44..+74, z -6..+6, y 94..106)
+    // =====================================================================================
+
+    private static void eastSleighRamp(Blueprint bp) {
+        // Sloping timber & snow launch ramp curving downward toward the arena (east -> west)
+        for (int x = 44; x <= 72; x++) {
+            double t = (x - 44) / 28.0;
+            int ry = 94 + (int) Math.round(t * t * 12.0);
+            for (int z = -4; z <= 4; z++) {
+                boolean rail = Math.abs(z) == 4;
+                bp.set(x, ry, z, rail ? Palette.STRIPPED_SPRUCE_LOG : SNOW);
+                bp.set(x, ry - 1, z, Palette.SPRUCE_PLANKS);
+                if (rail && x % 4 == 0) {
+                    for (int yy = ry - 8; yy < ry; yy++) bp.set(x, yy, z, DARK_OAK_LOG);
+                    bp.set(x, ry + 1, z, Palette.SPRUCE_FENCE);
+                    bp.set(x, ry + 2, z, Palette.LANTERN);
+                }
+            }
+        }
+        // Sculpted Red & Gold Santa Sleigh poised near the top of the ramp (x 58..66)
+        int sy = 98;
+        for (int x = 58; x <= 66; x++) {
+            bp.set(x, sy, -2, Palette.GOLD);
+            bp.set(x, sy, 2, Palette.GOLD);
+            for (int z = -2; z <= 2; z++) {
+                bp.set(x, sy + 1, z, Palette.RED);
+                if (Math.abs(z) == 2 || x == 66) bp.set(x, sy + 2, z, x == 66 ? Palette.GOLD : Palette.RED);
+            }
+        }
+        Decor.present(bp, 61, sy + 2, -1, 3, 2, 3, Material.GREEN_CONCRETE, Material.GOLD_BLOCK);
+        // Pair of stylized reindeer in harness ahead of the sleigh (x 49..54)
+        for (int rz : new int[]{-2, 2}) {
+            int ry = 95;
+            bp.set(50, ry + 1, rz, Palette.SPRUCE_FENCE);
+            bp.set(53, ry + 1, rz, Palette.SPRUCE_FENCE);
+            for (int x = 50; x <= 53; x++) bp.set(x, ry + 2, rz, Palette.BROWN_TERRACOTTA);
+            bp.set(49, ry + 3, rz, Palette.BROWN_TERRACOTTA);
+            bp.set(48, ry + 3, rz, rz == -2 ? Palette.RED : Palette.BLACK); // Rudolph lead nose!
+            bp.set(49, ry + 4, rz, Palette.DARK_OAK_FENCE);
+        }
+    }
+
+    // =====================================================================================
+    // West Landmark: Holiday Express Toy Train on Arched Stone Viaduct (x -62..-48, z -30..+30)
+    // =====================================================================================
+
+    private static void westTrainViaduct(Blueprint bp) {
+        int vy = 90;
+        // Gently curving stone-brick arched viaduct along the west cliff face
+        for (int z = -30; z <= 30; z++) {
+            int vx = -54 - (int) Math.round(Math.cos(z * 0.045) * 6.0);
+            for (int dx = -2; dx <= 2; dx++) {
+                boolean parapet = Math.abs(dx) == 2;
+                bp.set(vx + dx, vy, z, parapet ? Palette.STONE_BRICKS : DEEPSLATE_TILES);
+                bp.set(vx + dx, vy - 1, z, TUFF_BRICKS);
+                if (parapet) {
+                    bp.set(vx + dx, vy + 1, z, Math.floorMod(z, 6) == 0 ? Palette.LANTERN : Palette.of(Material.STONE_BRICK_WALL));
+                }
+            }
+            // Stone bridge piers every 10 blocks
+            if (Math.floorMod(z, 10) == 0) {
+                for (int y = vy - 14; y < vy; y++) {
+                    for (int dx = -2; dx <= 2; dx++) bp.set(vx + dx, y, z, Palette.STONE_BRICKS);
+                }
+            }
+        }
+        // Festive Steam Locomotive & Two Carriages crossing the viaduct (z -10..+12)
+        for (int z = -10; z <= -3; z++) {
+            int vx = -54 - (int) Math.round(Math.cos(z * 0.045) * 6.0);
+            for (int dx = -1; dx <= 1; dx++) {
+                bp.set(vx + dx, vy + 1, z, Palette.BLACK);
+                bp.set(vx + dx, vy + 2, z, z == -10 ? Palette.GOLD : Palette.RED);
+                if (z >= -5) bp.set(vx + dx, vy + 3, z, dx == 0 ? Palette.YELLOW_GLASS : Palette.RED);
+            }
+            if (z == -8) {
+                bp.set(vx, vy + 3, z, Palette.BLACK);
+                bp.set(vx, vy + 4, z, Palette.BLACK);
+                Shapes.sphere(bp, vx, vy + 7, z + 2, 1.8, Palette.of(Material.WHITE_STAINED_GLASS), false);
+            }
+        }
+        for (int car = 0; car < 2; car++) {
+            int zStart = car == 0 ? -1 : 7;
+            BlockData col = car == 0 ? Palette.GREEN : Palette.of(Material.BLUE_CONCRETE);
+            for (int z = zStart; z <= zStart + 5; z++) {
+                int vx = -54 - (int) Math.round(Math.cos(z * 0.045) * 6.0);
+                for (int dx = -1; dx <= 1; dx++) {
+                    bp.set(vx + dx, vy + 1, z, Palette.DARK_OAK_PLANKS);
+                    bp.set(vx + dx, vy + 2, z, dx == 0 && z != zStart && z != zStart + 5 ? Palette.OCHRE_FROGLIGHT : col);
+                    bp.set(vx + dx, vy + 3, z, SNOW);
+                }
             }
         }
     }
 
-    /** Invisible light blocks in the gaps between the floors, so lower floors aren't dark. */
+    // =====================================================================================
+    // Asymmetric Organic Pine Groves & Warm Real Lanterns (NO cube string-light clutter!)
+    // =====================================================================================
+
+    private static void clusteredForestAndLanterns(Blueprint bp) {
+        // Hero grand Christmas tree beside the Workshop courtyard (south-west of workshop)
+        organicTree(bp, -24, 85, 58, 30, SEED + 700);
+        // Clustered alpine pines around the crater ridges (varied heights 11..24, never uniform ring!)
+        int[][] groves = {
+                {-34, -44, 18}, {-44, -36, 15}, {-28, -54, 14},
+                {30, -44, 19}, {42, -38, 16}, {36, -52, 13},
+                {46, 32, 22}, {54, 42, 17}, {38, 48, 15},
+                {-42, 36, 20}, {-52, 44, 16}, {-36, 52, 14},
+                {64, -26, 21}, {70, 22, 18}, {-68, -28, 17}, {-68, 28, 20}
+        };
+        for (int i = 0; i < groves.length; i++) {
+            int gx = groves[i][0], gz = groves[i][1], gh = groves[i][2];
+            double h = cliffTopHeight(gx, gz);
+            if (Double.isNaN(h)) continue;
+            organicTree(bp, gx, (int) Math.round(h) + 1, gz, gh, SEED + 800 + i);
+        }
+        // Subtle warm lanterns on stone cliff brackets along the inner crater rim (no giant candy poles!)
+        for (int k = 0; k < 24; k++) {
+            double a = k * 2 * Math.PI / 24.0;
+            if (Math.abs(Math.sin(a) + 1.0) < 0.25) continue; // skip lobby front
+            double ri = innerRadiusAt(a) + 1.5;
+            int lx = (int) Math.round(Math.cos(a) * ri), lz = (int) Math.round(Math.sin(a) * ri);
+            if (Math.hypot(lx, lz) < 37.5) continue;
+            int ly = 72 + (k % 3) * 10;
+            bp.set(lx, ly + 1, lz, Palette.SPRUCE_FENCE);
+            bp.set(lx, ly, lz, Palette.HANGING_LANTERN);
+        }
+    }
+
+    private static void organicTree(Blueprint bp, int x, int y, int z, int height, long seed) {
+        int h = Math.max(10, height);
+        int leafStart = y + Math.max(2, h / 5);
+        int top = y + h;
+        for (int dy = 0; dy <= h - 2; dy++) {
+            bp.set(x, y + dy, z, Palette.SPRUCE_LOG);
+            if (h >= 20 && dy < h / 3) {
+                for (Dir d : Dir.values()) bp.set(x + d.dx, y + dy, z + d.dz, Palette.SPRUCE_WOOD);
+            }
+        }
+        double maxR = Math.max(2.8, h * 0.31);
+        int tiers = Math.max(3, h / 4);
+        for (int yy = leafStart; yy <= top; yy++) {
+            double t = (yy - leafStart) / (double) Math.max(1, top - leafStart);
+            double tierWave = 0.65 + 0.35 * (1.0 - ((t * tiers) % 1.0));
+            double rr = t > 0.94 ? 0.4 : maxR * Math.pow(1.0 - t, 0.85) * tierWave + 0.6;
+            int ir = (int) Math.ceil(rr) + 1;
+            for (int dx = -ir; dx <= ir; dx++) {
+                for (int dz = -ir; dz <= ir; dz++) {
+                    double dist = Math.hypot(dx, dz);
+                    if (dist <= rr + Math.cos(Math.atan2(dz, dx) * 5 + yy * 0.4) * 0.4) {
+                        if (dx == 0 && dz == 0 && yy < top - 1) continue;
+                        BlockData lf = Shapes.noise2(seed, x + dx, z + dz + yy, 3.5) < 0.32
+                                ? Palette.DARK_OAK_LEAVES : Palette.SPRUCE_LEAVES;
+                        bp.set(x + dx, yy, z + dz, lf);
+                        if (!bp.solid(x + dx, yy + 1, z + dz) && dist > rr * 0.45
+                                && Shapes.noise2(seed + 5, x + dx, z + dz, 3.0) > 0.44) {
+                            bp.set(x + dx, yy + 1, z + dz, Palette.snowLayer(2));
+                        }
+                    }
+                }
+            }
+        }
+        if (h >= 24) {
+            bp.set(x, top + 1, z, Palette.GOLD);
+            bp.set(x, top + 2, z, Palette.OCHRE_FROGLIGHT);
+            bp.set(x, top + 3, z, Palette.END_ROD_UP);
+        }
+    }
+
+    /** Clean even play lighting between the 5 floors so every floor is crisp and readable. */
     private static void betweenFloorLights(Blueprint bp) {
         for (int f = 1; f < FLOORS; f++) {
             int y = FLOOR_Y[f] + 5;
-            for (int x = -28; x <= 28; x += 7)
-                for (int z = -28; z <= 28; z += 7)
+            for (int x = -28; x <= 28; x += 7) {
+                for (int z = -28; z <= 28; z += 7) {
                     if (inFloor(f, x, z)) bp.set(x, y, z, Palette.LIGHT);
-        }
-    }
-
-    // ---------------------------------------------------------------- decor
-
-    private static int[] polar(double r, double deg) {
-        double a = Math.toRadians(deg);
-        return new int[]{(int) Math.round(Math.cos(a) * r), (int) Math.round(Math.sin(a) * r)};
-    }
-
-    private static boolean nearAngle(double deg, double centre, double half) {
-        double d = Math.abs(((deg - centre) % 360 + 540) % 360 - 180);
-        return d < half;
-    }
-
-    private static Dir facingCentre(int x, int z) {
-        return Dir.toward(x, z, 0, 0);
-    }
-
-    private static void giantTree(Blueprint bp) {
-        Decor.christmasTree(bp, GIANT_X, T2 + 1, GIANT_Z, GIANT_H, SEED + 999);
-        presentsOnGround(bp, GIANT_X, GIANT_Z, 9, 17, 22, SEED + 998);
-    }
-
-    /**
-     * Presents in a ring (radius rMin..rMax) around (cx, cz), each standing on the terrain where
-     * its whole footprint is flat ground (skipped otherwise).
-     */
-    private static void presentsOnGround(Blueprint bp, int cx, int cz, double rMin, double rMax, int count, long seed) {
-        Random r = new Random(seed);
-        for (int i = 0; i < count; i++) {
-            double a = i * 2 * Math.PI / count + r.nextDouble() * 0.4;
-            double d = rMin + r.nextDouble() * (rMax - rMin);
-            int w = 2 + r.nextInt(3), dd = 2 + r.nextInt(3), h = 1 + r.nextInt(3);
-            int px = cx + (int) Math.round(Math.cos(a) * d) - w / 2, pz = cz + (int) Math.round(Math.sin(a) * d) - dd / 2;
-            int g = flat(px, pz, w, dd);
-            if (g == Integer.MIN_VALUE) continue;
-            if (bp.solid(px, g + 1, pz) || bp.solid(px + w - 1, g + 1, pz + dd - 1)) continue;
-            Decor.present(bp, px, g + 1, pz, w, h, dd, r);
-        }
-    }
-
-    /** The common ground height of a w x d footprint, or MIN_VALUE when it is not flat ground. */
-    private static int flat(int x, int z, int w, int d) {
-        int g = top(x, z);
-        if (g == Integer.MIN_VALUE) return g;
-        for (int xx = x; xx < x + w; xx++)
-            for (int zz = z; zz < z + d; zz++)
-                if (top(xx, zz) != g) return Integer.MIN_VALUE;
-        return g;
-    }
-
-    private static void terraceDecor(Blueprint bp, Random rnd) {
-        // ---- T1 (y 70): gingerbread houses alternating with small trees
-        int slot = 0;
-        for (int deg = 0; deg < 360; deg += 30, slot++) {
-            if (nearAngle(deg, 270, 25)) continue;      // lobby tower
-            int[] c = polar(47, deg);
-            if (slot % 2 == 0) {
-                int w = 7, d = 7, h = 5 + (slot / 2) % 2;
-                Decor.gingerbreadHouse(bp, c[0] - w / 2, T1, c[1] - d / 2, w, d, h, facingCentre(c[0], c[1]), SEED + deg);
-            } else {
-                int h = 11 + rnd.nextInt(3);
-                Decor.christmasTree(bp, c[0], T1 + 1, c[1], h, SEED + deg);
-                presentsOnGround(bp, c[0], c[1], 5, 6.5, 5, SEED + deg + 1);
-            }
-        }
-        // ---- T2 (y 86): bigger houses, trees and snowmen
-        slot = 0;
-        for (int deg = 12; deg < 372; deg += 24, slot++) {
-            if (nearAngle(deg, 270, 22) || nearAngle(deg, 90, 30)) continue;
-            int[] c = polar(60.5, deg);
-            Dir f = facingCentre(c[0], c[1]);
-            switch (slot % 3) {
-                case 0 -> {
-                    boolean wide = f.alongX();
-                    int w = wide ? 7 : 9, d = wide ? 9 : 7;
-                    Decor.gingerbreadHouse(bp, c[0] - w / 2, T2, c[1] - d / 2, w, d, 6, f, SEED + 500 + deg);
-                }
-                case 1 -> {
-                    Decor.christmasTree(bp, c[0], T2 + 1, c[1], 16 + rnd.nextInt(4), SEED + 600 + deg);
-                    presentsOnGround(bp, c[0], c[1], 6, 8, 6, SEED + 601 + deg);
-                }
-                default -> {
-                    Decor.snowman(bp, c[0], T2 + 1, c[1], 1, f);
-                    int[] l = polar(60.5, deg - 5), r = polar(60.5, deg + 5);
-                    Decor.candyCane(bp, l[0], T2 + 1, l[1], 9, f.right(), 1);
-                    Decor.candyCane(bp, r[0], T2 + 1, r[1], 9, f.left(), 1);
                 }
             }
         }
-        // ---- T3 (y 102): a ring of tall trees
-        for (int deg = 15; deg < 375; deg += 30) {
-            int[] c = polar(76, deg);
-            if (Math.hypot(c[0] - GIANT_X, c[1] - GIANT_Z) < CLEARING_R + 8) continue;
-            if (top(c[0], c[1]) != T3) continue;
-            int h = 24 + rnd.nextInt(5);
-            Decor.christmasTree(bp, c[0], T3 + 1, c[1], h, SEED + 700 + deg);
-            presentsOnGround(bp, c[0], c[1], 9, 12, 6, SEED + 701 + deg);
-        }
-        // big candy canes between the T3 trees (not by the lobby or the giant tree)
-        for (int deg = 30; deg < 360; deg += 60) {
-            if (nearAngle(deg, 90, 40) || nearAngle(deg, 270, 30)) continue;
-            int[] c = polar(78, deg);
-            if (top(c[0], c[1]) != T3) continue;
-            Dir f = facingCentre(c[0], c[1]);
-            Decor.candyCane(bp, c[0], T3 + 1, c[1], 16, f, 2);
-        }
-        // ---- mountains: sparse snowy trees and ice spikes
-        Random mr = new Random(SEED + 42);
-        for (int i = 0; i < 26; i++) {
-            double deg = mr.nextDouble() * 360;
-            if (nearAngle(deg, 90, 20)) continue;
-            double rr = 88 + mr.nextDouble() * 6;
-            int[] c = polar(rr, deg);
-            int t = top(c[0], c[1]);
-            if (t == Integer.MIN_VALUE) continue;
-            Decor.christmasTree(bp, c[0], t + 1, c[1], 9 + mr.nextInt(6), SEED + 800 + i);
-        }
-        for (int i = 0; i < 9; i++) {
-            double deg = i * 40 + 20;
-            int[] c = polar(90, deg);
-            int t = top(c[0], c[1]);
-            if (t == Integer.MIN_VALUE) continue;
-            Decor.iceSpikes(bp, c[0], t + 1, c[1], 3, 3, 9, false, SEED + 900 + i);
-        }
-        // ---- lamp posts along each terrace rim, joined by string lights
-        rimLamps(bp, 0, T1, 9);
-        rimLamps(bp, 1, T2, 8);
-        rimLamps(bp, 2, T3, 7);
-    }
-
-    /** Lamp posts every {@code step} degrees just inside a terrace's inner rim, with lights between. */
-    private static void rimLamps(Blueprint bp, int band, int ground, int step) {
-        List<int[]> posts = new ArrayList<>();
-        for (int deg = 0; deg < 360; deg += step) {
-            double a = Math.toRadians(deg + band * 2.5);
-            double r = bands(a)[band] + 2.2;
-            int x = (int) Math.round(Math.cos(a) * r), z = (int) Math.round(Math.sin(a) * r);
-            if (inLobbyTower(x, z) || inLobbyTower(x + 2, z) || inLobbyTower(x - 2, z)
-                    || inLobbyTower(x, z + 2) || inLobbyTower(x, z - 2)) {
-                posts.add(null);
-                continue;
-            }
-            if (top(x, z) != ground) {
-                posts.add(null);
-                continue;
-            }
-            boolean blocked = false;
-            for (int dy = 1; dy <= 6 && !blocked; dy++)
-                for (int dx = -1; dx <= 1 && !blocked; dx++)
-                    for (int dz = -1; dz <= 1 && !blocked; dz++) {
-                        BlockData d = bp.get(x + dx, ground + dy, z + dz);
-                        if (d != null && !d.getMaterial().isAir() && d.getMaterial() != Material.SNOW) blocked = true;
-                    }
-            if (blocked) {
-                posts.add(null);
-                continue;
-            }
-            Decor.lampPost(bp, x, ground + 1, z, 5);
-            posts.add(new int[]{x, z});
-        }
-        for (int i = 0; i < posts.size(); i++) {
-            int[] a = posts.get(i), b = posts.get((i + 1) % posts.size());
-            if (a == null || b == null) continue;
-            Decor.stringLights(bp, new Pos(a[0], ground + 4, a[1]), new Pos(b[0], ground + 4, b[1]), 1.5, a[0] * 31L + a[1]);
-            // the lamp's own lantern sits at ground + 5; the gold cap at ground + 4 stays
-            bp.set(a[0], ground + 4, a[1], Palette.GOLD);
-            bp.set(b[0], ground + 4, b[1], Palette.GOLD);
-        }
-    }
-
-    /** Six candy pillars on the T3 rim carrying strings of lights across the sky. */
-    private static void skyLights(Blueprint bp) {
-        int[][] tops = new int[6][];
-        for (int k = 0; k < 6; k++) {
-            int[] c = polar(71, k * 60);
-            int base = top(c[0], c[1]);
-            if (base == Integer.MIN_VALUE) base = T3;
-            // tall enough that the strings hang well above the top floor's view (lowest bulb ~y 126)
-            int h = 134 - base;
-            candyPillar(bp, c[0], base + 1, c[1], h, k);
-            tops[k] = new int[]{c[0], base + h, c[1]};
-        }
-        for (int k = 0; k < 3; k++) {
-            int[] a = tops[k], b = tops[k + 3];
-            Decor.stringLights(bp, new Pos(a[0], a[1] - 2, a[2]), new Pos(b[0], b[1] - 2, b[2]), 4, 1000 + k, 3);
-        }
-        for (int k = 0; k < 6; k++) {
-            if (k == 4) continue; // the 240 -> 300 degree string would run through the lobby cabin
-            int[] a = tops[k], b = tops[(k + 1) % 6];
-            Decor.stringLights(bp, new Pos(a[0], a[1] - 4, a[2]), new Pos(b[0], b[1] - 4, b[2]), 3, 2000 + k, 3);
-        }
-    }
-
-    /** A plus-shaped red/white spiral pillar with a gold cap, a lantern and a small star. */
-    private static void candyPillar(Blueprint bp, int x, int y, int z, int h, int seed) {
-        int[][] cells = {{0, 0}, {1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-        for (int i = 0; i < h; i++) {
-            int yy = y + i;
-            for (int c = 0; c < cells.length; c++) {
-                int idx = c == 0 ? 0 : c - 1;
-                boolean red = Math.floorMod(yy + idx * 2 + seed, 8) < 4;
-                bp.set(x + cells[c][0], yy, z + cells[c][1], c == 0 ? Palette.WHITE : red ? Palette.RED : Palette.WHITE);
-            }
-        }
-        int top = y + h;
-        Shapes.disc(bp, x, top, z, 1.6, Palette.GOLD);
-        bp.set(x, top + 1, z, Palette.SEA_LANTERN);
-        Decor.star(bp, x, top + 2, z, new String[]{"..X..", "XXOXX", ".XOX.", "X...X"});
-        // holly ring
-        for (Dir d : Dir.values()) {
-            bp.set(x + d.dx * 2, top - 1, z + d.dz * 2, Palette.SPRUCE_LEAVES);
-            bp.set(x + d.dx * 2, top - 2, z + d.dz * 2, Palette.RED_WOOL);
-        }
-    }
-
-    // ---------------------------------------------------------------- lobby
-
-    private static void lobby(Blueprint bp) {
-        int y = DECK;
-        // deck: spruce planks with stripped-log beams, overhanging the tower front by two blocks
-        for (int x = LOBBY_X1; x <= LOBBY_X2; x++)
-            for (int z = -56; z <= LOBBY_Z2; z++) {
-                boolean beam = Math.floorMod(x, 5) == 0;
-                bp.set(x, y, z, beam ? Palette.axis("stripped_spruce_log", 'z') : Palette.SPRUCE_PLANKS);
-            }
-        for (int x = LOBBY_X1; x <= LOBBY_X2; x += 3)
-            bp.set(x, y - 1, LOBBY_Z2 - 1, Palette.stairs("spruce_stairs", Dir.NORTH, true));
-        for (int x = LOBBY_X1; x <= LOBBY_X2; x++) {
-            bp.set(x, y - 1, LOBBY_Z2, Palette.stairs("spruce_stairs", Dir.NORTH, true));
-            bp.remove(x, y + 1, LOBBY_Z2 - 1);
-        }
-        // the cabin at the back
-        Decor.cabin(bp, -6, y, -65, 13, 9, 6, Dir.SOUTH, SEED + 77);
-        // railing: fence, posts with lanterns, coloured bulbs on the front rail, barrier above
-        BlockData barrier = Palette.of(Material.BARRIER);
-        for (int x = LOBBY_X1; x <= LOBBY_X2; x++) {
-            rail(bp, x, y + 1, LOBBY_Z2, x - LOBBY_X1, true, barrier);
-            rail(bp, x, y + 1, LOBBY_Z1, x - LOBBY_X1, false, barrier);
-        }
-        for (int z = LOBBY_Z1; z <= LOBBY_Z2; z++) {
-            rail(bp, LOBBY_X1, y + 1, z, z - LOBBY_Z1, false, barrier);
-            rail(bp, LOBBY_X2, y + 1, z, z - LOBBY_Z1, false, barrier);
-        }
-        // string lights along both side rails, well above eye level
-        for (int z = LOBBY_Z1 + 10; z + 5 <= LOBBY_Z2; z += 5) {
-            Decor.stringLights(bp, new Pos(LOBBY_X1, y + 4, z), new Pos(LOBBY_X1, y + 4, z + 5), 1.2, z * 7L, 1);
-            Decor.stringLights(bp, new Pos(LOBBY_X2, y + 4, z), new Pos(LOBBY_X2, y + 4, z + 5), 1.2, z * 11L, 1);
-        }
-        // a tree and presents on the deck, benches along the sides, a snowman
-        Decor.christmasTree(bp, -7, y + 1, -50, 10, SEED + 5);
-        presentsRing(bp, -7, y + 1, -50, 4.6, 4, SEED + 6);
-        Decor.snowman(bp, 7, y + 1, -50, 1, Dir.SOUTH);
-        for (int z = -45; z <= -40; z++) {
-            if (z == -43) continue;
-            bp.set(-9, y + 1, z, Palette.stairs("spruce_stairs", Dir.WEST, false));
-            bp.set(9, y + 1, z, Palette.stairs("spruce_stairs", Dir.EAST, false));
-        }
-        bp.set(-9, y + 1, -43, Palette.LANTERN);
-        bp.set(9, y + 1, -43, Palette.LANTERN);
-        Decor.present(bp, -10, y + 1, -38, 2, 1, 2, Material.RED_CONCRETE, Material.GOLD_BLOCK);
-        Decor.present(bp, 9, y + 1, -38, 2, 2, 1, Material.GREEN_CONCRETE, Material.WHITE_WOOL);
-        // red carpet path from the cabin door to the front rail
-        for (int z = -56; z <= -41; z++) {
-            bp.set(0, y + 1, z, Palette.of(Material.RED_CARPET));
-            if (z % 3 == 0) {
-                bp.set(-1, y + 1, z, Palette.of(Material.WHITE_CARPET));
-                bp.set(1, y + 1, z, Palette.of(Material.WHITE_CARPET));
-            }
-        }
-        // small parcels along the front rail (out of the middle of the view) and snow drifts
-        Material[][] parcels = {{Material.RED_CONCRETE, Material.GOLD_BLOCK}, {Material.GREEN_CONCRETE, Material.RED_WOOL},
-                {Material.WHITE_CONCRETE, Material.RED_WOOL}, {Material.RED_CONCRETE, Material.WHITE_WOOL}};
-        int[] px = {-7, -6, 6, 7};
-        for (int i = 0; i < px.length; i++)
-            Decor.present(bp, px[i], y + 1, LOBBY_Z2 - 1, 1, 1, 1, parcels[i][0], parcels[i][1]);
-        for (int x = LOBBY_X1 + 1; x <= LOBBY_X2 - 1; x++) {
-            if (Math.abs(x) <= 3) continue; // keep the view straight ahead clear
-            double n = Shapes.rand01(SEED + 88, x, 0, 0);
-            if (n < 0.55 && bp.get(x, y + 1, LOBBY_Z2 - 1) == null)
-                bp.set(x, y + 1, LOBBY_Z2 - 1, Palette.snowLayer(1 + (int) (n * 4)));
-        }
-        for (int z = LOBBY_Z1 + 10; z <= LOBBY_Z2 - 1; z++)
-            for (int x : new int[]{LOBBY_X1 + 1, LOBBY_X2 - 1}) {
-                double n = Shapes.rand01(SEED + 89, x, 0, z);
-                if (n < 0.5 && bp.get(x, y + 1, z) == null) bp.set(x, y + 1, z, Palette.snowLayer(1 + (int) (n * 4)));
-            }
-        // light the deck (invisible light blocks)
-        for (int x = -9; x <= 9; x += 6)
-            for (int z = -55; z <= -38; z += 6) bp.set(x, y + 4, z, Palette.LIGHT);
-        // wreaths, lanterns and lights on the tower's front face
-        Decor.wreath(bp, -6, y - 9, LOBBY_Z2 - 1, Dir.SOUTH);
-        Decor.wreath(bp, 6, y - 9, LOBBY_Z2 - 1, Dir.SOUTH);
-        Decor.stringLights(bp, new Pos(LOBBY_X1, y - 3, LOBBY_Z2 - 1), new Pos(LOBBY_X2, y - 3, LOBBY_Z2 - 1), 3, 77);
-        // the tower face seen from the lower floors: garlands, wreaths and lanterns at each floor's eye level
-        int face = LOBBY_Z2 - 1;
-        for (int k = 0; k < TntRunMap.FLOORS - 1; k++) {
-            int gy = FLOOR_Y[k + 1] + 6;
-            garland(bp, new Pos(LOBBY_X1, gy, face), new Pos(LOBBY_X2, gy, face), 3.5);
-            Decor.wreath(bp, 0, gy - 7, face, Dir.SOUTH);
-            for (int x = LOBBY_X1 + 2; x <= LOBBY_X2 - 2; x += 5) {
-                if (Math.abs(x) <= 3) continue;
-                bp.set(x, gy - 6, face, Palette.SPRUCE_FENCE);
-                bp.set(x, gy - 7, face, Palette.HANGING_LANTERN);
-            }
-        }
-    }
-
-    /** A sagging garland of spruce/dark-oak leaves with a light bulb every third block. */
-    private static void garland(Blueprint bp, Pos a, Pos b, double sag) {
-        List<Pos> pts = Shapes.catenary(a, b, sag);
-        List<BlockData> lights = Palette.LIGHTS;
-        for (int i = 0; i < pts.size(); i++) {
-            Pos p = pts.get(i);
-            BlockData d = i % 3 == 1 ? lights.get((i / 3) % lights.size())
-                    : i % 2 == 0 ? Palette.SPRUCE_LEAVES : Palette.DARK_OAK_LEAVES;
-            bp.set(p.x(), p.y(), p.z(), d);
-        }
-    }
-
-    /** A few presents in a ring on a flat deck (no ground check). */
-    private static void presentsRing(Blueprint bp, int cx, int y, int cz, double r, int count, long seed) {
-        Random rr = new Random(seed);
-        for (int i = 0; i < count; i++) {
-            double a = Math.PI / 4 + i * 2 * Math.PI / count;
-            int w = 2, d = 2, h = 1 + rr.nextInt(2);
-            int px = cx + (int) Math.round(Math.cos(a) * r) - 1, pz = cz + (int) Math.round(Math.sin(a) * r) - 1;
-            Decor.present(bp, px, y, pz, w, h, d, rr);
-        }
-    }
-
-    private static void rail(Blueprint bp, int x, int y, int z, int i, boolean front, BlockData barrier) {
-        boolean corner = (x == LOBBY_X1 || x == LOBBY_X2) && (z == LOBBY_Z1 || z == LOBBY_Z2);
-        if (front && corner) {
-            // the front rail is fence only (open view over the arena), lantern posts at the corners
-            bp.set(x, y, z, Palette.STRIPPED_SPRUCE_LOG);
-            bp.set(x, y + 1, z, Palette.LANTERN);
-            bp.set(x, y + 2, z, barrier);
-            bp.set(x, y + 3, z, barrier);
-            return;
-        }
-        if (front) {
-            bp.set(x, y, z, Palette.SPRUCE_FENCE);
-            bp.set(x, y + 1, z, barrier);
-            bp.set(x, y + 2, z, barrier);
-            bp.set(x, y + 3, z, barrier);
-            return;
-        }
-        if (i % 5 == 0 || corner) {
-            bp.set(x, y, z, Palette.STRIPPED_SPRUCE_LOG);
-            bp.set(x, y + 1, z, Palette.STRIPPED_SPRUCE_LOG);
-            bp.set(x, y + 2, z, Palette.LANTERN);
-            bp.set(x, y + 3, z, barrier);
-            return;
-        }
-        bp.set(x, y, z, Palette.SPRUCE_FENCE);
-        bp.set(x, y + 1, z, barrier);
-        bp.set(x, y + 2, z, barrier);
-        bp.set(x, y + 3, z, barrier);
     }
 }

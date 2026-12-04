@@ -78,7 +78,7 @@ import java.util.regex.Pattern;
 public final class SantaSneakGame extends BaseGame {
 
     /** Bump when the village blueprint changes (the instance count is folded into mapVersion()). */
-    static final int MAP_VERSION = 4;
+    static final int MAP_VERSION = 5;
     private static final int MAX_INSTANCES = 8;
     /** Hotbar presents: worthless paper drawn as the family's shulker box (nothing to place, open or keep). */
     private static final String[] PRESENT_MODELS = {"red_shulker_box", "lime_shulker_box", "light_blue_shulker_box",
@@ -186,7 +186,7 @@ public final class SantaSneakGame extends BaseGame {
 
     @Override
     public Location visitLocation() {
-        return world == null ? null : new Location(world, 24.5, 102, 64.5, 160f, 24f);
+        return world == null ? null : new Location(world, 28.5, 102, 66.5, 155f, 24f);
     }
 
     @Override
@@ -507,7 +507,7 @@ public final class SantaSneakGame extends BaseGame {
     /** Loads the instance's village chunks async; with a run, each gets a plugin ticket while that run lasts. */
     private CompletableFuture<Void> loadChunks(Inst in, Run forRun) {
         List<CompletableFuture<Chunk>> fs = new ArrayList<>();
-        int x0 = (in.ox - 20) >> 4, x1 = (in.ox + 20) >> 4, z0 = (in.oz - 52) >> 4, z1 = (in.oz + 25) >> 4;
+        int x0 = (in.ox - 24) >> 4, x1 = (in.ox + 24) >> 4, z0 = (in.oz - 56) >> 4, z1 = (in.oz + 32) >> 4;
         for (int cx = x0; cx <= x1; cx++)
             for (int cz = z0; cz <= z1; cz++) {
                 int fx = cx, fz = cz;
@@ -573,7 +573,7 @@ public final class SantaSneakGame extends BaseGame {
         int top = SneakVillage.G + SneakVillage.PLATEAU;
         plate(in.at(-2.5, top + 2.6, -41.0, 0f, 0f), Msg.component(key("sign")), Display.Billboard.VERTICAL, 220, 1f, 1f);
         Component bridge = Msg.component(key("bridge-sign"));
-        for (double bx : new double[]{-10.5, 11.5}) {
+        for (double bx : new double[]{-13.5, 13.5}) {
             plate(in.at(bx, top + 2.9, -40.5, 0f, 0f), bridge, Display.Billboard.VERTICAL, 200, 1.2f, 1f);
         }
         if (in.run != null) for (int i = 0; i < in.doors.length; i++) setDoorText(in, i, in.run.delivered[i]);
@@ -764,7 +764,7 @@ public final class SantaSneakGame extends BaseGame {
         int bx = (int) Math.floor(lx), bz = (int) Math.floor(lz);
         for (SneakHouse h : SneakVillage.HOUSES) {
             int[] b = h.bounds();
-            if (bx >= b[0] && bx <= b[1] && bz >= b[2] && bz <= b[3]) return h.index;
+            if (bx >= b[0] && bx <= b[1] && bz >= b[2] && bz <= b[3] && y <= h.chimneyY + 2) return h.index;
         }
         return -1;
     }

@@ -56,7 +56,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class TntRunGame extends ArenaGame {
 
     /** Bump whenever the map code changes: the world rebuilds. */
-    static final int MAP_VERSION = 6;
+    static final int MAP_VERSION = 7;
 
     private static final int FEATHER_SLOT = 0;
     private static final String JUMP_TAG = "tntrun-jump";
@@ -144,7 +144,7 @@ public final class TntRunGame extends ArenaGame {
     @Override
     protected void onMapReady(boolean freshlyBuilt) {
         if (sign != null) despawn(sign);
-        sign = spawn(new Location(world, 0.5, TntRunMap.DECK + 4.6, -55.9), TextDisplay.class, t -> {
+        sign = spawn(new Location(world, 0.5, TntRunMap.DECK + 5.2, -52.5), TextDisplay.class, t -> {
             t.text(Msg.component(key("lobby-sign")));
             t.setBillboard(Display.Billboard.VERTICAL);
             t.setShadowed(true);
@@ -168,12 +168,12 @@ public final class TntRunGame extends ArenaGame {
 
     @Override
     public Location visitLocation() {
-        return new Location(world, 40.5, 120, 40.5, 135f, 24f);
+        return new Location(world, 36.5, 126, -34.5, 42f, 22f);
     }
 
     @Override
     protected Location lobbySpawn() {
-        return world == null ? null : new Location(world, 0.5, TntRunMap.DECK + 1, -41.5, 0f, 22f);
+        return world == null ? null : new Location(world, 0.5, TntRunMap.DECK + 1, -43.5, 0f, 22f);
     }
 
     @Override

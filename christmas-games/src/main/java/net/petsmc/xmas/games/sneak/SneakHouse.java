@@ -6,43 +6,41 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One family's house in the village: its footprint, orientation and the gameplay spots inside it,
- * all in village-local coordinates (the game adds the instance origin).
+ * One family's house in the village: its footprint, orientation, varied roof/chimney height,
+ * interior layout variant, and gameplay spots, all in village-local coordinates.
  * <p>Local frame: {@code lx} runs along the front wall (0..w-1 inside), {@code lz} runs from the back
  * wall (lz 0 = the row against it) to the front wall (lz D-1 = the row inside the door). Walls are at
  * lx -1 / w and lz -1 / D. The door is at the middle of the front wall and faces {@link #f}.
- * <pre>
- *   back wall  (lz -1) : fireplace alcove lx 2..4 (drop cell lx 3), chimney straight above it
- *   inside             : rug, beds/armchairs on the left, island cover (w >= 13), tree on the right
- *   front wall (lz D)  : iron door at lx mid, family name plate above it
- * </pre>
- * Heights: floor block y 64, room air 65..69, ceiling y 70, roof 71..77 (ridge 77), chimney top 75.
  */
 final class SneakHouse {
 
     static final int D = 9;
     static final int FLOOR = 64;
     static final int TOP = 70;
+    /** Default/reference ridge height. Individual houses vary via {@link #ridgeY}. */
     static final int RIDGE = TOP + 7;
-    static final int CHIMNEY = TOP + 5;
+    /** Maximum chimney height across all houses (used as upper bound check). */
+    static final int CHIMNEY = TOP + 8;
 
     /** A watcher: name key (messages sneak.watchers.&lt;key&gt;), kid or parent, speed factor, doze chance, path. */
     record WatcherSpec(String nameKey, boolean kid, double speed, double doze, int[][] path) {
     }
 
     final int index, cx, cz, w, style;
+    final int ridgeY, chimneyY;
     final Dir f;
     final boolean mirror;
     final List<WatcherSpec> watchers;
     final int mid;
     /** Fireplace drop column (lx), tree trunk (tx, tz), delivery spot (sx, sz). */
     final int fx = 3, tx, tz = 5, sx, sz = 5;
-    /** First lx of the 2-high island (cover), or -1. */
-    final int island;
-    /** Left wall furniture: beds (w >= 13) or armchairs. */
+    /** First lx and width (1 or 2) of the 2-high interior cover island (all houses now have cover!). */
+    final int island, islandW;
+    /** Left wall furniture: beds (w >= 13) or living/kitchen nook. */
     final boolean beds;
 
-    SneakHouse(int index, int cx, int cz, Dir f, int w, boolean mirror, int style, List<WatcherSpec> watchers) {
+    SneakHouse(int index, int cx, int cz, Dir f, int w, boolean mirror, int style,
+               int ridgeY, int chimneyY, List<WatcherSpec> watchers) {
         this.index = index;
         this.cx = cx;
         this.cz = cz;
@@ -50,12 +48,24 @@ final class SneakHouse {
         this.w = w;
         this.mirror = mirror;
         this.style = style;
+        this.ridgeY = ridgeY;
+        this.chimneyY = chimneyY;
         this.watchers = watchers;
         this.mid = (w - 1) / 2;
         this.tx = w - 3;
         this.sx = w - 6;
         this.beds = w >= 13;
-        this.island = w >= 15 ? 5 : w >= 13 ? 4 : -1;
+        // Every house (including houses 1-2!) gets a 2-block-tall cover partition at lz = 5
+        if (w >= 15) {
+            this.island = 5;
+            this.islandW = 2;
+        } else if (w >= 13) {
+            this.island = 4;
+            this.islandW = 2;
+        } else {
+            this.island = 3;
+            this.islandW = 1;
+        }
     }
 
     // ------------------------------------------------------------------ frame
@@ -105,17 +115,16 @@ final class SneakHouse {
 
     /** Where a spotted Santa lands: on the roof just uphill of the chimney, facing it. {x, y, z, yaw}. */
     double[] roofSpot() {
-        return new double[]{x(fx, 2) + 0.5, CHIMNEY + 1.0, z(fx, 2) + 0.5, f.opposite().yaw};
+        return new double[]{x(fx, 2) + 0.5, chimneyY + 1.0, z(fx, 2) + 0.5, f.opposite().yaw};
     }
 
     /** Top of the chimney hole (particles). */
     double[] chimneyTop() {
-        return new double[]{x(fx, 0) + 0.5, CHIMNEY + 1.1, z(fx, 0) + 0.5};
+        return new double[]{x(fx, 0) + 0.5, chimneyY + 1.1, z(fx, 0) + 0.5};
     }
 
     /** The name plate in front of the wall above the door: {x, y, z, yaw}. */
     double[] doorDisplay() {
-        // just in front of the garland that hangs over the door (one block out from the wall)
         double px = x(mid, D) + 0.5 + f.dx * 1.56, pz = z(mid, D) + 0.5 + f.dz * 1.56;
         return new double[]{px, TOP - 1 + 0.02, pz, f.yaw};
     }

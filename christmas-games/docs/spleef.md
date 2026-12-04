@@ -1,7 +1,7 @@
 # Spleef: "Snow Globe" (`spleef`)
 
 Class `net.petsmc.xmas.games.spleef.SpleefGame` (extends `ArenaGame`), map code in `SpleefMap`.
-Spec: DESIGN.md section 4.2. **MAP_VERSION = 5.**
+Spec: DESIGN.md section 4.2. **MAP_VERSION = 6.**
 
 ## How it plays
 
@@ -106,26 +106,26 @@ section. Otherwise the global `arena:` values are used.
 
 All other arena lines (`win`, `eliminated-title`, bars, ...) come from `arena.*`.
 
-## Map layout (world `xmas_spleef`, everything round x 0, z 0)
+## Map layout (world `xmas_spleef`, everything round x 0, z 0, MAP_VERSION 6)
 
 | what | where |
 |---|---|
-| Glass globe | hollow sphere, radius 30, centre (0, 100, 0). Glass from y 76 up, with about 2.5 % light-blue and 2 % white stained-glass sparkle |
-| Lobby balcony | deck at y 114, from radius 15.5 out to the glass. Light-blue glass-pane railing (2 high) with quartz posts and lanterns. Red carpet ring, small trees, presents, lamps, benches, snow drifts. Light garlands and hanging lanterns underneath |
-| Lobby spawn | random spot at radius 17.8 ± 0.4, angle south ± 0.1 rad (between two railing posts), y 115, facing the middle, pitch 26 |
-| Lobby area (`inLobby`) | the deck only: y ≥ 113.5 and radius ≥ 15.5. A queued player who drops into the hole or onto a floor is sent back to the deck |
-| Rules sign | TextDisplay at (0.5, 114.9, 12.5), over the hole, in the spawn view. Not saved with the chunk; respawned every 2 s when missing (chunk unload) |
-| Top floor (3) | y 106: snow radius 11.5 plus rim to 12.5. Light-blue snowflake (one branch pair). Spawns at y 107 |
-| Middle floor (2) | y 98: snow radius 13.5 plus rim to 14.5. Red (peppermint) snowflake |
-| Bottom floor (1) | y 90: snow radius 15.5 plus rim to 16.5. Green (holly) snowflake. Out below y 90 |
-| Floor pattern | plain snow blocks with a 6-arm concrete snowflake in the floor's colour, rotated per floor (so a hole shows at a glance which floor is under it). Rim: gold, the floor colour and sea-lantern gems. No ice and no grey concrete sprinkle (nothing slippery to walk on) |
-| Spectate spot | (0.5, 113, 14.5), looking down at the top floor |
-| `inBounds` | radius 19.5 from the axis and below y 113 |
-| Chandelier | gold/glowstone pixel star (y 119-127) on a chain from the dome, and six stained-glass baubles (r 1.8, sea-lantern core, y 124-125) on chains |
-| Village | at the bottom of the globe, ground y 77, everything at y 88 or lower. Snow banked against the glass only up to y 79, so the village shows through the glass from the plaza; a ring of 16 lanterns on the snow inside the glass. A town tree with presents, a stone ring path, a frozen pond, six tiny lit houses, small trees, lamp posts, two snow golems |
-| Pedestal | y 55-75, radius 26.5 stepping to 20: dark-oak plinth, gold bands with sea-lantern gems, and a red drum (dark red border) with gold lettering **MERRY** over **CHRISTMAS**, centred on the south and again on the north, white snowflakes on the east and west. Holly garland with berries and lights on the lip, lanterns on the plinth and the collar |
-| Plaza island | snow ground at y 54, radius about 58 with a wavy edge, stone and ice cliffs, hanging ice spikes underneath. Ring path round the pedestal and four avenues (N/E/S/W) with hooked candy-cane lamps and string lights, giant candy canes, present piles. Giant trees (h 38-44) on the diagonals with light garlands draped to the globe. Eight gingerbread houses and cabins at the edge, four snowmen by the E/W avenues, about 34 smaller trees, ice-spike clusters |
-| Visit view | (0.5, 86, 80.5), looking north at the globe |
+| Glass globe | hollow sphere, radius 40, centre (0, 104, 0). Frosted white/light-blue stained-glass gradient at the base (y 75-88) and snow-crown apex (y 136-144), crystal-clear glass at eye level (y 89-135) |
+| Lobby balcony | deck at y 126, from radius 25.0 out to the glass (~33.4). Connected light-blue glass-pane railing with quartz posts and lanterns, red carpet ring, benches, lamps, and a **South Winter Arrival Gateway** framing the spawn |
+| Lobby spawn | random spot at radius 27.4 ± 0.4, south ± 0.08 rad, y 127, facing the middle, pitch 28 |
+| Lobby area (`inLobby`) | the deck only: y ≥ 125.5 and radius ≥ 25.0 (to R + 2). Queued players who drop in are sent back |
+| Rules sign | TextDisplay at (0.5, 127.0, 15.0) — kept in chunk (0, 0), over the hole in front of the spawn |
+| Top floor (2) | y 114: "Starlight Glade" — 40-wide 8-lobed alpine frost medallion with 4 diamond skylights at r 7.8. Snow/calcite + light-blue snowflake ribs, gold/sea-lantern rim gems (no ice). Spawns at y 115 on verified solid cells |
+| Middle floor (1) | y 102 (12 below top): "Holly Archipelago" — offset (+2.5, -2.0) central octagonal hub + 5 outer islands linked by 3-wide chokepoint bridges and partial rim causeways. Snow/white + crimson/red terracotta trim (no ice) |
+| Bottom floor (0) | y 90 (12 below middle): "Evergreen Crescent" — offset (-3.0, +3.0) scalloped arena with 4 large oval drop craters so upper edges aren't safe. Snow/calcite + green/lime holly veins (no ice). Out below y 90 |
+| Melt rings | multi-source BFS distance from each floor's outer/hole edges (contiguous from 0) |
+| Spectate spot | (0.5, 123, 22.5), yaw 180, pitch 38 |
+| `inBounds` | radius 27.5 (`ARENA_R`) from the axis and below y 125; perch-free air band y 89-124 |
+| Chandelier | sculpted gold/glowstone star (y 131-139) + six stained-glass baubles on chains high under the dome |
+| Village | visible miniature alpine village at y 75-87 (below the perch-free band), seen through floor gaps and clear glass: frozen brook & arched stone footbridge, cobbled square, miniature clock-chapel, 7 warm-lit cottages, market stalls, plaza pine, snowmen, street lanterns |
+| Pedestal | ornate sculpted base (y 53-74): stepped deepslate/dark-oak plinth, concave coving, recessed crimson drum with 16 proud pilasters, overhanging cornice with stair corbels & restrained gold trim, holly collar, and **raised Smooth Quartz `MERRY CHRISTMAS` lettering** (South & North) plus relief snowflakes (East & West) |
+| Plaza island | sculpted rocky island (y 22-52, organic radius ~64-74) with layered rock strata and real cliff overhangs, icicles underneath, crystalline frozen lake with wooden skating pier, two alpine cottages, South Welcome Gate, custom leaning pines with clustered ornaments, and a hollow snow-capped alpine mountain & pine backdrop ring (r 76-110) |
+| Visit view | (0.5, 84, 96.5), looking north through the Welcome Gate at the pedestal, globe, village and mountains |
 
 Lighting: invisible light blocks sit on a grid 3 blocks under each floor, over the village and above the
 balcony deck. Everything else is lit by froglights, sea lanterns and lanterns.

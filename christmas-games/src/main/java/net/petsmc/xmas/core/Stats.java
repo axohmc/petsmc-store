@@ -51,9 +51,14 @@ public final class Stats {
         return u + "." + game + "." + field;
     }
 
-    /** A stat value (0 if none; best-ms is -1 if none). */
+    /** True when {@code field} is a timed stat (e.g. "best-ms", "best-ms-v5", "best-ms.pines"): lower is better. */
+    public static boolean isTimeField(String field) {
+        return field != null && field.startsWith(BEST_MS);
+    }
+
+    /** A stat value (0 if none; best-ms* fields are -1 if none). */
     public long get(UUID u, String game, String field) {
-        return data.getLong(path(u, game, field), BEST_MS.equals(field) ? -1L : 0L);
+        return data.getLong(path(u, game, field), isTimeField(field) ? -1L : 0L);
     }
 
     /** Adds {@code amount} to a counter stat. */
@@ -72,27 +77,37 @@ public final class Stats {
         add(p, game, WINS, 1);
     }
 
-    /** Best time in ms, or -1. */
+    /** Best time in ms for the default {@link #BEST_MS} field, or -1. */
     public long best(UUID u, String game) {
         return get(u, game, BEST_MS);
     }
 
-    /** Records a finish time; true when it is a new personal best. */
+    /** Best time in ms for a specific {@code best-ms*} field, or -1. */
+    public long best(UUID u, String game, String field) {
+        return get(u, game, field);
+    }
+
+    /** Records a finish time in the default {@link #BEST_MS} field; true when it is a new personal best. */
     public boolean recordBest(Player p, String game, long ms) {
+        return recordBest(p, game, BEST_MS, ms);
+    }
+
+    /** Records a finish time in a specific {@code best-ms*} field; true when it is a new personal best. */
+    public boolean recordBest(Player p, String game, String field, long ms) {
         touchName(p);
-        long old = best(p.getUniqueId(), game);
+        long old = get(p.getUniqueId(), game, field);
         if (old < 0 || ms < old) {
-            data.set(path(p.getUniqueId(), game, BEST_MS), ms);
+            data.set(path(p.getUniqueId(), game, field), ms);
             dirty = true;
             return true;
         }
         return false;
     }
 
-    /** Top n for a game and field (best-ms ascending, counters descending). */
+    /** Top n for a game and field (any best-ms* field ascending, counters descending). */
     public List<Entry> top(String game, String field, int n) {
         List<Entry> out = new ArrayList<>();
-        boolean asc = BEST_MS.equals(field);
+        boolean asc = isTimeField(field);
         for (String key : data.getKeys(false)) {
             ConfigurationSection s = data.getConfigurationSection(key);
             if (s == null || !s.contains(game + "." + field)) continue;

@@ -141,7 +141,7 @@ menu:
         - '<#AAAAAA>Beat your best time.'
       facts:
         - '<#AAAAAA>Players: <#FFFFFF>Solo'
-        - '<#AAAAAA>Shafts: <#FFFFFF><levels>'
+        - '<#AAAAAA>Maps: <#FFFFFF><levels> <#AAAAAA>(<total> total)'
     sneak:
       name: '<#4DDC1E>Santa''s Sneak'
       description:
@@ -318,40 +318,56 @@ spleef:
 # --- end spleef ---
 
 # --- dropper ---
-# Chimney Drop. Placeholders: <level> <levels> <name> <difficulty> <fails> <time> <best> <old> <seconds> <count>
+# Chimney Drop. Placeholders: <level> <levels> <stage> <stages> <name> <difficulty> <fails> <time> <best> <old> <seconds> <count>
 dropper:
   levels:
+    pines: 'Frosted Pines'
+    peppermint: 'Peppermint Factory'
+    giftwrap: 'Gift Wrap Avalanche'
+    chandelier: 'Ornament Ballroom'
+    gingerbread: 'Gingerbread Skyscraper'
+    workshop: 'Toy Workshop Gears'
+    icecave: 'Frozen Falls Cavern'
+    stables: 'Reindeer Hayloft'
+    aurora: 'Northern Lights Abyss'
+    chimney: 'Santa''s Last Chimney'
+    # legacy keys kept for backwards compatibility
     candy: 'Candy Cane Forest'
     ornament: 'Ornament Drop'
-    gingerbread: 'Gingerbread Tower'
     presents: 'Present Avalanche'
-    chimney: 'Santa''s Chimney'
   difficulty:
     easy: '<#3FBF5F>Easy'
     medium: '<#F2C14E>Medium'
     hard: '<#E23C3C>Hard'
-  # TextDisplay over each start board.
-  sign: "<#F2C14E>Level <level>/<levels> <#7A8794>» <#FFFFFF><name>\n<difficulty> <#7A8794>» <#9ED8F5>Land in the water"
+  # TextDisplay over each stage's diving board.
+  sign: "<#F2C14E><name> <#7A8794>» <#FFFFFF>Stage <stage>/<stages>\n<difficulty> <#7A8794>» <#9ED8F5>Land in the water"
   welcome-title: '<#F2C14E>Chimney Drop'
-  welcome-subtitle: '<#FFFFFF>Level <level>/<levels> <#7A8794>» <#FFFFFF><name>'
-  welcome: '<#FFFFFF>Walk off the board, steer while you fall and land in the <#9ED8F5>water<#FFFFFF>. Five shafts, one clock. <#7A8794>/xmas leave to stop'
+  welcome-subtitle: '<#FFFFFF>Map <level>/<levels> <#7A8794>» <#FFFFFF><name>'
+  welcome: '<#FFFFFF>Walk off the board, steer while you fall and land in the <#9ED8F5>water<#FFFFFF>. <levels> multi-stage Christmas maps, one clock. <#7A8794>/xmas leave to stop'
   your-best: '<#7A8794>Your Best » <#F2C14E><best>'
-  level-title: '<#F2C14E>Level <level>/<levels> <#7A8794>» <#FFFFFF><name>'
-  level-subtitle: '<#3FBF5F>Splash! <#7A8794>» <#FFFFFF><time>'
+  stage-title: '<#9ED8F5>Stage <stage>/<stages>'
+  stage-subtitle: '<#FFFFFF><name> <#7A8794>» <#F2C14E><time>'
+  level-title: '<#F2C14E>Map <level>/<levels> <#7A8794>» <#FFFFFF><name>'
+  level-subtitle: '<#3FBF5F>Map Clear! <#7A8794>» <#FFFFFF><time>'
+  map-best: '<#3FBF5F>New Map Best! <#FFFFFF><name> <#7A8794>» <#F2C14E><time>'
   splat-title: '<#E23C3C>Splat!'
-  splat-subtitle: '<#7A8794>Back to the top » <#FFFFFF>Fails <fails>'
-  action-bar: '<#F2C14E>Level <level>/<levels> <#7A8794>» <#FFFFFF><name> <#7A8794>» <#E23C3C>Fails <#FFFFFF><fails>'
+  splat-subtitle: '<#7A8794>Back to stage <stage> » <#FFFFFF>Fails <fails>'
+  action-bar: '<#F2C14E>Map <level>/<levels> <#7A8794>» <#FFFFFF><name> <#7A8794>(<stage>/<stages>) » <#E23C3C>Fails <#FFFFFF><fails>'
   action-finished: '<#3FBF5F>Finished <#7A8794>» <#F2C14E><time>'
   bar-ready: '<#F2C14E>Chimney Drop <#7A8794>» <#FFFFFF>The clock starts when you jump'
-  bar-running: '<#F2C14E>Chimney Drop <#7A8794>» <#FFFFFF><time> <#7A8794>» Level <level>/<levels>'
+  bar-running: '<#F2C14E>Chimney Drop <#7A8794>» <#FFFFFF><time> <#7A8794>» Map <level>/<levels> (Stage <stage>/<stages>)'
   bar-finished: '<#3FBF5F>Finished <#7A8794>» <#F2C14E><time>'
   win-title: '<#F2C14E>You Made It!'
   win-subtitle: '<#FFFFFF><time> <#7A8794>» <#FFFFFF>Fails <fails>'
   win-best-subtitle: '<#3FBF5F>New Personal Best <#7A8794>» <#F2C14E><time>'
-  finished: '<#F2C14E>❄ <#FFFFFF>All five shafts in <#F2C14E><time> <#7A8794>» <#FFFFFF>Fails <fails>'
+  finished: '<#F2C14E>❄ <#FFFFFF>All <levels> dropper maps cleared in <#F2C14E><time> <#7A8794>» <#FFFFFF>Fails <fails>'
+  unranked-finish: '<#7A8794>Practice run (used /xmas dropper goto): time not ranked.'
   new-best: '<#3FBF5F>New Personal Best! <#7A8794>Old Best » <#FFFFFF><old>'
   first-best: '<#3FBF5F>Your first finish. That''s your personal best to beat!'
   going-home: '<#7A8794>Back to where you were in <#FFFFFF><seconds>s<#7A8794>. <click:run_command:/xmas join dropper><#F2C14E>/xmas join dropper</click> <#7A8794>to go again.'
+  goto-ok: '<#9ED8F5>Practice jump » <#FFFFFF><name> <#7A8794>Stage <stage>/<stages> (unranked)'
+  goto-unknown-map: '<#E23C3C>Unknown dropper map <#FFFFFF><map><#E23C3C>.'
+  goto-bad-stage: '<#E23C3C>Stage must be between 1 and <#FFFFFF><stages><#E23C3C>.'
   menu-status: '<#AAAAAA>Dropping Now: <#FFFFFF><count>'
 # --- end dropper ---
 
