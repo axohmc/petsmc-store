@@ -26,12 +26,17 @@ general:
   busy: '<#E23C3C>Finish what you''re doing first. <#7A8794>You can''t join a game right now.'
   wrong-world: '<#E23C3C>You can''t join a game from here. <#7A8794>Go to spawn or your island first.'
   command-blocked: '<#E23C3C>That doesn''t work during a game. <#7A8794>/xmas leave first'
+  backpack-blocked: '<#E23C3C>Your Backpack is locked during a live multiplayer match!'
   # <count> = items that arrived during a game and did not fit in the player's inventory
   items-waiting: '<#F2C14E><count> <#7A8794>item(s) you got during the game didn''t fit. Make room: they come back by themselves.'
   items-back: '<#3FBF5F><count> <#7A8794>item(s) you got during the game are back in your inventory.'
   left: '<#7A8794>You left <game><#7A8794>. Your things are back.'
   stopped: '<game> <#7A8794>was stopped by staff. Your things are back.'
   world-locked: '<#E23C3C>That is a Christmas Games world. <#7A8794>/xmas to play'
+
+rewards:
+  candy-canes: '<#FF4444>❄ <#3FBF5F>+<#F2C14E><amount> Candy Canes <#7A8794>» <#9ED8F5><reason>'
+  candy-canes-simple: '<#FF4444>❄ <#3FBF5F>+<#F2C14E><amount> Candy Canes'
 
 # <usage>, <game>
 command:
@@ -142,6 +147,15 @@ menu:
       facts:
         - '<#AAAAAA>Players: <#FFFFFF>Solo'
         - '<#AAAAAA>Maps: <#FFFFFF><levels> <#AAAAAA>(<total> total)'
+    skate:
+      name: '<#4DDC1E>Ice Skating'
+      description:
+        - '<#AAAAAA>Drift on blue ice through a Christmas valley.'
+        - '<#AAAAAA>Race through crystal caves and candy canes.'
+        - '<#AAAAAA>Beat your best time for Candy Canes.'
+      facts:
+        - '<#AAAAAA>Players: <#FFFFFF>Solo'
+        - '<#AAAAAA>Laps: <#FFFFFF><laps>'
     sneak:
       name: '<#4DDC1E>Santa''s Sneak'
       description:
@@ -239,7 +253,7 @@ tntrun:
     - '<#FFFFFF>Keep running, drop through the floors and be the last one up!'
     - '<#FFFFFF>Press jump again in mid-air to <#F2C14E>Double Jump <#7A8794>(the feathers in your hotbar, one per landing).'
     - '<#FFFFFF>Stay on the floors: standing on decorations puts you <#E23C3C>out<#FFFFFF>.'
-    - '<#FFFFFF>Later the floors <#E23C3C>melt <#FFFFFF>from the edge in, so head for the middle. <#7A8794>Red bed or /xmas leave to quit.'
+    - '<#FFFFFF>Later the floors <#E23C3C>melt <#FFFFFF>from the edge in, so head for the middle. <#7A8794>/xmas leave to quit.'
   round-start: '<#9ED8F5>Keep moving! <#7A8794>Double Jumps » <#F2C14E><jumps>'
   lobby-sign: '<#E23C3C>TNT Run<newline><#9ED8F5>North Pole Plaza'
   countdown-subtitle: '<#FFFFFF>Get ready to run!'
@@ -292,7 +306,7 @@ spleef:
     - '<#7A8794>» <#FFFFFF>Every block gives a <#FFFFFF>Snowball<#7A8794>: throw it at the floor or at a player.'
     - '<#7A8794>» <#FFFFFF>Fall below the bottom floor and you''re out. <#F2C14E>Last one standing wins!'
     - '<#7A8794>» <#FFFFFF>Stay on the snow: standing on the rim or decorations puts you <#E23C3C>out<#FFFFFF>.'
-    - '<#7A8794>» <#FFFFFF>Later the snow <#E23C3C>melts <#FFFFFF>from the edge in. <#7A8794>Red bed or /xmas leave to quit.'
+    - '<#7A8794>» <#FFFFFF>Later the snow <#E23C3C>melts <#FFFFFF>from the edge in. <#7A8794>/xmas leave to quit.'
   countdown-subtitle: '<#FFFFFF>Get your shovel ready!'
   get-ready-subtitle: '<#FFFFFF>Digging opens after GO'
   go-subtitle: '<#FFFFFF>Dig the snow out from under them!'
@@ -377,6 +391,48 @@ dropper:
   goto-bad-stage: '<#E23C3C>Stage must be between 1 and <#FFFFFF><stages><#E23C3C>.'
   menu-status: '<#AAAAAA>Dropping Now: <#FFFFFF><count>'
 # --- end dropper ---
+
+# --- skate ---
+# Ice Skating (North Pole Ice Drift). Placeholders: <lap> <laps> <cp> <total> <next> <speed> <time> <best> <old> <seconds> <count>
+skate:
+  checkpoints:
+    start: 'Finish Line'
+    village: 'Gingerbread Village'
+    tree: 'Giant Christmas Tree'
+    cavern: 'Crystal Ice Cavern'
+    bridge: 'Covered Alpine Bridge'
+    peppermint: 'Candy-Cane Chicane'
+  sign: "<#4DDC1E>❄ <#FFFFFF>North Pole Ice Skating <#4DDC1E>❄\n<#9ED8F5>Drift around the blue-ice circuit!\n<#F2C14E>3 Laps » Win Candy Canes"
+  welcome-title: '<#4DDC1E>Ice Skating'
+  welcome-subtitle: '<#FFFFFF>North Pole Drift Circuit <#7A8794>» <#F2C14E><laps> Laps'
+  welcome: '<#FFFFFF>Steer your <#9ED8F5>Ice Sled <#FFFFFF>around the blue-ice circuit for <#F2C14E><laps> laps<#FFFFFF>! Earn <#F2C14E>Candy Canes <#FFFFFF>every lap and on finish. <#7A8794>/xmas leave to quit'
+  your-best: '<#7A8794>Your Best » <#F2C14E><best>'
+  item-cp-name: '<#9ED8F5>Back to Sled / Checkpoint <#7A8794>» Right-Click'
+  item-cp-lore:
+    - '<#7A8794>Remount your Ice Sled at your'
+    - '<#7A8794>last cleared checkpoint.'
+  item-restart-name: '<#F2C14E>Restart Run <#7A8794>» Right-Click'
+  item-restart-lore:
+    - '<#7A8794>Start a fresh timed run from'
+    - '<#7A8794>the starting grid.'
+  reset-cp: '<#9ED8F5>❄ Back on track at your last checkpoint!'
+  restarted: '<#F2C14E>❄ Run restarted — good luck!'
+  hud: '<#9ED8F5>⚡ <#FFFFFF><speed> b/s <#7A8794>» <#4DDC1E>Lap <lap>/<laps> <#7A8794>» Next: <#F2C14E><next>'
+  bar-ready: '<#4DDC1E>Ice Skating <#7A8794>» <#FFFFFF>Drive forward to start the clock (<laps> laps)'
+  bar-running: '<#4DDC1E>Ice Skating <#7A8794>» <#FFFFFF>Lap <lap>/<laps> <#7A8794>(<cp>/<total>) » <#F2C14E><time>'
+  bar-finished: '<#3FBF5F>Finished! <#7A8794>» <#F2C14E><time>'
+  lap-title: '<#9ED8F5>Lap <lap>/<laps>'
+  final-lap-title: '<#F2C14E>Final Lap!'
+  lap-subtitle: '<#FFFFFF>Time <#F2C14E><time>'
+  win-title: '<#F2C14E>Finish!'
+  win-subtitle: '<#FFFFFF>3 Laps in <#F2C14E><time>'
+  win-best-subtitle: '<#3FBF5F>New Personal Best <#7A8794>» <#F2C14E><time>'
+  finished: '<#4DDC1E>❄ <#FFFFFF>Completed <#F2C14E><laps> laps <#FFFFFF>in <#F2C14E><time><#FFFFFF>!'
+  new-best: '<#3FBF5F>New Personal Best! <#7A8794>Old Best » <#FFFFFF><old>'
+  first-best: '<#3FBF5F>Your first finish — that''s your personal best to beat!'
+  going-home: '<#7A8794>Back to where you were in <#FFFFFF><seconds>s<#7A8794>. <click:run_command:/xmas join skate><#4DDC1E>/xmas join skate</click> <#7A8794>to race again.'
+  menu-status: '<#AAAAAA>Skating Now: <#FFFFFF><count>'
+# --- end skate ---
 
 # --- sneak ---
 # Santa's Sneak. Placeholders: <family> <num> <total> <lives> <left> <done> <time> <best> <position>

@@ -2,18 +2,21 @@ package net.petsmc.xmas.core;
 
 import net.petsmc.xmas.XmasGames;
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
 
 /**
- * Console-command rewards from config.yml: {@code rewards.enabled} (default false) and
- * {@code rewards.<game>.<win|play|complete>} lists with {@code %player%}.
- * <p>A reward earned while the player is still in a game (or has a stash waiting) is <b>owed</b>,
- * not run: the stash restore would wipe items or XP it gave. Owed rewards are kept in stats.yml
- * ({@code <uuid>.<game>.reward-owed-<kind>}) and paid by {@link #payOwed} a tick after the
- * player's things are back (BaseGame.leave), or shortly after their next join (quit / server stop).
+ * Rewards from config.yml:
+ * <ul>
+ *   <li><b>Candy Canes ({@code rewards.candy-canes.*})</b>: live event currency awarded via
+ *       {@code pickups give %player% %amount% candy_canes} immediately on Dropper level clears,
+ *       PvP kills, PvP match wins, and Ice Skating laps/finishes.</li>
+ *   <li><b>Command rewards ({@code rewards.enabled} + {@code rewards.<game>.<win|play|complete>})</b>:
+ *       deferred until the player's own inventory and XP are restored (safe for item/XP commands).</li>
+ * </ul>
  */
 public final class Rewards {
 
@@ -39,6 +42,78 @@ public final class Rewards {
 
     private static boolean enabled() {
         return plugin != null && plugin.getConfig().getBoolean("rewards.enabled", false);
+    }
+
+    private static boolean candyEnabled() {
+        return plugin != null && plugin.getConfig().getBoolean("rewards.candy-canes.enabled", true);
+    }
+
+    private static String candyCommand() {
+        return plugin == null ? "pickups give %player% %amount% candy_canes"
+                : plugin.getConfig().getString("rewards.candy-canes.command", "pickups give %player% %amount% candy_canes");
+    }
+
+    /**
+     * Awards Candy Canes immediately (via PetsPickups counter, unaffected by stash restore) and
+     * shows a celebratory chat line + chime.
+     */
+    public static void giveCandyCanes(Player p, int amount, String reason) {
+        if (p == null || !p.isOnline() || amount <= 0 || !candyEnabled()) return;
+        String tpl = candyCommand();
+        if (tpl == null || tpl.isBlank()) return;
+        String cmd = tpl.replace("%player%", p.getName())
+                .replace("%uuid%", p.getUniqueId().toString())
+                .replace("%amount%", String.valueOf(amount));
+        if (cmd.startsWith("/")) cmd = cmd.substring(1);
+        try {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+        } catch (Exception e) {
+            plugin.getLogger().warning("Candy Canes command failed (" + cmd + "): " + e);
+            return;
+        }
+        if (reason != null && !reason.isBlank() && Msg.has("rewards.candy-canes")) {
+            Msg.send(p, "rewards.candy-canes", "amount", Msg.num(amount), "reason", reason);
+        } else if (Msg.has("rewards.candy-canes-simple")) {
+            Msg.send(p, "rewards.candy-canes-simple", "amount", Msg.num(amount));
+        }
+        Sfx.play(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.55f);
+    }
+
+    /** Candy Canes for beating Dropper level {@code levelNum} (1-based): 500, 1000, 1500, 2000, 2500... */
+    public static int dropperLevelCandyCanes(int levelNum) {
+        int step = plugin == null ? 500 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.dropper-level-step", 500));
+        return Math.max(0, levelNum) * step;
+    }
+
+    /** Candy Canes for winning a PvP arena match (scales 500..1000 with player count 2..6+). */
+    public static int arenaWinCandyCanes(int roundSize) {
+        int min = plugin == null ? 500 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.arena-win-min", 500));
+        int max = plugin == null ? 1000 : Math.max(min, plugin.getConfig().getInt("rewards.candy-canes.arena-win-max", 1000));
+        int extraPlayers = Math.max(0, Math.min(4, roundSize - 2));
+        return min + ((max - min) * extraPlayers) / 4;
+    }
+
+    /** Candy Canes for eliminating an opponent in a PvP arena (scales 50 -> 75 -> 100 with streak). */
+    public static int arenaKillCandyCanes(int killCount) {
+        int min = plugin == null ? 50 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.arena-kill-min", 50));
+        int max = plugin == null ? 100 : Math.max(min, plugin.getConfig().getInt("rewards.candy-canes.arena-kill-max", 100));
+        int tier = Math.max(0, Math.min(2, killCount - 1));
+        return min + ((max - min) * tier) / 2;
+    }
+
+    /** Candy Canes for finishing a lap in Ice Skating. */
+    public static int skateLapCandyCanes() {
+        return plugin == null ? 150 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.skate-lap", 150));
+    }
+
+    /** Candy Canes for completing the full Ice Skating circuit. */
+    public static int skateFinishCandyCanes() {
+        return plugin == null ? 500 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.skate-finish", 500));
+    }
+
+    /** Bonus Candy Canes for setting a new personal best in Ice Skating. */
+    public static int skatePbCandyCanes() {
+        return plugin == null ? 150 : Math.max(0, plugin.getConfig().getInt("rewards.candy-canes.skate-pb-bonus", 150));
     }
 
     /**

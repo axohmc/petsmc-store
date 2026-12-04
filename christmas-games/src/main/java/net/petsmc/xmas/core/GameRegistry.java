@@ -16,5 +16,5 @@ public final class GameRegistry {
             "net.petsmc.xmas.games.tntrun.TntRunGame",
             "net.petsmc.xmas.games.spleef.SpleefGame",
             "net.petsmc.xmas.games.dropper.ChimneyDropGame",
-            "net.petsmc.xmas.games.sneak.SantaSneakGame");
+            "net.petsmc.xmas.games.skate.IceSkateGame");
 }

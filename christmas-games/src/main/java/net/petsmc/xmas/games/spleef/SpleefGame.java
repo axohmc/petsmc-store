@@ -67,7 +67,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class SpleefGame extends ArenaGame {
 
     /** Bump whenever the map code changes: the map is rebuilt on the next start. */
-    static final int MAP_VERSION = 6;
+    static final int MAP_VERSION = 7;
 
     /** Nothing to land on beyond this horizontal radius below the balcony. */
     private static final double ARENA_R = SpleefMap.ARENA_R;
@@ -90,6 +90,11 @@ public final class SpleefGame extends ArenaGame {
     /** Server tick until which the HUD refresh leaves a player's action bar alone. */
     private final Map<UUID, Integer> barHold = new HashMap<>();
     private final Map<UUID, Integer> perched = new HashMap<>();
+    private record HitCredit(UUID attacker, long atMs) {}
+    /** Last opponent who hit this player with a snowball or dug a block directly beneath them. */
+    private final Map<UUID, HitCredit> lastHit = new HashMap<>();
+    /** Kills scored per player in the current round (scales 50..100 Candy Canes per kill). */
+    private final Map<UUID, Integer> roundKills = new HashMap<>();
     private TextDisplay sign;
 
     public SpleefGame() {
@@ -270,6 +275,8 @@ public final class SpleefGame extends ArenaGame {
         notYetMsg.clear();
         barHold.clear();
         perched.clear();
+        lastHit.clear();
+        roundKills.clear();
     }
 
     /** The how-to comes while waiting in the lobby (like TNT Run), not in the rush of the round start. */
@@ -357,7 +364,36 @@ public final class SpleefGame extends ArenaGame {
         notYetMsg.clear();
         barHold.clear();
         perched.clear();
+        lastHit.clear();
+        roundKills.clear();
         for (Entity e : world.getEntitiesByClass(Snowball.class)) e.remove();
+    }
+
+    @Override
+    protected void onEliminated(Player p, String cause) {
+        HitCredit hc = lastHit.remove(p.getUniqueId());
+        if (hc != null && System.currentTimeMillis() - hc.atMs() <= 7000L) {
+            Player killer = Bukkit.getPlayer(hc.attacker());
+            if (killer != null && killer.isOnline() && !killer.equals(p)) {
+                int kills = roundKills.merge(killer.getUniqueId(), 1, Integer::sum);
+                awardKillCandyCanes(killer, p, kills);
+            }
+        }
+    }
+
+    /** Credits {@code breaker} for digging/breaking a floor block right under any nearby alive opponent. */
+    private void creditFloorBreak(Player breaker, Block b) {
+        if (breaker == null || b == null) return;
+        double bx = b.getX() + 0.5, by = b.getY() + 1.0, bz = b.getZ() + 0.5;
+        long now = System.currentTimeMillis();
+        for (Player other : alivePlayers()) {
+            if (other.equals(breaker) || other.getWorld() != world) continue;
+            Location l = other.getLocation();
+            double dx = l.getX() - bx, dz = l.getZ() - bz;
+            if (dx * dx + dz * dz <= 2.2 * 2.2 && Math.abs(l.getY() - by) <= 1.6) {
+                lastHit.put(other.getUniqueId(), new HitCredit(breaker.getUniqueId(), now));
+            }
+        }
     }
 
     @Override
@@ -365,6 +401,7 @@ public final class SpleefGame extends ArenaGame {
         notYetMsg.remove(p.getUniqueId());
         barHold.remove(p.getUniqueId());
         perched.remove(p.getUniqueId());
+        lastHit.remove(p.getUniqueId());
     }
 
     @Override
@@ -550,6 +587,7 @@ public final class SpleefGame extends ArenaGame {
         e.setDropItems(false);
         e.setExpToDrop(0);
         if (!floor.containsKey(Blueprint.pack(e.getBlock().getX(), e.getBlock().getY(), e.getBlock().getZ()))) return;
+        creditFloorBreak(p, e.getBlock());
         int per = Math.max(0, Math.min(cfgInt("snowballs-per-block", 1), 96));
         int room = cap() - snowballCount(p);
         int give = Math.min(per, Math.max(0, room));
@@ -609,6 +647,7 @@ public final class SpleefGame extends ArenaGame {
             double kb = cfgDouble("snowball-knockback", 0.9), lift = cfgDouble("snowball-lift", 0.35);
             Vector push = dir.normalize().multiply(kb).setY(lift);
             target.setVelocity(push);
+            lastHit.put(target.getUniqueId(), new HitCredit(shooter.getUniqueId(), System.currentTimeMillis()));
             Location at = target.getLocation().add(0, 1.2, 0);
             world.spawnParticle(Particle.ITEM_SNOWBALL, at, 10, 0.25, 0.3, 0.25, 0.05);
             Sfx.at(at, Sound.BLOCK_POWDER_SNOW_HIT, 1f, 1.2f);
@@ -620,6 +659,7 @@ public final class SpleefGame extends ArenaGame {
         }
         Block b = e.getHitBlock();
         if (b == null || !cfgBool("snowballs-break-floor", true) || !digOpen() || !isFloor(b)) return;
+        creditFloorBreak(shooter, b);
         BlockData was = b.getBlockData();
         b.setType(Material.AIR, false);
         Location c = b.getLocation().add(0.5, 0.5, 0.5);

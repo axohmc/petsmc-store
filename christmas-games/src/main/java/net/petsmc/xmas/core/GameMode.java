@@ -35,6 +35,15 @@ public interface GameMode {
     /** True for anyone in this game, including lobby/queue and spectators. */
     boolean isPlaying(Player p);
 
+    /**
+     * True only while this player is actively competing in a live multiplayer match (e.g. an alive
+     * contestant in a 2+ player TNT Run or Spleef round). False in lobbies, solo games, and while
+     * spectating — players may open their Backpack whenever this is false.
+     */
+    default boolean isInActiveMultiplayerMatch(Player p) {
+        return false;
+    }
+
     /** Icon + lore for the /xmas menu (description, live status, your best). */
     ItemStack menuIcon(Player p);
 

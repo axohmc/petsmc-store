@@ -49,9 +49,9 @@ public final class Menu implements Listener {
     private static final int GAME_ROWS = 4;
     private static final int CLOSE_ROW = 4;
     /** The game on each row; another registered game takes the row of one of these that isn't registered. */
-    private static final List<String> ORDER = List.of("tntrun", "spleef", "dropper", "sneak");
+    private static final List<String> ORDER = List.of("tntrun", "spleef", "dropper", "skate");
     private static final Map<String, String> COLOURS = Map.of("tntrun", "red", "spleef", "blue", "dropper", "gold",
-            "sneak", "green");
+            "skate", "green");
     private static final String DARK = "dark";
     private static final NamespacedKey BLANK = new NamespacedKey("xmasgames", "blank");
 

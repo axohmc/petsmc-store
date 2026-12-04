@@ -67,7 +67,7 @@ import java.util.UUID;
 public final class ChimneyDropGame extends BaseGame {
 
     /** Bump whenever the map code changes: the map rebuilds on next boot. */
-    static final int MAP_VERSION = 6;
+    static final int MAP_VERSION = 7;
     /** Versioned run-time leaderboard field (leaves legacy pre-v5 best-ms untouched). */
     static final String BEST_MS_V5 = "best-ms-v5";
     /** Number of maps played per standard run (2 easy, 2 medium, 1 hard). */
@@ -389,7 +389,6 @@ public final class ChimneyDropGame extends BaseGame {
         Level first = seq.get(0);
         Stage firstStage = first.firstStage();
         if (!prepare(p, firstStage.boardSpawn(world))) return false;
-        giveLeaveItem(p);
         p.setVelocity(new Vector());
         p.setFallDistance(0f);
         syncSky(p, firstStage);
@@ -673,12 +672,19 @@ public final class ChimneyDropGame extends BaseGame {
             return;
         }
 
-        // Completed all stages of this map — record per-map best time if ranked
+        // Completed all stages of this map — record per-map best time & pay scaling Candy Canes if ranked
         long mapMs = now - r.mapStartMs;
-        if (!r.unranked && mapMs > 0) {
-            boolean mapPb = recordBest(p, mapBestField(lv), mapMs);
-            if (mapPb && Msg.has("dropper.map-best")) {
-                Msg.send(p, "dropper.map-best", "name", levelName(lv), "time", Msg.timeExact(mapMs));
+        if (!r.unranked) {
+            int levelNum = r.mapPos + 1;
+            int candy = Rewards.dropperLevelCandyCanes(levelNum);
+            if (candy > 0) {
+                Rewards.giveCandyCanes(p, candy, "Chimney Drop Level " + levelNum + " (" + levelName(lv) + ")");
+            }
+            if (mapMs > 0) {
+                boolean mapPb = recordBest(p, mapBestField(lv), mapMs);
+                if (mapPb && Msg.has("dropper.map-best")) {
+                    Msg.send(p, "dropper.map-best", "name", levelName(lv), "time", Msg.timeExact(mapMs));
+                }
             }
         }
 

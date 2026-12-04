@@ -288,6 +288,7 @@ public abstract class BaseGame implements GameMode, Listener {
         }
         players.remove(p.getUniqueId());
         plugin.games().unbind(p);
+        HotbarHook.allowBackpack(p);
         cleanup(p);
         if (reason == LeaveReason.QUIT) {
             plugin.stash().restoreOnQuit(p);
@@ -522,12 +523,16 @@ public abstract class BaseGame implements GameMode, Listener {
             Msg.send(p, "general.move-failed", "game", name());
             return false;
         }
+        // Keep hotbar slot 9 open for PetsHotbar's Backpack (no Leave bed).
+        later(1, () -> {
+            if (p.isOnline() && isPlaying(p) && !isInActiveMultiplayerMatch(p)) HotbarHook.allowBackpack(p);
+        });
         return true;
     }
 
-    /** Puts the "Leave Game" bed in hotbar slot 9. */
+    /** No-op: the Leave bed was removed so hotbar slot 9 stays free for the player's Backpack. */
     protected void giveLeaveItem(Player p) {
-        Items.giveLeaveItem(p);
+        // intentionally empty (players use /xmas leave or /spawn)
     }
 
     /** Msg.send to every player in this game. */

@@ -1,5 +1,6 @@
 package net.petsmc.xmas.games.tntrun;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.petsmc.xmas.build.Blueprint;
@@ -8,6 +9,7 @@ import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Sfx;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -56,7 +58,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class TntRunGame extends ArenaGame {
 
     /** Bump whenever the map code changes: the world rebuilds. */
-    static final int MAP_VERSION = 7;
+    static final int MAP_VERSION = 8;
 
     private static final int FEATHER_SLOT = 0;
     private static final String JUMP_TAG = "tntrun-jump";
@@ -75,6 +77,12 @@ public final class TntRunGame extends ArenaGame {
     private final Map<UUID, Integer> jumps = new HashMap<>();
     private final Map<UUID, Integer> jumpReadyAt = new HashMap<>();
     private final Map<UUID, Integer> offFloor = new HashMap<>();
+    private record Credit(UUID player, long atMs) {}
+    /** Floor block position -> player who triggered it (for cut-off kill attribution). */
+    private final Long2ObjectOpenHashMap<Credit> blockTriggers = new Long2ObjectOpenHashMap<>();
+    /** Victim -> last opponent whose triggered floor hole cut them off. */
+    private final Map<UUID, Credit> lastCutoff = new HashMap<>();
+    private final Map<UUID, Integer> roundKills = new HashMap<>();
     private int now;
     private int meltRing, telegraphed;
     private int[] meltIdx = new int[TntRunMap.FLOORS];
@@ -245,6 +253,9 @@ public final class TntRunGame extends ArenaGame {
         // the floors are whole at every round start (pasted on reset, or freshly built)
         gone.clear();
         offFloor.clear();
+        blockTriggers.clear();
+        lastCutoff.clear();
+        roundKills.clear();
         delay = removeDelay();
         meltAt = meltdownAfterTicks();
         meltInterval = meltdownInterval();
@@ -346,6 +357,9 @@ public final class TntRunGame extends ArenaGame {
         clearRemovals();
         melting = false;
         offFloor.clear();
+        blockTriggers.clear();
+        lastCutoff.clear();
+        roundKills.clear();
         for (Player p : alivePlayers()) {
             p.setFlying(false);
             p.setAllowFlight(false);
@@ -356,6 +370,14 @@ public final class TntRunGame extends ArenaGame {
     @Override
     protected void onEliminated(Player p, String cause) {
         log().info("TNT Run: " + p.getName() + " is out (" + cause + ") after " + (now / 20) + " s");
+        Credit cr = lastCutoff.remove(p.getUniqueId());
+        if (cr != null && System.currentTimeMillis() - cr.atMs() <= 7500L) {
+            Player killer = Bukkit.getPlayer(cr.player());
+            if (killer != null && killer.isOnline() && !killer.equals(p)) {
+                int kills = roundKills.merge(killer.getUniqueId(), 1, Integer::sum);
+                awardKillCandyCanes(killer, p, kills);
+            }
+        }
         jumps.remove(p.getUniqueId());
         jumpReadyAt.remove(p.getUniqueId());
         offFloor.remove(p.getUniqueId());
@@ -366,6 +388,7 @@ public final class TntRunGame extends ArenaGame {
         jumps.remove(p.getUniqueId());
         jumpReadyAt.remove(p.getUniqueId());
         offFloor.remove(p.getUniqueId());
+        lastCutoff.remove(p.getUniqueId());
     }
 
     @Override
@@ -392,15 +415,26 @@ public final class TntRunGame extends ArenaGame {
         Location l = p.getLocation();
         double x = l.getX(), y = l.getY(), z = l.getZ();
         int base = (int) Math.floor(y - 0.1);
+        long nowMs = System.currentTimeMillis();
+        UUID pu = p.getUniqueId();
         for (int cx = 0; cx < 2; cx++)
             for (int cz = 0; cz < 2; cz++) {
                 int bx = (int) Math.floor(x + (cx == 0 ? -0.3 : 0.3));
                 int bz = (int) Math.floor(z + (cz == 0 ? -0.3 : 0.3));
                 for (int dy = 0; dy <= 2; dy++) {
                     long pos = Blueprint.pack(bx, base - dy, bz);
-                    if (floors.tops.contains(pos) && gone.add(pos)) {
-                        dueTicks.enqueue(due);
-                        duePos.enqueue(pos);
+                    if (floors.tops.contains(pos)) {
+                        if (gone.add(pos)) {
+                            dueTicks.enqueue(due);
+                            duePos.enqueue(pos);
+                            blockTriggers.put(pos, new Credit(pu, nowMs));
+                        } else {
+                            // Stepping over/falling through a hole recently opened by another player = cut-off credit!
+                            Credit cr = blockTriggers.get(pos);
+                            if (cr != null && !cr.player().equals(pu) && nowMs - cr.atMs() <= 5500L) {
+                                lastCutoff.put(pu, new Credit(cr.player(), nowMs));
+                            }
+                        }
                     }
                 }
             }
@@ -623,22 +657,33 @@ public final class TntRunGame extends ArenaGame {
     // =====================================================================================
 
     private boolean locksInventory(Player p) {
-        return isPlaying(p) && p.getWorld() == world && p.getGameMode() != org.bukkit.GameMode.CREATIVE;
+        // Only lock inventory during an active round (never in the lobby, so players can use their Backpack!).
+        return isAlive(p) && isInActiveMultiplayerMatch(p) && p.getWorld() == world
+                && p.getGameMode() != org.bukkit.GameMode.CREATIVE;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInvClick(InventoryClickEvent e) {
-        if (e.getWhoClicked() instanceof Player p && locksInventory(p)) e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        if (locksInventory(p) || (isPlaying(p) && (isJumpItem(e.getCurrentItem()) || isJumpItem(e.getCursor())))) {
+            e.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInvDrag(InventoryDragEvent e) {
-        if (e.getWhoClicked() instanceof Player p && locksInventory(p)) e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        if (locksInventory(p) || (isPlaying(p) && isJumpItem(e.getOldCursor()))) {
+            e.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onSwapHands(PlayerSwapHandItemsEvent e) {
-        if (locksInventory(e.getPlayer())) e.setCancelled(true);
+        Player p = e.getPlayer();
+        if (locksInventory(p) || (isPlaying(p) && (isJumpItem(e.getMainHandItem()) || isJumpItem(e.getOffHandItem())))) {
+            e.setCancelled(true);
+        }
     }
 
     // =====================================================================================

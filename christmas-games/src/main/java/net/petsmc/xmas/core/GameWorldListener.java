@@ -110,9 +110,12 @@ public final class GameWorldListener implements Listener {
 
     /** Fallback when config has no protections.allowed-commands. */
     private static final List<String> DEFAULT_COMMANDS = List.of("xmas", "christmas", "xmasgames", "msg", "tell",
-            "w", "r", "reply", "me", "list", "help");
+            "w", "r", "reply", "me", "list", "help", "spawn");
     /** This plugin's own command and aliases: never blocked in a game whatever the config says (/xmas leave). */
     private static final Set<String> OWN_COMMANDS = Set.of("xmas", "christmas", "xmasgames");
+    /** Backpack & pet-hub commands: allowed in lobbies and solo games, blocked only during active multiplayer matches. */
+    private static final Set<String> BACKPACK_COMMANDS = Set.of("backpack", "bp", "pets", "pet", "petmenu",
+            "cosmetics", "settings", "hub");
     private static final List<String> DEFAULT_BLOCKED_EFFECTS = List.of("speed", "jump_boost", "slow_falling",
             "levitation", "dolphins_grace");
 
@@ -248,16 +251,35 @@ public final class GameWorldListener implements Listener {
     }
 
     /**
-     * No other inventories for players in a game (lobby, round, spectating, solo runs): no ender chest,
-     * vaults, shops, auction, trades or other plugins' menus, so nothing goes in or out. The /xmas menu is fine.
+     * External inventories (Backpack, pets, cosmetics...) are allowed in game lobbies and solo games,
+     * and blocked only while the player is actively competing in a live multiplayer match. Game items
+     * are still protected from moving into another inventory by {@link #onClickOut}.
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent e) {
-        if (!(e.getPlayer() instanceof Player p) || !plugin.games().isInGame(p)) return;
+        if (!(e.getPlayer() instanceof Player p)) return;
+        GameMode g = plugin.games().modeOf(p);
+        if (g == null) return;
         InventoryType t = e.getInventory().getType();
         if (t == InventoryType.CRAFTING || t == InventoryType.PLAYER) return;
         if (e.getInventory().getHolder(false) instanceof Menu.Holder) return;
+        if (!g.isInActiveMultiplayerMatch(p)) return;
         e.setCancelled(true);
+    }
+
+    /** Blocks using the Backpack hotbar button while actively competing in a live multiplayer match. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBackpackUse(PlayerInteractEvent e) {
+        if (e.getAction() == Action.PHYSICAL) return;
+        if (!HotbarHook.isBackpackItem(e.getItem())) return;
+        Player p = e.getPlayer();
+        GameMode g = plugin.games().modeOf(p);
+        if (g == null || !g.isInActiveMultiplayerMatch(p)) return;
+        e.setCancelled(true);
+        e.setUseItemInHand(Event.Result.DENY);
+        e.setUseInteractedBlock(Event.Result.DENY);
+        Msg.send(p, Msg.has("general.backpack-blocked") ? "general.backpack-blocked" : "general.command-blocked");
+        Sfx.error(p);
     }
 
     /** Game items never go into another inventory (one that was open before the guard, a menu...). */
@@ -293,6 +315,13 @@ public final class GameWorldListener implements Listener {
         if (colon >= 0) label = label.substring(colon + 1);
         label = label.toLowerCase(Locale.ROOT);
         if (ownCommands.contains(label)) return;
+        if (BACKPACK_COMMANDS.contains(label)) {
+            if (!g.isInActiveMultiplayerMatch(p)) return;
+            e.setCancelled(true);
+            Msg.send(p, Msg.has("general.backpack-blocked") ? "general.backpack-blocked" : "general.command-blocked");
+            Sfx.error(p);
+            return;
+        }
         Set<String> allowed = gameCommands.computeIfAbsent(g.id(), id -> {
             Set<String> list = labels(plugin.getConfig().getStringList(id + ".allowed-commands"));
             return list.isEmpty() ? allowedCommands : list;

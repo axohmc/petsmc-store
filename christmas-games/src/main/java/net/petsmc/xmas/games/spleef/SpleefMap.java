@@ -319,54 +319,11 @@ final class SpleefMap {
     }
 
     /**
-     * Readable top colour per floor (no ice anywhere on walkable floors!):
-     *   - Floor 2 (top): crisp snow + frost-blue motif, white/quartz trim, gold/sea-lantern corner gems
-     *   - Floor 1 (mid): snow + crimson/terracotta archipelago trim &amp; bridge chevrons
-     *   - Floor 0 (bot): snow + evergreen holly bands &amp; emerald-terracotta crater rims
+     * 100% pure Snow Blocks on every single breakable floor cell (every floor block is crisp snow
+     * and breaks instantly in one hit with the Frost Shovel or a snowball).
      */
     private static BlockData floorBlockData(int f, int dx, int dz, int ring) {
-        BlockData primary = MOTIF[f];
-        BlockData secondary = switch (f) {
-            case 2 -> LIGHT_BLUE_TERR;
-            case 1 -> RED_TERR;
-            case 0 -> GREEN_TERR;
-            default -> primary;
-        };
-        if (ring == 0) {
-            int pat = Math.floorMod(dx * 3 + dz * 5, 7);
-            if (pat == 0) return SEA_LANTERN;
-            if (pat == 3) return GOLD;
-            return primary;
-        }
-        if (ring == 1) {
-            return (Math.floorMod(dx + dz, 3) == 0) ? secondary : WHITE_CONC;
-        }
-        // Subtle geometric motif per floor in the walkable interior
-        if (f == 2) {
-            // 8-arm starlight crystal ribs on snow
-            double a = Math.atan2(dz, dx);
-            double d = Math.hypot(dx, dz);
-            double arm = Math.abs(Math.sin(4 * a)) * d;
-            if (d >= 2.2 && d <= 16.2 && arm < 0.75) return LIGHT_BLUE_CONC;
-            if (Math.abs(d - 3.2) < 0.65 || Math.abs(d - 12.8) < 0.55) return LIGHT_BLUE_TERR;
-            return n2(41, dx * 0.14, dz * 0.14) > 0.35 ? CALCITE : SNOW;
-        } else if (f == 1) {
-            // Archipelago: warm white/snow islands with crimson terracotta inlaid rings
-            double ox = dx - 2.5, oz = dz + 2.0;
-            double d = Math.hypot(ox, oz);
-            if (Math.abs(d - 3.5) < 0.65) return RED_CONC;
-            if (ring == 2 && Math.floorMod(dx + dz, 2) == 0) return RED_TERR;
-            return n2(57, dx * 0.15, dz * 0.15) > 0.32 ? WHITE_CONC : SNOW;
-        } else {
-            // Evergreen crescent: radial holly veins + subtle lime terracotta accents
-            double ox = dx + 3.0, oz = dz - 3.0;
-            double a = Math.atan2(oz, ox);
-            double d = Math.hypot(ox, oz);
-            double spoke = Math.abs(Math.sin(3 * a + 0.35)) * d;
-            if (d >= 2.5 && d <= 15.5 && spoke < 0.72) return GREEN_CONC;
-            if (Math.abs(d - 4.2) < 0.65) return LIME_TERR;
-            return n2(73, dx * 0.15, dz * 0.15) > 0.30 ? CALCITE : SNOW;
-        }
+        return SNOW;
     }
 
     private static long key(int dx, int dz) {
@@ -544,6 +501,146 @@ final class SpleefMap {
         // 1e. Two cozy alpine timber cottages nestled on the West & North-East terraces
         buildIslandCottage(bp, -47, -14, Dir.EAST, 910);
         buildIslandCottage(bp, 42, -32, Dir.SOUTH, 920);
+
+        // 1f. Showpiece exterior spectacles: 4 giant candy-cane arches, Holiday Express mini train,
+        // giant illuminated plaza Christmas tree + wrapped presents, and north frozen waterfall!
+        buildExteriorCandyCanes(bp);
+        buildHolidayMiniTrain(bp);
+        buildHeroPlazaTree(bp, -42, 24);
+    }
+
+    private static void buildExteriorCandyCanes(Blueprint bp) {
+        // 4 monumental candy canes arching gracefully around the snow globe plaza (r ~46)
+        double[] angles = {-Math.PI * 0.78, -Math.PI * 0.22, Math.PI * 0.18, Math.PI * 0.82};
+        for (int i = 0; i < angles.length; i++) {
+            double a = angles[i];
+            int bx = CX + (int) Math.round(Math.cos(a) * 46.0);
+            int bz = CZ + (int) Math.round(Math.sin(a) * 46.0);
+            if (inFrozenLake(bx, bz)) continue;
+            int by = findGroundY(bp, bx, bz);
+            if (by < GROUND_Y) continue;
+            // Curved 17-block tall peppermint candy cane with 3x3 cross-section & hanging lantern
+            double ix = -Math.cos(a), iz = -Math.sin(a); // crook leans gracefully inward toward globe
+            for (int dy = 1; dy <= 14; dy++) {
+                BlockData mat = ((dy / 2) % 2 == 0) ? RED_CONC : WHITE_CONC;
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        if (Math.abs(ox) + Math.abs(oz) <= 1) bp.set(bx + ox, by + dy, bz + oz, mat);
+                    }
+                }
+            }
+            for (int step = 0; step <= 14; step++) {
+                double t = step / 14.0 * Math.PI;
+                double reach = (1.0 - Math.cos(t)) * 3.6;
+                double lift = Math.sin(t) * 4.2;
+                int hx = bx + (int) Math.round(ix * reach);
+                int hz = bz + (int) Math.round(iz * reach);
+                int hy = by + 14 + (int) Math.round(lift);
+                BlockData mat = ((step / 2) % 2 == 0) ? RED_CONC : WHITE_CONC;
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        if (Math.abs(ox) + Math.abs(oz) <= 1) bp.set(hx + ox, hy, hz + oz, mat);
+                    }
+                }
+                if (step == 14) {
+                    bp.set(hx, hy - 1, hz, Palette.CHAIN);
+                    bp.set(hx, hy - 2, hz, Palette.HANGING_LANTERN);
+                }
+            }
+        }
+    }
+
+    private static void buildHolidayMiniTrain(Blueprint bp) {
+        // Festive Holiday Express steam train curving along the West/South-West island promenade!
+        // Curved rail arc from angle 125 deg to 205 deg at r = 42.5
+        int trackY = GROUND_Y + 1;
+        for (int deg = 115; deg <= 215; deg += 2) {
+            double a = Math.toRadians(deg);
+            for (double dr : new double[]{-1.1, 0.0, 1.1}) {
+                int rx = CX + (int) Math.round(Math.cos(a) * (42.5 + dr));
+                int rz = CZ + (int) Math.round(Math.sin(a) * (42.5 + dr));
+                bp.set(rx, GROUND_Y, rz, (dr == 0.0) ? TUFF_BRICKS : DEEPSLATE_BRICKS);
+                if (Math.abs(dr) < 0.2 && deg % 4 == 0) {
+                    bp.set(rx, trackY, rz, Palette.of("spruce_slab[type=bottom]"));
+                }
+            }
+        }
+        // Locomotive at angle 132 deg + 2 glowing gift coaches at 152 & 172 deg
+        double[] carAngles = {132.0, 152.0, 172.0};
+        BlockData[] carCols = {RED_CONC, GREEN_CONC, RED_CONC};
+        for (int c = 0; c < carAngles.length; c++) {
+            double a = Math.toRadians(carAngles[c]);
+            double tx = -Math.sin(a), tz = Math.cos(a); // tangent
+            double nx = Math.cos(a), nz = Math.sin(a); // radial normal
+            double cx = Math.cos(a) * 42.5, cz = Math.sin(a) * 42.5;
+            for (int along = -4; along <= 4; along++) {
+                for (int across = -1; across <= 1; across++) {
+                    int wx = CX + (int) Math.round(cx + tx * along + nx * across);
+                    int wz = CZ + (int) Math.round(cz + tz * along + nz * across);
+                    // Chassis & wheels
+                    bp.set(wx, trackY, wz, (Math.abs(across) == 1 && Math.abs(along) == 3) ? GOLD : POLISHED_DEEPSLATE);
+                    // Car body
+                    if (c == 0) {
+                        // Steam engine: boiler forward (+along), cab rear (-along), brass headlight, smokestack!
+                        if (along <= -1) {
+                            bp.set(wx, trackY + 1, wz, RED_CONC);
+                            bp.set(wx, trackY + 2, wz, (Math.abs(across) == 1 && along == -2) ? OCHRE_FROGLIGHT : RED_CONC);
+                            bp.set(wx, trackY + 3, wz, DARK_OAK_PLANKS);
+                            bp.set(wx, trackY + 4, wz, SNOW);
+                        } else {
+                            bp.set(wx, trackY + 1, wz, (across == 0) ? DEEPSLATE_BRICKS : RED_CONC);
+                            if (across == 0) bp.set(wx, trackY + 2, wz, (along == 4) ? OCHRE_FROGLIGHT : DEEPSLATE_TILES);
+                            if (across == 0 && along == 3) {
+                                bp.set(wx, trackY + 3, wz, GOLD);
+                                bp.set(wx, trackY + 4, wz, POLISHED_DEEPSLATE);
+                                // Billowing white glass steam plume!
+                                bp.set(wx, trackY + 5, wz, Palette.of(Material.WHITE_STAINED_GLASS));
+                                bp.set(wx - (int) Math.round(tx), trackY + 6, wz - (int) Math.round(tz), Palette.of(Material.WHITE_STAINED_GLASS));
+                                bp.set(wx - (int) Math.round(tx * 2), trackY + 7, wz - (int) Math.round(tz * 2), Palette.of(Material.WHITE_STAINED_GLASS));
+                            }
+                        }
+                    } else {
+                        // Festive passenger / gift coach with warm glowing windows & snow roof
+                        bp.set(wx, trackY + 1, wz, carCols[c]);
+                        bp.set(wx, trackY + 2, wz, (Math.abs(across) == 1 && (along == -2 || along == 0 || along == 2))
+                                ? OCHRE_FROGLIGHT : carCols[c]);
+                        bp.set(wx, trackY + 3, wz, (Math.abs(across) == 1) ? GOLD : DARK_OAK_PLANKS);
+                        if (across == 0) bp.set(wx, trackY + 4, wz, SNOW);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void buildHeroPlazaTree(Blueprint bp, int tx, int tz) {
+        int ty = findGroundY(bp, tx, tz);
+        if (ty < GROUND_Y) return;
+        customPine(bp, tx, ty + 1, tz, 26, 4444, true);
+        // Glowing golden star topper
+        for (int dy = 0; dy <= 2; dy++) bp.set(tx, ty + 28 + dy, tz, GOLD);
+        bp.set(tx - 1, ty + 29, tz, GOLD);
+        bp.set(tx + 1, ty + 29, tz, GOLD);
+        bp.set(tx, ty + 29, tz - 1, GOLD);
+        bp.set(tx, ty + 29, tz + 1, GOLD);
+        bp.set(tx, ty + 29, tz, OCHRE_FROGLIGHT);
+        // Oversized wrapped Christmas presents clustered around the base
+        BlockData[] wraps = {RED_CONC, GREEN_CONC, LIGHT_BLUE_CONC, Palette.of(Material.MAGENTA_CONCRETE)};
+        int[][] spots = {{-4, -2}, {4, -1}, {-3, 4}, {3, 3}, {0, 5}};
+        for (int i = 0; i < spots.length; i++) {
+            int gx = tx + spots[i][0], gz = tz + spots[i][1];
+            int gy = findGroundY(bp, gx, gz);
+            if (gy < GROUND_Y) continue;
+            BlockData w = wraps[i % wraps.length];
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dy = 1; dy <= 3; dy++) {
+                        boolean ribbon = (dx == 0 || dz == 0);
+                        bp.set(gx + dx, gy + dy, gz + dz, ribbon ? GOLD : w);
+                    }
+                }
+            }
+            bp.set(gx, gy + 4, gz, GOLD);
+        }
     }
 
     private static BlockData surfaceBlock(int dx, int dz, double d, int topY) {
@@ -793,6 +890,21 @@ final class SpleefMap {
             int tz = (int) Math.round(Math.sin(a) * rr);
             int ty = findHighestY(bp, tx, tz, GROUND_Y - 2, GROUND_Y + 35);
             if (ty >= GROUND_Y) customPine(bp, tx, ty + 1, tz, 13 + (k % 5) * 3, 2400 + k, false);
+        }
+
+        // Dramatic frozen waterfall cascading down the North mountain peak (x = -4..4, z = -80..-94)
+        for (int y = GROUND_Y - 4; y <= GROUND_Y + 38; y++) {
+            double frac = (y - (GROUND_Y - 4.0)) / 42.0;
+            int wz = -78 - (int) Math.round(frac * 14.0);
+            int halfW = (y < GROUND_Y + 6) ? 4 : 3;
+            for (int wx = -halfW; wx <= halfW; wx++) {
+                boolean core = Math.abs(wx) <= halfW - 1;
+                BlockData ice = core
+                        ? ((y + wx) % 4 == 0 ? SEA_LANTERN : BLUE_ICE)
+                        : PACKED_ICE;
+                bp.set(CX + wx, y, CZ + wz, ice);
+                if (core) bp.set(CX + wx, y, CZ + wz - 1, BLUE_ICE);
+            }
         }
     }
 
@@ -1078,6 +1190,38 @@ final class SpleefMap {
                 }
             }
         }
+
+        // Ornate brass/dark-oak snow-globe crown finial & 8 lower/upper structural ribs (eye level stays clear!)
+        int apexY = CY + (int) Math.round(R);
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4.0;
+            // Lower cradle ribs (y 74..85) & upper crown ribs (y 134..apexY)
+            for (int y = 74; y <= apexY; y++) {
+                if (y > 85 && y < 134) continue;
+                double h = y - CY;
+                double r2 = (R + 0.5) * (R + 0.5) - h * h;
+                if (r2 <= 0) continue;
+                double rr = Math.sqrt(r2);
+                int rx = CX + (int) Math.round(Math.cos(a) * rr);
+                int rz = CZ + (int) Math.round(Math.sin(a) * rr);
+                bp.set(rx, y, rz, (y % 3 == 0) ? GOLD : POLISHED_DEEPSLATE);
+            }
+        }
+        // Crown cupola & glowing star finial on top of the snow globe (y = apexY..apexY+11)
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d <= 3.2) bp.set(CX + dx, apexY + 1, CZ + dz, (d > 2.1) ? GOLD : POLISHED_DEEPSLATE);
+                if (d <= 2.2) bp.set(CX + dx, apexY + 2, CZ + dz, (d > 1.2) ? QUARTZ : GOLD);
+            }
+        }
+        for (int dy = 3; dy <= 10; dy++) bp.set(CX, apexY + dy, CZ, (dy >= 7) ? GOLD : QUARTZ);
+        for (Dir d : Dir.values()) {
+            bp.set(CX + d.dx, apexY + 8, CZ + d.dz, GOLD);
+            bp.set(CX + d.dx * 2, apexY + 8, CZ + d.dz * 2, GOLD);
+        }
+        bp.set(CX, apexY + 8, CZ, OCHRE_FROGLIGHT);
+        bp.set(CX, apexY + 11, CZ, OCHRE_FROGLIGHT);
     }
 
     // =====================================================================================
@@ -1143,11 +1287,21 @@ final class SpleefMap {
             miniHouse(bp, CX + h[0], y0 + 1, CZ + h[1], h[2]);
         }
 
-        // 6f. Festive market stalls & snowmen along the ring path
+        // 6f. Festive market stalls, snowmen & miniature Santa's Sleigh in the square!
         miniMarketStall(bp, CX - 9, y0 + 1, CZ - 8, Material.RED_WOOL);
         miniMarketStall(bp, CX + 9, y0 + 1, CZ - 8, Material.GREEN_WOOL);
         miniSnowman(bp, CX - 7, y0 + 1, CZ + 9, Dir.EAST);
         miniSnowman(bp, CX + 8, y0 + 1, CZ + 9, Dir.WEST);
+        // Miniature Santa's Sleigh parked at (+6, y0+1, +1..+4)
+        for (int dz = 0; dz <= 3; dz++) {
+            bp.set(CX + 5, y0 + 1, CZ + dz, GOLD);
+            bp.set(CX + 7, y0 + 1, CZ + dz, GOLD);
+            bp.set(CX + 6, y0 + 2, CZ + dz, (dz == 3) ? Palette.of(Material.RED_WOOL) : RED_CONC);
+        }
+        bp.set(CX + 6, y0 + 3, CZ + 2, GOLD);
+        bp.set(CX + 6, y0 + 3, CZ + 3, RED_CONC);
+        bp.set(CX + 6, y0 + 2, CZ - 2, DARK_OAK_PLANKS); // tiny reindeer ahead of sleigh
+        bp.set(CX + 6, y0 + 3, CZ - 2, Palette.of("spruce_fence"));
 
         // 6g. Ring of warm village street lanterns + invisible ambient light at y 86 (strictly < 89!)
         for (int k = 0; k < 14; k++) {
@@ -1420,6 +1574,23 @@ final class SpleefMap {
             for (int y = hook + 1; y <= topY; y++) {
                 if (!inside(bx, y, bz)) break;
                 bp.set(bx, y, bz, Palette.CHAIN);
+            }
+        }
+
+        // 8 sweeping festive evergreen & fairy-light garlands draped high overhead (y 131..141, strictly above balcony!)
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4.0;
+            for (int step = 0; step <= 16; step++) {
+                double t = step / 16.0;
+                double r = 4.0 + t * 22.0;
+                int gx = CX + (int) Math.round(Math.cos(a) * r);
+                int gz = CZ + (int) Math.round(Math.sin(a) * r);
+                int gy = (int) Math.round(139.0 - t * 6.5 - Math.sin(t * Math.PI) * 2.2);
+                if (gy < BALCONY_Y + 4 || !inside(gx, gy, gz)) continue;
+                bp.set(gx, gy, gz, (step % 4 == 0) ? OCHRE_FROGLIGHT : Palette.SPRUCE_LEAVES);
+                if (step % 5 == 2 && gy - 1 >= BALCONY_Y + 4 && inside(gx, gy - 1, gz)) {
+                    bp.set(gx, gy - 1, gz, Palette.HANGING_LANTERN);
+                }
             }
         }
     }

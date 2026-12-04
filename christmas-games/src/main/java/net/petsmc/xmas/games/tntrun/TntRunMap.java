@@ -365,7 +365,7 @@ final class TntRunMap {
     // =====================================================================================
 
     static Blueprint build() {
-        Blueprint bp = new Blueprint(850_000);
+        Blueprint bp = new Blueprint(980_000);
         sculptCraterAndAbyss(bp);
         frozenWaterfalls(bp);
         alpineLodgeLobby(bp);
@@ -373,6 +373,7 @@ final class TntRunMap {
         eastSleighRamp(bp);
         westTrainViaduct(bp);
         clusteredForestAndLanterns(bp);
+        auroraAndSkyCrown(bp);
         betweenFloorLights(bp);
         Connect.finish(bp);
         bp.merge(floors().bp, 0, 0, 0);
@@ -436,15 +437,26 @@ final class TntRunMap {
                 if (glowingVein) bp.set(x, floorY + 1, z, Palette.ICE); // translucent icy crust over glow veins
             }
         }
-        // Rising jagged blue-ice crystal spires in the abyss (capped well below DEATH_Y=50)
-        int[][] spires = {{-16, -12, 16}, {18, -10, 14}, {-14, 18, 15}, {16, 16, 17}, {0, -20, 13}, {0, 22, 15}};
+        // Rising jagged blue-ice crystal spires & glowing crystal clusters in the abyss (strictly below DEATH_Y=50)
+        int[][] spires = {
+                {-16, -12, 18}, {18, -10, 16}, {-14, 18, 17}, {16, 16, 19}, {0, -20, 15}, {0, 22, 17},
+                {-25, 2, 14}, {26, -2, 15}, {-8, -26, 13}, {10, 26, 14}, {-22, -20, 12}, {22, 20, 13}
+        };
         for (int i = 0; i < spires.length; i++) {
             int sx = spires[i][0], sz = spires[i][1], sh = spires[i][2];
+            double leanX = (i % 2 == 0 ? 0.14 : -0.14);
+            double leanZ = (i % 3 == 0 ? 0.12 : -0.12);
             for (int dy = 0; dy < sh; dy++) {
-                double rr = Math.max(0.6, (1.0 - dy / (double) sh) * 2.8);
-                Shapes.disc(bp, sx, 17 + dy, sz, rr, dy > sh - 4 ? Palette.BLUE_ICE : Palette.PACKED_ICE);
+                int cx = sx + (int) Math.round(leanX * dy);
+                int cz = sz + (int) Math.round(leanZ * dy);
+                double rr = Math.max(0.6, (1.0 - dy / (double) sh) * 3.1);
+                BlockData mat = (dy % 5 == 2 && dy < sh - 2) ? Palette.SEA_LANTERN
+                        : (dy > sh - 5 ? Palette.BLUE_ICE : Palette.PACKED_ICE);
+                Shapes.disc(bp, cx, 17 + dy, cz, rr, mat);
             }
-            bp.set(sx, 17 + sh, sz, Palette.END_ROD_UP);
+            int tx = sx + (int) Math.round(leanX * sh);
+            int tz = sz + (int) Math.round(leanZ * sh);
+            bp.set(tx, 17 + sh, tz, Palette.END_ROD_UP);
         }
 
         // 2. Outer sculpted alpine cliffs & strata (snow -> calcite -> stone/andesite/tuff -> deepslate)
@@ -602,9 +614,27 @@ final class TntRunMap {
             for (int dx = -1; dx <= 1; dx++) bp.set(dx, yy, lz1, Palette.STONE_BRICKS);
         }
         bp.set(0, top + 11, lz1, Palette.CAMPFIRE);
-        // Red carpet runner & warm hanging lanterns
+        // Red carpet runner, indoor Christmas tree, wrapped presents & warm festoon garlands!
         for (int z = lz1 + 3; z <= LOBBY_Z2 - 2; z++) {
             for (int x = -1; x <= 1; x++) bp.set(x, y + 1, z, Palette.of(Material.RED_CARPET));
+        }
+        // Indoor corner Christmas tree inside lodge (-5, y+1, -60) + wrapped gifts (+5, y+1, -60)
+        for (int dy = 1; dy <= 5; dy++) bp.set(-5, y + dy, -60, Palette.SPRUCE_LOG);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (Math.abs(dx) + Math.abs(dz) <= 1) bp.set(-5 + dx, y + 4, -60 + dz, Palette.SPRUCE_LEAVES);
+                bp.set(-5 + dx, y + 2, -60 + dz, (dx == 0 && dz == 0) ? Palette.SPRUCE_LOG : Palette.SPRUCE_LEAVES);
+                if (Math.abs(dx) + Math.abs(dz) <= 1) bp.set(-5 + dx, y + 3, -60 + dz, Palette.SPRUCE_LEAVES);
+            }
+        }
+        bp.set(-5, y + 5, -60, Palette.GOLD);
+        bp.set(5, y + 1, -61, Palette.RED);
+        bp.set(6, y + 1, -60, Palette.GREEN);
+        bp.set(5, y + 2, -61, Palette.GOLD);
+        // Festive greenery arch framing the lodge doorway
+        for (int dx = -3; dx <= 3; dx++) {
+            int ay = y + 5 + (Math.abs(dx) <= 1 ? 1 : 0);
+            bp.set(dx, ay, lz2 + 1, (dx == 0) ? Palette.GOLD : Palette.SPRUCE_LEAVES);
         }
         bp.set(-3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
         bp.set(3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
@@ -684,6 +714,51 @@ final class TntRunMap {
         }
         bp.set(clkX, tTop + 16, 57, Palette.GOLD);
         bp.set(clkX, tTop + 17, 57, Palette.END_ROD_UP);
+
+        // Grand glowing Rose Window mandala centered on the North Workshop facade (-3, baseY+11, z1)
+        int rwX = -3, rwY = baseY + 11;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dy = -4; dy <= 4; dy++) {
+                double d = Math.hypot(dx, dy);
+                if (d > 4.2) continue;
+                BlockData blk;
+                if (d > 3.3) blk = Palette.GOLD;
+                else if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) blk = Palette.OCHRE_FROGLIGHT;
+                else if (dx == 0 || dy == 0 || Math.abs(dx) == Math.abs(dy)) blk = Palette.of(Material.RED_STAINED_GLASS);
+                else blk = Palette.of(Material.LIGHT_BLUE_STAINED_GLASS);
+                bp.set(rwX + dx, rwY + dy, z1, blk);
+                bp.set(rwX + dx, rwY + dy, z1 + 1, Palette.OCHRE_FROGLIGHT);
+            }
+        }
+        // Flanking west workshop turret with copper dome (x -20..-15, z 52..57)
+        for (int x = -20; x <= -15; x++) {
+            for (int z = 52; z <= 57; z++) {
+                boolean wall = x == -20 || x == -15 || z == 52 || z == 57;
+                if (!wall) continue;
+                for (int y = baseY - 2; y <= baseY + 20; y++) {
+                    boolean corner = (x == -20 || x == -15) && (z == 52 || z == 57);
+                    bp.set(x, y, z, corner ? Palette.STONE_BRICKS : (y == baseY + 15 && !corner) ? Palette.YELLOW_GLASS : Palette.BRICKS);
+                }
+            }
+        }
+        for (int dy = 1; dy <= 9; dy++) {
+            double r = Math.max(0.5, 3.6 * (1.0 - dy / 9.5));
+            Shapes.disc(bp, -17, baseY + 20 + dy, 54, r, dy % 3 == 0 ? SNOW : OXIDIZED_COPPER);
+        }
+        bp.set(-17, baseY + 30, 54, Palette.GOLD);
+        // Oversized Christmas gifts & twin peppermint candy canes framing the Workshop courtyard!
+        Decor.present(bp, -11, baseY + 1, 48, 4, 4, 4, Material.RED_CONCRETE, Material.GOLD_BLOCK);
+        Decor.present(bp, 4, baseY + 1, 48, 4, 3, 4, Material.GREEN_CONCRETE, Material.WHITE_CONCRETE);
+        Decor.present(bp, -5, baseY + 1, 47, 3, 3, 3, Material.LIGHT_BLUE_CONCRETE, Material.GOLD_BLOCK);
+        for (int cx : new int[]{-14, 9}) {
+            for (int dy = 1; dy <= 11; dy++) {
+                bp.set(cx, baseY + dy, 51, ((dy / 2) % 2 == 0) ? Palette.RED : WHITE_CONCRETE);
+            }
+            bp.set(cx, baseY + 12, 50, Palette.RED);
+            bp.set(cx, baseY + 12, 49, WHITE_CONCRETE);
+            bp.set(cx, baseY + 11, 49, Palette.RED);
+            bp.set(cx, baseY + 10, 49, Palette.HANGING_LANTERN);
+        }
     }
 
     // =====================================================================================
@@ -706,26 +781,45 @@ final class TntRunMap {
                 }
             }
         }
-        // Sculpted Red & Gold Santa Sleigh poised near the top of the ramp (x 58..66)
+        // Grand sculpted Red & Gold Santa Sleigh loaded with glowing gifts (x 58..68)
         int sy = 98;
-        for (int x = 58; x <= 66; x++) {
-            bp.set(x, sy, -2, Palette.GOLD);
-            bp.set(x, sy, 2, Palette.GOLD);
+        for (int x = 58; x <= 68; x++) {
+            int curl = (x == 58) ? 1 : 0;
+            bp.set(x, sy + curl, -2, Palette.GOLD);
+            bp.set(x, sy + curl, 2, Palette.GOLD);
             for (int z = -2; z <= 2; z++) {
                 bp.set(x, sy + 1, z, Palette.RED);
-                if (Math.abs(z) == 2 || x == 66) bp.set(x, sy + 2, z, x == 66 ? Palette.GOLD : Palette.RED);
+                if (Math.abs(z) == 2 || x == 68) bp.set(x, sy + 2, z, x == 68 ? Palette.GOLD : Palette.RED);
+                if (x == 68 && Math.abs(z) <= 1) bp.set(x, sy + 3, z, Palette.GOLD);
             }
         }
-        Decor.present(bp, 61, sy + 2, -1, 3, 2, 3, Material.GREEN_CONCRETE, Material.GOLD_BLOCK);
-        // Pair of stylized reindeer in harness ahead of the sleigh (x 49..54)
-        for (int rz : new int[]{-2, 2}) {
-            int ry = 95;
-            bp.set(50, ry + 1, rz, Palette.SPRUCE_FENCE);
-            bp.set(53, ry + 1, rz, Palette.SPRUCE_FENCE);
-            for (int x = 50; x <= 53; x++) bp.set(x, ry + 2, rz, Palette.BROWN_TERRACOTTA);
-            bp.set(49, ry + 3, rz, Palette.BROWN_TERRACOTTA);
-            bp.set(48, ry + 3, rz, rz == -2 ? Palette.RED : Palette.BLACK); // Rudolph lead nose!
-            bp.set(49, ry + 4, rz, Palette.DARK_OAK_FENCE);
+        Decor.present(bp, 61, sy + 2, -1, 3, 3, 3, Material.GREEN_CONCRETE, Material.GOLD_BLOCK);
+        Decor.present(bp, 64, sy + 2, -1, 3, 2, 3, Material.LIGHT_BLUE_CONCRETE, Material.WHITE_CONCRETE);
+        // Full 6-reindeer flying team climbing upward along the sky launch arc (x 41..56, strictly >= 38!)
+        int[][] teams = {{53, 96}, {47, 98}, {41, 101}};
+        for (int ti = 0; ti < teams.length; ti++) {
+            int rx = teams[ti][0], ry = teams[ti][1];
+            boolean lead = (ti == teams.length - 1);
+            for (int rz : new int[]{-2, 2}) {
+                bp.set(rx, ry, rz, Palette.SPRUCE_FENCE);
+                bp.set(rx + 3, ry, rz, Palette.SPRUCE_FENCE);
+                for (int x = rx; x <= rx + 3; x++) bp.set(x, ry + 1, rz, Palette.BROWN_TERRACOTTA);
+                bp.set(rx - 1, ry + 2, rz, Palette.BROWN_TERRACOTTA);
+                bp.set(rx - 2, ry + 2, rz, (lead && rz == -2) ? Palette.RED : Palette.BLACK);
+                if (lead && rz == -2) bp.set(rx - 2, ry + 3, rz, Palette.OCHRE_FROGLIGHT); // Rudolph glow!
+                bp.set(rx - 1, ry + 3, rz, Palette.DARK_OAK_FENCE);
+                // Glowing golden harness reins linking back to sleigh
+                bp.set(rx + 4, ry + 1, rz, Palette.END_ROD_UP);
+            }
+        }
+        // Frosted crystalline launch archway framing the end of the ramp at x = 44
+        for (int z = -5; z <= 5; z++) {
+            int archY = 104 + (int) Math.round(3.5 * Math.cos(z / 5.0 * Math.PI / 2));
+            bp.set(44, archY, z, (Math.abs(z) % 2 == 0) ? Palette.BLUE_ICE : SMOOTH_QUARTZ);
+            if (Math.abs(z) == 5) {
+                for (int y = 94; y <= archY; y++) bp.set(44, y, z, Palette.PACKED_ICE);
+            }
+            if (z == 0) bp.set(44, archY - 1, 0, Palette.HANGING_LANTERN);
         }
     }
 
@@ -746,36 +840,48 @@ final class TntRunMap {
                     bp.set(vx + dx, vy + 1, z, Math.floorMod(z, 6) == 0 ? Palette.LANTERN : Palette.of(Material.STONE_BRICK_WALL));
                 }
             }
-            // Stone bridge piers every 10 blocks
-            if (Math.floorMod(z, 10) == 0) {
-                for (int y = vy - 14; y < vy; y++) {
-                    for (int dx = -2; dx <= 2; dx++) bp.set(vx + dx, y, z, Palette.STONE_BRICKS);
+            // Stone bridge piers & curved semi-circular masonry arches between piers!
+            int mod = Math.floorMod(z, 10);
+            int archDrop = (mod == 0) ? 16 : (int) Math.round(6.5 * (1.0 - Math.sin((mod / 10.0) * Math.PI)));
+            for (int y = vy - archDrop; y < vy; y++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    if (mod == 0 || Math.abs(dx) == 2 || y >= vy - 2) {
+                        bp.set(vx + dx, y, z, (y % 4 == 0) ? TUFF_BRICKS : Palette.STONE_BRICKS);
+                    }
                 }
             }
         }
-        // Festive Steam Locomotive & Two Carriages crossing the viaduct (z -10..+12)
-        for (int z = -10; z <= -3; z++) {
+        // Festive Steam Locomotive & Three Glowing Carriages crossing the viaduct (z -14..+18)
+        for (int z = -14; z <= -6; z++) {
             int vx = -54 - (int) Math.round(Math.cos(z * 0.045) * 6.0);
             for (int dx = -1; dx <= 1; dx++) {
-                bp.set(vx + dx, vy + 1, z, Palette.BLACK);
-                bp.set(vx + dx, vy + 2, z, z == -10 ? Palette.GOLD : Palette.RED);
-                if (z >= -5) bp.set(vx + dx, vy + 3, z, dx == 0 ? Palette.YELLOW_GLASS : Palette.RED);
+                bp.set(vx + dx, vy + 1, z, (Math.abs(dx) == 1 && (z == -13 || z == -10 || z == -7)) ? Palette.GOLD : Palette.BLACK);
+                bp.set(vx + dx, vy + 2, z, z == -14 ? Palette.GOLD : Palette.RED);
+                if (z >= -9) bp.set(vx + dx, vy + 3, z, dx == 0 ? Palette.YELLOW_GLASS : Palette.RED);
+                if (z >= -9) bp.set(vx + dx, vy + 4, z, SNOW);
             }
-            if (z == -8) {
+            if (z == -14) bp.set(vx, vy + 2, z - 1, Palette.OCHRE_FROGLIGHT); // glowing headlight!
+            if (z == -12) {
                 bp.set(vx, vy + 3, z, Palette.BLACK);
-                bp.set(vx, vy + 4, z, Palette.BLACK);
+                bp.set(vx, vy + 4, z, Palette.GOLD);
+                bp.set(vx, vy + 5, z, Palette.BLACK);
+                // 3-puff billowing steam cloud trailing behind!
                 Shapes.sphere(bp, vx, vy + 7, z + 2, 1.8, Palette.of(Material.WHITE_STAINED_GLASS), false);
+                Shapes.sphere(bp, vx, vy + 9, z + 5, 2.2, Palette.of(Material.WHITE_STAINED_GLASS), false);
+                Shapes.sphere(bp, vx, vy + 11, z + 9, 1.7, Palette.of(Material.WHITE_STAINED_GLASS), false);
             }
         }
-        for (int car = 0; car < 2; car++) {
-            int zStart = car == 0 ? -1 : 7;
-            BlockData col = car == 0 ? Palette.GREEN : Palette.of(Material.BLUE_CONCRETE);
-            for (int z = zStart; z <= zStart + 5; z++) {
+        BlockData[] carCols = {Palette.GREEN, Palette.of(Material.BLUE_CONCRETE), Palette.RED};
+        for (int car = 0; car < 3; car++) {
+            int zStart = -4 + car * 8;
+            BlockData col = carCols[car];
+            for (int z = zStart; z <= zStart + 6; z++) {
                 int vx = -54 - (int) Math.round(Math.cos(z * 0.045) * 6.0);
                 for (int dx = -1; dx <= 1; dx++) {
-                    bp.set(vx + dx, vy + 1, z, Palette.DARK_OAK_PLANKS);
-                    bp.set(vx + dx, vy + 2, z, dx == 0 && z != zStart && z != zStart + 5 ? Palette.OCHRE_FROGLIGHT : col);
-                    bp.set(vx + dx, vy + 3, z, SNOW);
+                    bp.set(vx + dx, vy + 1, z, (Math.abs(dx) == 1 && (z == zStart + 1 || z == zStart + 5)) ? Palette.GOLD : Palette.DARK_OAK_PLANKS);
+                    bp.set(vx + dx, vy + 2, z, (Math.abs(dx) == 1 && (z == zStart + 2 || z == zStart + 4)) ? Palette.OCHRE_FROGLIGHT : col);
+                    bp.set(vx + dx, vy + 3, z, (Math.abs(dx) == 1) ? Palette.GOLD : col);
+                    if (dx == 0) bp.set(vx, vy + 4, z, SNOW);
                 }
             }
         }
@@ -852,6 +958,71 @@ final class TntRunMap {
             bp.set(x, top + 1, z, Palette.GOLD);
             bp.set(x, top + 2, z, Palette.OCHRE_FROGLIGHT);
             bp.set(x, top + 3, z, Palette.END_ROD_UP);
+            // Glowing ornament garlands tucked along the Hero Christmas Tree boughs
+            BlockData[] orn = {Palette.RED, Palette.GOLD, LIGHT_BLUE_CONCRETE};
+            for (int k = 0; k < 12; k++) {
+                double a = k * 1.35 + seed;
+                int oy = leafStart + 3 + (k * (h - 6)) / 12;
+                double t = (oy - leafStart) / (double) Math.max(1, top - leafStart);
+                double rr = Math.max(1.8, maxR * Math.pow(1.0 - t, 0.85) * 0.92);
+                int ox = x + (int) Math.round(Math.cos(a) * rr);
+                int oz = z + (int) Math.round(Math.sin(a) * rr);
+                bp.set(ox, oy, oz, orn[k % orn.length]);
+                bp.set(ox, oy - 1, oz, Palette.HANGING_LANTERN);
+            }
+        }
+    }
+
+    /**
+     * Sweeping glowing Northern Lights aurora ribbons & floating Bethlehem Sky-Star high overhead
+     * (y 142..162, strictly above the arena & lobby so they frame the sky without blocking play).
+     */
+    private static void auroraAndSkyCrown(Blueprint bp) {
+        // Grand floating 3D Star of Bethlehem at (0, 150, 0)
+        int sy = 150;
+        bp.set(0, sy, 0, Palette.OCHRE_FROGLIGHT);
+        for (int r = 1; r <= 5; r++) {
+            BlockData m = (r <= 2) ? Palette.GOLD : (r <= 4 ? Palette.OCHRE_FROGLIGHT : Palette.END_ROD_UP);
+            bp.set(r, sy, 0, m); bp.set(-r, sy, 0, m);
+            bp.set(0, sy, r, m); bp.set(0, sy, -r, m);
+            bp.set(0, sy + r, 0, m); bp.set(0, sy - r, 0, m);
+        }
+        for (int sx : new int[]{-2, 2}) {
+            for (int sz : new int[]{-2, 2}) {
+                bp.set(sx, sy, sz, Palette.GOLD);
+                bp.set(sx, sy + 2, sz, Palette.END_ROD_UP);
+                bp.set(sx, sy - 2, sz, Palette.END_ROD_UP);
+            }
+        }
+        // Two sinuous Aurora Borealis glass-and-starlight ribbons sweeping high across the crater sky!
+        BlockData[] rib1 = {
+                Palette.of(Material.CYAN_STAINED_GLASS),
+                Palette.of(Material.LIME_STAINED_GLASS),
+                Palette.of(Material.LIGHT_BLUE_STAINED_GLASS)
+        };
+        BlockData[] rib2 = {
+                Palette.of(Material.MAGENTA_STAINED_GLASS),
+                Palette.of(Material.PURPLE_STAINED_GLASS),
+                Palette.of(Material.LIGHT_BLUE_STAINED_GLASS)
+        };
+        for (int i = -46; i <= 46; i++) {
+            double t = i / 46.0;
+            int ax1 = i;
+            int az1 = (int) Math.round(Math.sin(t * Math.PI * 1.4) * 26.0 - 10.0);
+            int ay1 = 152 + (int) Math.round(Math.cos(t * Math.PI) * 5.0);
+            for (int dy = 0; dy < 5; dy++) {
+                BlockData b = (dy == 2 && Math.floorMod(i, 9) == 0)
+                        ? Palette.of(Material.PEARLESCENT_FROGLIGHT) : rib1[dy % rib1.length];
+                bp.set(ax1, ay1 + dy, az1, b);
+            }
+            int ax2 = (int) Math.round(Math.cos(t * Math.PI * 1.2) * 30.0 + 8.0);
+            int az2 = i;
+            int ay2 = 156 + (int) Math.round(Math.sin(t * Math.PI) * 4.0);
+            for (int dy = 0; dy < 4; dy++) {
+                BlockData b = (dy == 1 && Math.floorMod(i, 11) == 0)
+                        ? Palette.SEA_LANTERN : rib2[dy % rib2.length];
+                bp.set(ax2, ay2 + dy, az2, b);
+            }
         }
     }
 

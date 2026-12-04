@@ -219,6 +219,22 @@ public abstract class ArenaGame extends BaseGame {
         return lobby.contains(p.getUniqueId());
     }
 
+    /** True only while actively alive in a 2+ player live match (blocks Backpack during PvP rounds). */
+    @Override
+    public boolean isInActiveMultiplayerMatch(Player p) {
+        if (p == null || !isPlaying(p) || isInLobby(p)) return false;
+        return roundSize >= 2 && (state == ArenaState.RUNNING || state == ArenaState.ENDING) && isAlive(p);
+    }
+
+    /** Awards 50-100 Candy Canes to a killer for eliminating an opponent in this arena. */
+    protected void awardKillCandyCanes(Player killer, Player victim, int killCount) {
+        if (killer == null || !killer.isOnline() || victim == null || killer.equals(victim)) return;
+        int amount = Rewards.arenaKillCandyCanes(killCount);
+        if (amount > 0) {
+            Rewards.giveCandyCanes(killer, amount, "Eliminated " + victim.getName());
+        }
+    }
+
     /** Players the round started with. */
     public int roundSize() {
         return roundSize;
@@ -300,7 +316,7 @@ public abstract class ArenaGame extends BaseGame {
         }
         if (!prepare(p, l)) return false;
         lobby.add(p.getUniqueId());
-        giveLeaveItem(p);
+        HotbarHook.allowBackpack(p);
         bar.show(p);
         try {
             onLobbyJoin(p);
@@ -433,7 +449,8 @@ public abstract class ArenaGame extends BaseGame {
             } catch (Throwable t) {
                 log().warning(id() + " prepareKit threw: " + t);
             }
-            giveLeaveItem(p);
+            if (roundSize >= 2) HotbarHook.hideBackpack(p);
+            else HotbarHook.allowBackpack(p);
             stats().addPlay(p, id());
         }
         for (Player q : lobbyPlayers()) Msg.send(q, akey("queued-full"), "game", name());
@@ -529,7 +546,7 @@ public abstract class ArenaGame extends BaseGame {
         long lasted = go ? System.currentTimeMillis() - goAtMs : 0;
         plugin.stash().keepIncoming(p);
         p.getInventory().clear();
-        giveLeaveItem(p);
+        HotbarHook.allowBackpack(p);
         p.setAllowFlight(true);
         p.setGameMode(org.bukkit.GameMode.SPECTATOR);
         Location spot = spectateSpot();
@@ -583,6 +600,7 @@ public abstract class ArenaGame extends BaseGame {
         long dur = System.currentTimeMillis() - (goAtMs > 0 ? goAtMs : roundStartMs);
         go = false;
         safeRoundEnd();
+        for (Player p : participants()) HotbarHook.allowBackpack(p);
         String time = Msg.time(dur);
         if (winner != null) {
             Msg.title(winner, akey("win-title"), akey("win-subtitle"), 10, 80, 20, "player", winner.getName(), "time", time);
@@ -597,6 +615,7 @@ public abstract class ArenaGame extends BaseGame {
             Fx.celebrate(winner.getLocation(), 12, 5);
             Msg.broadcast(players(), akey("win"), "player", winner.getName(), "game", name(), "time", time);
             stats().addWin(winner, id());
+            Rewards.giveCandyCanes(winner, Rewards.arenaWinCandyCanes(roundSize), Msg.plain(name()) + " Win");
             Rewards.give(id(), Rewards.WIN, winner);
             givePlay(winner);
         } else if (roundSize == 1) {
