@@ -67,7 +67,7 @@ import java.util.UUID;
 public final class ChimneyDropGame extends BaseGame {
 
     /** Bump whenever the map code changes: the map rebuilds on next boot. */
-    static final int MAP_VERSION = 5;
+    static final int MAP_VERSION = 6;
     /** Versioned run-time leaderboard field (leaves legacy pre-v5 best-ms untouched). */
     static final String BEST_MS_V5 = "best-ms-v5";
     /** Number of maps played per standard run (2 easy, 2 medium, 1 hard). */
@@ -598,7 +598,7 @@ public final class ChimneyDropGame extends BaseGame {
     }
 
     private void fallParticles(Player p, Level lv, Location l) {
-        boolean chimney = "chimney".equals(lv.key);
+        boolean chimney = "hearth".equals(lv.key);
         boolean aurora = "aurora".equals(lv.key);
         for (int i = 0; i < 3; i++) {
             double a = random.nextDouble() * Math.PI * 2, rad = 1.6 + random.nextDouble() * 1.2;

@@ -92,6 +92,80 @@ final class DropperFairness {
     // Physics
     // =====================================================================================
 
+    /**
+     * Verifies 3D falling-physics reachability for a full-height {@code .xdrop} shaft directly
+     * against the built {@link Blueprint}: simulates Minecraft gravity + conservative horizontal
+     * steering from the diving-board jump edge down to the bottom water catch pool.
+     */
+    static Result checkXdrop(Blueprint bp, Stage st) {
+        int x0 = st.originX(), z0 = st.originZ();
+        int W = 39, D = 39;
+        java.util.Set<Integer> cur = new java.util.HashSet<>();
+        for (int dx = st.jumpEdge; dx < Math.min(W - 2, st.jumpEdge + 5); dx++) {
+            for (int dz = 16; dz <= 22; dz++) {
+                if (isPassableData(bp.get(x0 + dx, st.ledgeY + 1, z0 + dz))) {
+                    cur.add((dx << 8) | dz);
+                }
+            }
+        }
+        double vy = 0.0;
+        double yf = st.ledgeY + 1.0;
+        int stepY = st.ledgeY + 1;
+        double steer = 0.0;
+        java.util.Set<Integer> waterHits = new java.util.HashSet<>();
+        int[] ndx = {0, 1, -1, 0, 0};
+        int[] ndz = {0, 0, 0, 1, -1};
+
+        for (int tick = 0; tick < 260 && !cur.isEmpty(); tick++) {
+            vy = (vy - GRAVITY) * FALL_DRAG;
+            double nextYf = yf + vy;
+            int nextY = Math.max(st.poolY - 1, (int) Math.floor(nextYf));
+            steer += 0.34;
+            boolean move = steer >= 1.0;
+            if (move) steer -= 1.0;
+
+            java.util.Set<Integer> nxt = new java.util.HashSet<>();
+            int lim = move ? 5 : 1;
+            for (int packed : cur) {
+                int cx = packed >> 8, cz = packed & 0xFF;
+                for (int d = 0; d < lim; d++) {
+                    int nx = cx + ndx[d], nz = cz + ndz[d];
+                    if (nx < 1 || nx >= W - 1 || nz < 1 || nz >= D - 1) continue;
+                    boolean ok = true;
+                    boolean landed = false;
+                    for (int yy = stepY; yy >= nextY; yy--) {
+                        BlockData bd = bp.get(x0 + nx, yy, z0 + nz);
+                        if (bd != null && bd.getMaterial() == Material.WATER) {
+                            waterHits.add((nx << 8) | nz);
+                            landed = true;
+                            break;
+                        }
+                        if (!isPassableData(bd)) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok && !landed) nxt.add((nx << 8) | nz);
+                }
+            }
+            cur = nxt;
+            yf = nextYf;
+            stepY = nextY;
+            if (!waterHits.isEmpty() || stepY <= st.poolY - 1) break;
+        }
+        boolean pass = !waterHits.isEmpty();
+        String summary = st.id() + " [" + st.difficulty + "]: " + (pass ? "PASS" : "FAIL")
+                + " (drop=" + st.fallHeight() + " blk, reachable water cells=" + waterHits.size() + ")";
+        return new Result(pass, summary, summary + "\n", List.of(), List.of());
+    }
+
+    private static boolean isPassableData(BlockData bd) {
+        if (bd == null) return true;
+        Material m = bd.getMaterial();
+        return m.isAir() || m == Material.WATER || m == Material.SNOW || m == Material.LIGHT
+                || m.name().endsWith("_CARPET");
+    }
+
     /** Ticks until feet starting at rest at {@code feetStart} reach {@code <= y}. */
     static int ticksTo(double feetStart, double y) {
         return ticksTo(feetStart, y, GRAVITY);

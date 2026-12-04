@@ -8,73 +8,40 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The 10 multi-stage Chimney Drop maps (4 easy, 4 medium, 2 hard, 31 stages total).
- * <p>Pure geometry, safe on any thread (no Bukkit block data here). Each map is a composed building
- * cluster housing 3-4 side-by-side vertical shafts arranged compactly in two scenic rows across a
- * sculpted snowy valley (total fall 450-840 blocks per map).
+ * 10 full-height (211-230 block) Christmas-themed dropper maps adapted from The King Of Dropper
+ * (4 easy, 4 medium, 2 hard), arranged in a compact 5x2 snowy North Pole valley.
  */
 final class DropperLevels {
 
     static final String EASY = "easy", MEDIUM = "medium", HARD = "hard";
+    /** Half-width of each 39x39 shaft (originX = cx - 19, originZ = cz - 19). */
+    static final int HALF = 19;
+    /** Base Y offset where local ly = 0 is pasted (world Y 0..235). */
+    static final int BASE_Y = 0;
 
-    /** All 10 maps in ladder order (indices 0..9). */
     static final List<Level> LEVELS = buildLevels();
 
     private static List<Level> buildLevels() {
         List<Level> list = new ArrayList<>(10);
-        // Row 1 (south/front crescent, z ~ 0..6, ground y 10..12)
-        list.add(level3(0, "pines", EASY, -144, 0, 12, 10,
-                new int[]{-12, -12, 126, -14}, new int[]{14, -12, 104, -46}, new int[]{-12, 14, 112, -48},
-                false, false));
-        list.add(level3(1, "peppermint", EASY, -72, 4, 11, 10,
-                new int[]{-12, -12, 108, -37}, new int[]{14, -12, 118, -37}, new int[]{-12, 14, 122, -48},
-                false, false));
-        list.add(level3(2, "giftwrap", EASY, 0, 6, 10, 10,
-                new int[]{-12, -12, 114, -36}, new int[]{14, -12, 128, -37}, new int[]{-12, 14, 127, -48},
-                false, false));
-        list.add(level3(3, "chandelier", EASY, 72, 4, 11, 10,
-                new int[]{-12, -12, 118, -37}, new int[]{14, -12, 132, -38}, new int[]{-12, 14, 137, -48},
-                false, false));
-        list.add(level3(4, "gingerbread", MEDIUM, 144, 0, 12, 9,
-                new int[]{-11, -11, 148, -27}, new int[]{13, -11, 152, -38}, new int[]{-11, 13, 162, -48},
-                false, false));
-
-        // Row 2 (north/back hills, z ~ -84..-90, ground y 20..24)
-        list.add(level3(5, "workshop", MEDIUM, -144, -84, 20, 9,
-                new int[]{-11, -11, 150, -30}, new int[]{13, -11, 157, -38}, new int[]{-11, 13, 167, -48},
-                false, false));
-        list.add(level3(6, "icecave", MEDIUM, -72, -88, 22, 9,
-                new int[]{-11, -11, 155, -30}, new int[]{13, -11, 162, -38}, new int[]{-11, 13, 172, -48},
-                false, false));
-        list.add(level3(7, "stables", MEDIUM, 0, -90, 20, 9,
-                new int[]{-11, -11, 150, -30}, new int[]{13, -11, 162, -38}, new int[]{-11, 13, 172, -48},
-                false, true)); // stage index 1 (stage 2) is roofed dark hayloft
-        list.add(level3(8, "aurora", HARD, 72, -88, 22, 8,
-                new int[]{-10, -10, 175, -35}, new int[]{12, -10, 190, -40}, new int[]{-10, 12, 202, -48},
-                true, false));
-        list.add(level4(9, "chimney", HARD, 144, -84, 24, 8,
-                new int[]{-11, -11, 155, -25}, new int[]{11, -11, 170, -30},
-                new int[]{-11, 11, 182, -38}, new int[]{11, 11, 192, -48}));
+        // Row 1 (south row, z = 28): 4 Easy + 1 Medium
+        list.add(single(0, "canopy",      EASY,   -112,  28, 6, 9, 231,  2, false));
+        list.add(single(1, "hotel",       EASY,    -56,  28, 5, 8, 230,  2, false));
+        list.add(single(2, "boulevard",   EASY,      0,  28, 5, 8, 231,  2, false));
+        list.add(single(3, "mineshaft",   EASY,     56,  28, 6, 9, 231,  2, false));
+        list.add(single(4, "hearth",      MEDIUM,  112,  28, 6, 9, 231,  2, false));
+        // Row 2 (north row, z = -34): 3 Medium + 2 Hard
+        list.add(single(5, "glacier",     MEDIUM, -112, -34, 5, 8, 231,  2, false));
+        list.add(single(6, "ravine",      MEDIUM,  -56, -34, 6, 9, 231, 21, false));
+        list.add(single(7, "gingerbread", MEDIUM,    0, -34, 4, 7, 230, 11, false));
+        list.add(single(8, "peppermint",  HARD,     56, -34, 4, 7, 230,  6, false));
+        list.add(single(9, "aurora",      HARD,    112, -34, 3, 6, 229, 11, true));
         return List.copyOf(list);
     }
 
-    private static Level level3(int idx, String key, String diff, int mx, int mz, int groundY, int h,
-                                int[] s0, int[] s1, int[] s2, boolean night, boolean roofStage1) {
-        List<Stage> stages = List.of(
-                new Stage(idx, 0, key, mx + s0[0], mz + s0[1], h, s0[2], s0[3], diff, night, false),
-                new Stage(idx, 1, key, mx + s1[0], mz + s1[1], h, s1[2], s1[3], diff, night, roofStage1),
-                new Stage(idx, 2, key, mx + s2[0], mz + s2[1], h, s2[2], s2[3], diff, night, false));
-        return new Level(idx, key, diff, mx, mz, groundY, stages);
-    }
-
-    private static Level level4(int idx, String key, String diff, int mx, int mz, int groundY, int h,
-                                int[] s0, int[] s1, int[] s2, int[] s3) {
-        List<Stage> stages = List.of(
-                new Stage(idx, 0, key, mx + s0[0], mz + s0[1], h, s0[2], s0[3], diff, false, false),
-                new Stage(idx, 1, key, mx + s1[0], mz + s1[1], h, s1[2], s1[3], diff, false, false),
-                new Stage(idx, 2, key, mx + s2[0], mz + s2[1], h, s2[2], s2[3], diff, false, false),
-                new Stage(idx, 3, key, mx + s3[0], mz + s3[1], h, s3[2], s3[3], diff, false, false));
-        return new Level(idx, key, diff, mx, mz, groundY, stages);
+    private static Level single(int idx, String key, String diff, int cx, int cz,
+                                int spawnLx, int jumpEdge, int ledgeY, int poolY, boolean night) {
+        Stage st = new Stage(idx, 0, key, cx, cz, HALF, spawnLx, jumpEdge, BASE_Y + ledgeY, BASE_Y + poolY, diff, night, false);
+        return new Level(idx, key, diff, cx, cz, 8, List.of(st));
     }
 
     static int count() {
@@ -110,12 +77,10 @@ final class DropperLevels {
         return out;
     }
 
-    /** Panoramic visit viewpoint south of the frozen lake framing all 10 maps and the mountain backdrop. */
     static Location visitLocation(World w) {
-        return new Location(w, 0.5, 122.0, 146.5, 180f, 15f);
+        return new Location(w, 0.5, 165.0, 118.5, 180f, 18f);
     }
 
-    /** Grand finish balcony on the south crown of Map 10 (Santa's Last Chimney), overlooking the valley. */
     static Location finishSpot(World w) {
         Stage last = LEVELS.get(LEVELS.size() - 1).lastStage();
         return new Location(w, last.cx + 0.5, last.wallTop() + 1.0, last.cz + last.h + 4.5, 180f, -6f);
@@ -124,7 +89,6 @@ final class DropperLevels {
     private DropperLevels() {
     }
 
-    /** One themed dropper map (2-4 vertical stages sharing one landmark building cluster). */
     static final class Level {
         final int index;
         final String key;
@@ -165,46 +129,52 @@ final class DropperLevels {
         }
     }
 
-    /** One vertical shaft stage inside a map. All fields are final and thread-safe. */
     static final class Stage {
-        /** Half-width of the diving board: local x -1..1 (3 wide). */
-        static final int BOARD_HALF = 1;
+        static final int BOARD_HALF = 2;
 
         final int levelIndex;
         final int stageIndex;
         final String levelKey;
         final int cx, cz, h;
+        /** Local X inside the 39x39 shaft (0..38) of player spawn &amp; diving-board jump edge. */
+        final int spawnLx, jumpEdge;
         /** Top block y of the diving board (player stands at ledgeY + 1). */
         final int ledgeY;
-        /** Top water block y of this stage's landing pool (water fills poolY-3 .. poolY). */
+        /** Top water block y of this shaft's landing pool. */
         final int poolY;
         final String difficulty;
-        /** True when this stage sets per-player midnight sky (aurora). */
         final boolean nightSky;
-        /** True when this stage is roofed over for dark-section lantern play (stables stage 2). */
         final boolean roofed;
-        /** Local z of the board's last (southmost) block. */
         final int boardTip;
-        /** Precomputed minimum honest fall time in ms (anti-fast-fall check). */
         final long minFallMs;
 
         Stage(int levelIndex, int stageIndex, String levelKey, int cx, int cz, int h,
-              int ledgeY, int poolY, String difficulty, boolean nightSky, boolean roofed) {
+              int spawnLx, int jumpEdge, int ledgeY, int poolY, String difficulty, boolean nightSky, boolean roofed) {
             this.levelIndex = levelIndex;
             this.stageIndex = stageIndex;
             this.levelKey = levelKey;
             this.cx = cx;
             this.cz = cz;
             this.h = h;
+            this.spawnLx = spawnLx;
+            this.jumpEdge = jumpEdge;
             this.ledgeY = ledgeY;
             this.poolY = poolY;
             this.difficulty = difficulty;
             this.nightSky = nightSky;
             this.roofed = roofed;
-            this.boardTip = -h + 4; // 5 blocks into shaft (-h .. -h+4)
+            this.boardTip = -h + jumpEdge;
             int ticks = DropperFairness.ticksTo(ledgeY + 1.0, poolY + 1.0)
                     - DropperFairness.ticksTo(ledgeY + 1.0, ledgeY + 0.4);
-            this.minFallMs = (long) (Math.max(0, ticks) * 50L * 0.68);
+            this.minFallMs = (long) (Math.max(0, ticks) * 50L * 0.65);
+        }
+
+        int originX() {
+            return cx - h;
+        }
+
+        int originZ() {
+            return cz - h;
         }
 
         String id() {
@@ -216,46 +186,40 @@ final class DropperLevels {
         }
 
         int wallTop() {
-            return ledgeY + 8;
+            return ledgeY + 6;
         }
 
-        /** Spawn on the board root facing south down the shaft. */
+        /** Spawn on the west diving board facing East (+X, yaw -90) straight down into the shaft. */
         Location boardSpawn(World w) {
-            return new Location(w, cx + 0.5, ledgeY + 1.0, cz - h + 0.5, 0f, 38f);
+            return new Location(w, originX() + spawnLx + 0.5, ledgeY + 1.0, cz + 0.5, -90f, 28f);
         }
 
-        /** Floating TextDisplay sign in front of the board. */
+        /** Floating TextDisplay sign above the diving-board tip. */
         Location signAt(World w) {
-            return new Location(w, cx + 0.5, ledgeY + 3.2, cz - h + 4.5);
+            return new Location(w, originX() + jumpEdge + 2.5, ledgeY + 3.2, cz + 0.5);
         }
 
-        /** True on the board or its 1-block north alcove (never counts as a splat). */
+        /** True on the west diving board (never counts as a splat). */
         boolean onLedge(double x, double y, double z) {
-            double lx = x - cx, lz = z - cz;
+            double rx = x - originX(), rz = z - originZ();
             if (y < ledgeY + 0.9 || y > ledgeY + 6.0) return false;
-            return lx > -BOARD_HALF - 1.0 && lx < BOARD_HALF + 2.0
-                    && lz >= -h - 2.2 && lz < boardTip + 2.0;
+            return rx >= -0.5 && rx < jumpEdge + 0.9 && rz >= 16.0 && rz <= 23.0;
         }
 
-        /** True anywhere inside this stage's shaft interior or start alcove. */
+        /** True anywhere inside this 39x39 shaft interior. */
         boolean inBounds(double x, double y, double z) {
             double lx = x - cx, lz = z - cz;
-            if (y < poolY - 6 || y > ledgeY + 18) return false;
-            boolean shaft = lx > -h - 0.6 && lx < h + 1.6 && lz > -h - 0.6 && lz < h + 1.6;
-            boolean alcove = y > ledgeY - 1.0 && lx > -BOARD_HALF - 1.6 && lx < BOARD_HALF + 2.6
-                    && lz > -h - 2.6 && lz < -h + 0.5;
-            return shaft || alcove;
+            if (y < poolY - 6 || y > ledgeY + 16) return false;
+            return lx > -h - 1.5 && lx < h + 1.5 && lz > -h - 1.5 && lz < h + 1.5;
         }
 
-        /** True once feet drop clearly below the diving board. */
         boolean dropped(double y) {
             return y < ledgeY + 0.4;
         }
 
-        /** True inside the landing pool zone (water check is done by the caller). */
         boolean inPoolZone(double x, double y, double z) {
             double lx = x - cx, lz = z - cz;
-            return y < poolY + 2.6 && lx > -h - 0.6 && lx < h + 1.6 && lz > -h - 0.6 && lz < h + 1.6;
+            return y < poolY + 3.2 && lx > -h - 0.6 && lx < h + 1.6 && lz > -h - 0.6 && lz < h + 1.6;
         }
     }
 }

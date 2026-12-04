@@ -321,17 +321,24 @@ spleef:
 # Chimney Drop. Placeholders: <level> <levels> <stage> <stages> <name> <difficulty> <fails> <time> <best> <old> <seconds> <count>
 dropper:
   levels:
+    canopy: 'Snowy Pine Canopy'
+    hotel: 'Grand North Pole Hotel'
+    boulevard: 'Santa''s Town Boulevard'
+    mineshaft: 'Candy Cane Mineshaft'
+    hearth: 'Santa''s Chimney Hearth'
+    glacier: 'Glacier Crystal Spire'
+    ravine: 'Starlight Alpine Ravine'
+    gingerbread: 'Gingerbread Canyon'
+    peppermint: 'Peppermint Ribbon Drop'
+    aurora: 'Midnight Aurora Spire'
+    # legacy keys kept for backwards compatibility
     pines: 'Frosted Pines'
-    peppermint: 'Peppermint Factory'
     giftwrap: 'Gift Wrap Avalanche'
     chandelier: 'Ornament Ballroom'
-    gingerbread: 'Gingerbread Skyscraper'
     workshop: 'Toy Workshop Gears'
     icecave: 'Frozen Falls Cavern'
     stables: 'Reindeer Hayloft'
-    aurora: 'Northern Lights Abyss'
     chimney: 'Santa''s Last Chimney'
-    # legacy keys kept for backwards compatibility
     candy: 'Candy Cane Forest'
     ornament: 'Ornament Drop'
     presents: 'Present Avalanche'
