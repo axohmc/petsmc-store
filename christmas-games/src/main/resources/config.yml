@@ -1,0 +1,273 @@
+# Christmas Games (XmasGames) configuration.
+#
+# Global sections come first. Each game owns ONE marked section at the bottom
+# (# --- <id> --- ... # --- end <id> ---). Game code reads its own section as a
+# top-level key named after its id (tntrun:, spleef:, dropper:, sneak:).
+# Common per-game keys read by the core (all optional):
+#   time: 6000          world time (6000 noon, 18000 midnight)
+#   snowing: true       keep snow falling
+#   icon: SNOWBALL      menu icon material
+#   arena games only: min-players, max-players, lobby-countdown, full-countdown,
+#                     go-countdown, ending-seconds (override the global "arena" values)
+
+# Void world per game. Never point these at a real world: the plugin builds in them.
+worlds:
+  tntrun: xmas_tntrun
+  spleef: xmas_spleef
+  dropper: xmas_dropper
+  sneak: xmas_sneak
+
+# Map building (BuildQueue). Builds are throttled so the server never freezes.
+build:
+  # Most blocks set per tick (all builds share this budget).
+  blocks-per-tick: 60000
+  # Most milliseconds spent building per tick, whatever the block count. 10 is safe on a busy server;
+  # raise it (up to 25) on an empty test server for faster builds. The first start builds all four maps
+  # (a minute or two at 10), so install during a quiet hour. Arena floor resets use the same budget.
+  max-ms-per-tick: 10
+  # Log start / 25% / 50% / 75% / done of big builds.
+  log-progress: true
+
+# Who may join a game, and from where. Checked before anything of the player is saved or cleared.
+join:
+  # Players join only while standing in one of these worlds (xmas.admin: any world). [] = any world.
+  # PetsMC: the spawn world and the islands, never a level, the Pit or another game's world.
+  worlds: [world, skyblock_islands]
+  # ...and never while one of these Bukkit player metadata marks is on them: another plugin's game holds
+  # their things (a parkour run, Snow Spleef, the Pit; levels and bosses, set only in their own world). The same
+  # marks hold back a stash restore (and owed items): a player another plugin's game pulled out of one of ours gets
+  # their things back once that game has let them go. Only marks that mean "another plugin holds their things"
+  # belong here, never a HUD mark that plugin puts on bystanders (petseventfx.game is on EVERY player at spawn while
+  # an event's mini-game runs: put it in quiet-marks). Unknown marks are harmless.
+  busy-marks: [petsparkour.run, petsspleef.game, petspit.bar, petslevels.bar, petsbosses.bar]
+  # Marks of another plugin's action-bar line (a spawn event's mini-game): the Santa's Sneak queue line is not sent
+  # over it. They never refuse a join or hold anything back.
+  quiet-marks: [petseventfx.game]
+  # The mark this plugin puts on a player in a game or on a visit (other plugins' busy lists can name it).
+  # '' = none.
+  mark: xmasgames.game
+
+# What players in a game can do (lobby, round, spectating and solo runs alike).
+protections:
+  # The only commands they can use (aliases count separately). A game section can set its own
+  # allowed-commands instead (an empty list there = this one). /xmas, /christmas and /xmasgames always work,
+  # whatever these lists say, so /xmas leave can't be locked out. Players with xmas.admin are not limited.
+  allowed-commands: [xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help, spawn]
+  # Potion effects nobody gets while in a game (pets give their owner these in every world; they would
+  # change every run, and Chimney Drop splats anyone who has one). Effects come back when they leave.
+  blocked-effects: [speed, jump_boost, slow_falling, levitation, dolphins_grace]
+
+# Saving and giving back the player's things.
+stash:
+  # Other plugins' items that are only buttons (PDC key plugin:key): never carried home as "new items"
+  # from a game, because their plugin gives them back by itself.
+  foreign-buttons: ['petshotbar:backpack', 'petshotbar:other-pets']
+  # Save effects that never run out too. Off: those come from plugins (pets, fullbright) that give them back
+  # themselves; saving them would keep a pet's effect after the pet is put away.
+  keep-infinite-effects: false
+
+# Switch a game off (false): its world is not created or built, its menu slot shows Coming Soon and
+# it can't be joined. Takes effect on the next server start.
+games:
+  tntrun: true
+  spleef: true
+  dropper: true
+  sneak: true
+
+# Defaults for the last-one-standing arenas (TNT Run, Spleef).
+arena:
+  min-players: 2
+  max-players: 16
+  # Lobby countdown once min-players are waiting (seconds).
+  lobby-countdown: 30
+  # The countdown is cut to this when the lobby is full.
+  full-countdown: 10
+  # In-arena countdown before GO (seconds).
+  go-countdown: 5
+  # Winner celebration before everyone is restored (seconds).
+  ending-seconds: 6
+
+menu:
+  # How often open menus refresh their live status (ticks).
+  refresh-ticks: 20
+  # The drawn /xmas menu (the PetsMC window, a full-width bar per game, the CLOSE bar). Java players get it only
+  # while the pack this jar was built with (PetsMC-XmasGames-<version>.zip, same name and sha1) is in pack-folder;
+  # Bedrock players and everyone while the pack isn't there get the plain 5-row chest with the same slots.
+  drawn:
+    enabled: true
+    # Nexo's external packs, relative to the plugins folder (or an absolute path).
+    pack-folder: 'Nexo/pack/external_packs'
+    # The string of Christmas lights and the snow over the window and its tab.
+    lights: true
+    # Send the title again when a bar's live line changes (a countdown, a waiting count); false = drawn on open only.
+    retitle: true
+    # Each game's bar colour: red, blue, gold or green (a switched-off game's bar is dark).
+    colours:
+      tntrun: red
+      spleef: blue
+      dropper: gold
+      sneak: green
+
+# The Santa NPC: right- or left-click him to open the games menu. Place him with /xmas npc set (stand
+# where he should stand and look the way he should face, towards where players come from); that saves his
+# spot in plugins/XmasGames/npc.yml (not here). /xmas npc remove clears it. His two name lines are npc.title /
+# npc.hint in messages.yml.
+npc:
+  skin:
+    # Resource pack texture of his skin (the PetsMC pack has petsmc:entity/npc/santa). Blank = use player-name.
+    # Players without that pack see a missing-texture (purple and black) skin; Bedrock players most likely a default one.
+    texture: 'petsmc:entity/npc/santa'
+    # classic (4 px arms) or slim (3 px arms).
+    model: classic
+    # Only when texture is blank: wear this player's skin (e.g. for a server without the pack). Blank = default skin.
+    player-name: ''
+  # Height of the name lines above his feet (blocks).
+  label-height: 2.1
+  # His head follows the nearest player within this many blocks.
+  look-radius: 8
+  # Ticks between two clicks of one player that open the menu.
+  click-cooldown-ticks: 10
+
+# Console commands run as rewards. %player% = name, %uuid% = uuid.
+# Kinds: win (arena winner), play (every arena participant), complete (solo game finished).
+# Rewards earned in a game are paid the moment after the player's own inventory and XP are back
+# (or shortly after their next join if they quit), so item and XP commands are safe. There is no
+# cooldown or daily limit: with money rewards on, a solo game can be repeated for more.
+rewards:
+  enabled: false
+  # tntrun:
+  #   win:
+  #     - "eco give %player% 500"
+  #   play:
+  #     - "eco give %player% 50"
+  # spleef:
+  #   win:
+  #     - "eco give %player% 500"
+  # dropper:
+  #   complete:
+  #     - "eco give %player% 300"
+  # sneak:
+  #   complete:
+  #     - "eco give %player% 300"
+
+# --- tntrun ---
+tntrun:
+  # World time (6000 noon, 13000 dusk) and snowfall.
+  time: 6000
+  snowing: false
+  icon: TNT
+  min-players: 2
+  max-players: 16
+  # Ticks between touching a floor block and it (and the TNT under it) vanishing.
+  remove-delay: 8
+  # Double jumps per round (feathers in the hotbar). Jump in the air to use one.
+  double-jumps: 3
+  # Ticks between two double jumps.
+  double-jump-cooldown: 20
+  # Forward and upward speed of a double jump (blocks per tick).
+  double-jump-power: 0.75
+  double-jump-height: 0.62
+  # Seconds after GO before the meltdown starts (the floors melt from the edge inwards).
+  meltdown-after: 150
+  # Ticks between two meltdown rings.
+  meltdown-interval: 40
+  # Seconds of warning before the meltdown (0 = none).
+  meltdown-warning: 10
+# --- end tntrun ---
+
+# --- spleef ---
+spleef:
+  # World time (6000 = noon) and snowfall outside the globe.
+  time: 6000
+  snowing: true
+  icon: DIAMOND_SHOVEL
+  min-players: 2
+  max-players: 16
+  # Seconds after GO before digging and snowball breaks work.
+  grace-seconds: 3
+  # Snowballs given per floor block dug with the shovel, and the most a player can hold
+  # (at most 96 = six stacks of 16).
+  snowballs-per-block: 1
+  snowball-cap: 16
+  # Snowballs everyone starts the round with (0 = dig for them).
+  start-snowballs: 0
+  # A thrown snowball that hits a floor block breaks it.
+  snowballs-break-floor: true
+  # A snowball hit on a player pushes them (horizontal speed, upward lift). No damage.
+  snowball-knockback: 0.9
+  snowball-lift: 0.35
+  # Meltdown: after this many seconds (at most 86400) the floors melt from the edge inwards,
+  # one ring every meltdown-interval-ticks (the next ring turns to ice first). 10 s after the
+  # last ring has gone, anyone still up is out.
+  meltdown-after: 180
+  meltdown-interval-ticks: 40
+  # Seconds of warning before the meltdown (0 = none).
+  meltdown-warning: 10
+  # Falling snow particles inside the globe.
+  globe-snow: true
+# --- end spleef ---
+
+# --- dropper ---
+# Chimney Drop: single-player multi-stage dropper across 10 Christmas maps (docs/dropper.md).
+dropper:
+  # World time (6000 = noon: daylight reaches down the open shafts; aurora uses per-player midnight).
+  time: 6000
+  # Snowfall in the dropper world (off: falling snow hides the holes below you).
+  snowing: false
+  # Menu icon.
+  icon: WATER_BUCKET
+  # Players on a run can't see each other.
+  hide-others: true
+  # Ticks between landing in an intermediate stage pool and moving to the next stage's board.
+  next-stage-delay: 10
+  # Ticks between finishing a map and moving to the next map's first stage board.
+  next-level-delay: 20
+  # Ticks after the last pool before the player is sent home.
+  finish-delay: 100
+  # Ticks after a splat before the next fail can count (debounce, 2-20). A player who is off the ledge
+  # during it is put back without a fail.
+  fail-cooldown: 10
+  # Snowflakes / embers around falling players (only they see them).
+  particles: true
+  # Log every splat with its reason and position (testing only).
+  debug: false
+# --- end dropper ---
+
+# --- sneak ---
+# Santa's Sneak (single player stealth delivery). See docs/sneak.md.
+sneak:
+  # world time (18000 = midnight) and snowfall
+  time: 18000
+  snowing: true
+  icon: RED_SHULKER_BOX
+  # copies of the village, one player each (others queue). Changing it rebuilds the map on the next start.
+  instances: 4
+  lives: 3
+  # seconds until sunrise (lose)
+  time-limit: 360
+  # ticks a spotted Santa can't be seen again (also at the start)
+  grace-ticks: 40
+  # ticks after the win/lose titles before the player is sent home
+  finish-delay-ticks: 100
+  # hide the other Santas (each plays alone in their own village copy)
+  hide-others: true
+  # each Santa's own sky slowly brightens towards sunrise as the time runs out (night time only)
+  sunrise-sky: true
+  vision:
+    # half-angle of the watchers' view cone (degrees)
+    angle: 40
+    range: 8.0
+    range-sneaking: 4.0
+    # closer than this is always seen (dozing too; never once a house is delivered)
+    bump: 1.2
+    # ticks of unbroken sight before a watcher spots Santa (half that within range-sneaking blocks);
+    # meanwhile a "?" shows over its head. 0 = spotted on the first tick
+    notice-ticks: 10
+  # base watcher speed in blocks per tick (each watcher has its own factor: slow kid 0.6 .. fast mum 1.35)
+  watcher-speed: 0.1
+  # multiplies every watcher's chance to doze off at a stop
+  doze-chance-scale: 1.0
+  # the only commands a Santa can use during a run, instead of protections.allowed-commands (an empty list =
+  # that one; /xmas and its aliases always work; players with xmas.admin are not limited)
+  allowed-commands: [xmas, christmas, xmasgames, msg, tell, w, r, reply, me, list, help]
+# --- end sneak ---

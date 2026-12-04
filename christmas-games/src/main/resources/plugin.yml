@@ -1,0 +1,30 @@
+name: XmasGames
+version: '${version}'
+main: net.petsmc.xmas.XmasGames
+api-version: '26.2'
+description: "Christmas Games: TNT Run, Spleef, Chimney Drop and Santa's Sneak."
+authors: [PetsMC]
+website: https://petsmc.net
+load: POSTWORLD
+# After Multiverse: its auto-import only takes worlds that are already loaded when it starts, so the game
+# worlds made after it are never imported (and loaded later without the void generator).
+softdepend: [Multiverse-Core]
+commands:
+  xmas:
+    description: Christmas Games menu and commands.
+    usage: /<command> [join <game>|<game>|leave|stats [player]|top <game>|help]
+    aliases: [christmas, xmasgames]
+    permission: xmas.play
+permissions:
+  xmas.play:
+    description: Play the Christmas Games (menu, join, leave, stats, top).
+    default: true
+  xmas.bypass:
+    description: Enter the Christmas Games worlds outside a game (teleports, respawns) and stay there.
+    default: op
+  xmas.admin:
+    description: Admin commands (forcestart, stop, rebuild, visit, reload, bypass).
+    default: op
+    children:
+      xmas.play: true
+      xmas.bypass: true
