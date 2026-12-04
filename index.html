@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The official PetsMC store: Gems, ranks, bundles and the Pet Club. Cosmetics and comforts only.">
+<meta name="description" content="The official PetsMC store: Ranks, Pet Club, Gems, Boosters, Bundles, and Cosmetics.">
 <meta name="theme-color" content="#ff4da9">
 <title>PetsMC Store</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -168,7 +168,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .ip.is-copied .ip__copy { background: #4ddc1e; border-bottom-color: #2fb52a; text-shadow: 0 1px 0 #145c3e; }
 .ip.is-copied .ip__copy svg { filter: drop-shadow(0 1px 0 #145c3e); }
 /* the right of the header: the Discord box (like the account box: its icon, then the online count over DISCORD) and the
- * cart (T-1253, owner 2026-11-06: "add a discord button too (discord.gg/petsmc)") */
+ * cart (T-1253, owner 2026-11-06: "add a discord button too") */
 .hbtns { align-self: center; justify-self: end; display: flex; align-items: center; gap: 14px; }
 .dcbtn { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; background: var(--cell); border: 2px solid var(--line);
   border-bottom-width: 4px; border-radius: var(--r-md); color: var(--ink); text-decoration: none; transition: transform .1s, border-color .1s; }
@@ -539,14 +539,14 @@ a.deal:hover { background: #ff62b3; }
 /* no white well behind the icon (owner Axoh 2026-11-07 18:00: "remove the background cards on the icons and then change the
  * background to be a little bit lighter so it doesn't blend in"; 18:03: "genuinely lighter ... I don't mean fade the saturation"): the card's
  * face keeps its full saturation and only its lightness goes up 9 points (hsl relative colour; old browsers get the plain face). Undone by T-1403 (owner 2026-11-09: full colour again) */
-.use__pic { display: grid; place-items: center; width: 100px; height: 100px; margin-bottom: 4px; }
+.use__pic { position: relative; z-index: 1; display: grid; place-items: center; width: 100px; height: 100px; margin-bottom: 4px; }
 /* white outline one art pixel wide, all round the icon, under the old drop (T-1403): --t is the size of one art pixel */
 .use__pic img { --t: 5px; filter: drop-shadow(var(--t) 0 0 #fff) drop-shadow(calc(-1 * var(--t)) 0 0 #fff) drop-shadow(0 var(--t) 0 #fff) drop-shadow(0 calc(-1 * var(--t)) 0 #fff) drop-shadow(0 4px 0 rgb(0 0 0 / .16)); }
 .use__pic img { width: 80px; height: 80px; }   /* 16 px art at 4x: a multiple of 20 px at the desktop's 80 % (T-1267) */
-.use__name { --fill: #fff; font-size: 21px; margin-bottom: 4px; }   /* pure white letters, the stroke stays the tile colour (T-1403) */
-.use__line { color: var(--deep); font-size: 14px; font-weight: 800; line-height: 1.4; }
+.use__name { position: relative; z-index: 3; --fill: #fff; font-size: 21px; margin-bottom: 4px; }   /* pure white letters, the stroke stays the tile colour (T-1403) */
+.use__line { position: relative; z-index: 3; color: var(--deep); font-size: 14px; font-weight: 800; line-height: 1.4; }
 .use__line b { font-weight: 900; color: inherit; }
-.use__from { margin-top: auto; padding: 5px 9px 4px; border-radius: var(--r-sm); background: #fff; border: 2px solid var(--line);
+.use__from { position: relative; z-index: 3; margin-top: auto; padding: 5px 9px 4px; border-radius: var(--r-sm); background: #fff; border: 2px solid var(--line);
   color: var(--ink-3); font: 900 12px/1 var(--f-body); }
 .use__from b { color: var(--ink); }
 .t-orange { color: #E8641C; }
@@ -605,16 +605,16 @@ a.deal:hover { background: #ff62b3; }
 .pack__hero { position: relative; display: grid; place-items: center; min-height: 230px; padding: 40px 16px 14px;
   background-color: var(--face); background-image: radial-gradient(closest-side, rgb(255 255 255 / .7), rgb(255 255 255 / 0)), var(--gl, none);
   background-size: auto, 80px 128px; background-position: center, 8px 6px; }
-.pack__hero .art { width: 100%; display: grid; place-items: center; }
+.pack__hero .art { position: relative; z-index: 1; width: 100%; display: grid; place-items: center; }
 .pack__hero .art img { max-height: 170px; max-width: 86%; width: auto; filter: drop-shadow(0 10px 10px rgb(0 0 0 / .25)); transition: transform .15s; }
 .pack:hover .pack__hero .art img { transform: scale(1.05) rotate(-2deg); }
-.pack__extra { position: absolute; z-index: 2; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; transform: rotate(-4deg); transform-origin: top left; }
+.pack__extra { position: absolute; z-index: 4; top: 12px; left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; transform: rotate(-4deg); transform-origin: top left; }
 .pack__extra b { padding: 5px 9px 4px; border-radius: 7px; background: #ff4444; color: #fff; font: 400 19px/1 var(--f-display); letter-spacing: .04em; text-transform: uppercase;
   border-bottom: 4px solid #d92f3a; text-shadow: 0 2px 0 #6e1a2a; box-shadow: 0 0 0 3px #fff; }
 .pack__extra small { padding: 3px 7px 2px; border-radius: 6px; background: #fff; color: #8a4ae0; font: 900 12px/1 var(--f-body); letter-spacing: .03em; border-bottom: 3px solid rgb(0 0 0 / .12); }
-.pack__flag { position: absolute; z-index: 2; top: 12px; right: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #ffcc24; color: #93241e;
+.pack__flag { position: absolute; z-index: 4; top: 12px; right: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #ffcc24; color: #93241e;
   font: 900 11px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; border-bottom: 3px solid #f0951f; transform: rotate(4deg); }
-.pack__name { font-size: 26px; text-align: center; }
+.pack__name { position: relative; z-index: 3; font-size: 26px; text-align: center; }
 .pack__body { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 18px 18px; border-top: 2px solid var(--line); background: var(--cell); }
 .pack__body .price { font-size: 28px; }
 .pack__body .btn { width: 100%; }
@@ -627,12 +627,12 @@ a.deal:hover { background: #ff62b3; }
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 22px 16px 20px; min-height: 230px; text-align: center;
   background-color: var(--face); background-image: var(--gl, none); background-size: 80px 128px; background-position: 8px 6px;
 }
-.bundle__hero .art { width: 100%; max-width: 170px; aspect-ratio: 1.15; display: grid; place-items: center; flex: 1; }
+.bundle__hero .art { position: relative; z-index: 1; width: 100%; max-width: 170px; aspect-ratio: 1.15; display: grid; place-items: center; flex: 1; }
 .bundle__hero .art img { max-height: 150px; width: auto; filter: drop-shadow(0 10px 10px rgb(0 0 0 / .25)); }
 .bundle__hero .ph { min-height: 120px; }
-.chip { display: inline-block; padding: 4px 8px 3px; border-radius: 6px; background: #fff; color: var(--deep); font: 900 11px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; border-bottom: 3px solid rgb(0 0 0 / .15); }
-.bundle__name { font-size: 24px; }
-.sale { position: absolute; top: 12px; right: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #ffcc24; color: #93241e; font: 900 12px/1 var(--f-body); letter-spacing: .06em; border-bottom: 3px solid #f0951f; transform: rotate(4deg); }
+.chip { position: relative; z-index: 3; display: inline-block; padding: 4px 8px 3px; border-radius: 6px; background: #fff; color: var(--deep); font: 900 11px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; border-bottom: 3px solid rgb(0 0 0 / .15); }
+.bundle__name { position: relative; z-index: 3; font-size: 24px; }
+.sale { position: absolute; z-index: 4; top: 12px; right: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #ffcc24; color: #93241e; font: 900 12px/1 var(--f-body); letter-spacing: .06em; border-bottom: 3px solid #f0951f; transform: rotate(4deg); }
 .bundle__body { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; min-width: 0; }
 .bundle__lead { color: var(--ink-3); font-size: 14px; }
 .incl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -654,23 +654,22 @@ a.deal:hover { background: #ff62b3; }
 .bsec__sub { margin-top: -6px; color: var(--ink-3); font-size: 15px; }
 .bcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
 .bcard { position: relative; display: flex; flex-direction: column; overflow: hidden; }
-/* the most popular bundle (owner 2026-11-05: "make the whole mvp bundle the most popular one shine and blue ish on the
- * card where its white"): the card's white parts a light blue and a blue glow round it (the sweeping glint of round 14
- * removed: "remove the shine on the mvp bundle") */
-.bcard.is-pop { border-color: #9fdcff; border-bottom-color: #19b8ff; background: #e9f7ff;
-  box-shadow: 0 0 0 4px rgb(25 184 255 / .16), 0 22px 40px -20px rgb(18 135 217 / .55); }
-.bcard.is-pop .incl li { background: #f5fbff; border-color: #c6eaff; }
-.bcard.is-pop .worth { color: #4f80a6; }
-.bcard.is-pop .bcard__buy { background: #d9f0ff; border-top-color: #bde5ff; }
+/* the most popular bundle (owner 2026-11-30: "on the outline make it orange on the store" + "make the mvp bundle blue
+ * part orange also"): orange border/outline and warm orange-tinted card body */
+.bcard.is-pop { border-color: #ff9428; border-bottom-color: #e8641c; background: #fff3e5;
+  box-shadow: 0 0 0 4px rgb(255 148 40 / .24), 0 22px 40px -20px rgb(232 100 28 / .55); }
+.bcard.is-pop .incl li { background: #fffaf4; border-color: #ffd6a8; }
+.bcard.is-pop .worth { color: #a86428; }
+.bcard.is-pop .bcard__buy { background: #ffe7cc; border-top-color: #ffcf99; }
 .bcard__hero {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px;
   min-height: 270px; padding: 30px 12px 18px; text-align: center;
   background-color: var(--face); background-image: var(--gl, none); background-size: 80px 128px; background-position: 8px 6px;
 }
-.bcard__hero .art { flex: 1; display: grid; place-items: center; width: 100%; }
+.bcard__hero .art { position: relative; z-index: 1; flex: 1; display: grid; place-items: center; width: 100%; }
 .bcard__hero .art img { max-height: 172px; max-width: 96%; width: auto; filter: drop-shadow(0 10px 10px rgb(0 0 0 / .25)); }
-.bcard__name { font-size: 26px; }
-.bcard__pop { position: absolute; top: 12px; left: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #19b8ff; color: #fff; font: 900 11px/1 var(--f-body); letter-spacing: .08em; border-bottom: 3px solid #1287d9; }
+.bcard__name { position: relative; z-index: 3; font-size: 26px; }
+.bcard__pop { position: absolute; z-index: 4; top: 12px; left: 12px; padding: 4px 8px 3px; border-radius: 6px; background: #19b8ff; color: #fff; font: 900 11px/1 var(--f-body); letter-spacing: .08em; border-bottom: 3px solid #1287d9; }
 .bcard__body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 0; }
 .bcard .incl { grid-template-columns: minmax(0, 1fr); }
 .worth { color: var(--ink-3); font-size: 13.5px; }
@@ -686,12 +685,12 @@ a.deal:hover { background: #ff62b3; }
 .cmp th, .cmp td { padding: 10px 8px; text-align: center; vertical-align: middle; font-size: 14px; line-height: 1.3; }
 .cmp thead th { position: relative; vertical-align: bottom; padding: 18px 8px 14px; background: var(--panel); border: 2px solid var(--line); border-bottom: 5px solid var(--edge); }
 .cmp thead th:first-child { background: none; border: 0; }
-.cmp thead img { height: 52px; width: auto; max-width: 100%; margin: 0 auto 12px; object-fit: contain; }
+.cmp thead img { position: relative; z-index: 1; height: 52px; width: auto; max-width: 100%; margin: 0 auto 12px; object-fit: contain; }
 .cmp .tag-ph { height: 52px; margin: 0 auto 12px; max-width: 120px; }
-.cmp__name { display: block; color: var(--ink); font: 400 19px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
-.cmp__kind { display: block; margin-top: 5px; color: #2fb52a; font: 900 11px/1 var(--f-body); letter-spacing: .1em; text-transform: uppercase; }
+.cmp__name { position: relative; z-index: 3; display: block; color: var(--ink); font: 400 19px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.cmp__kind { position: relative; z-index: 3; display: block; margin-top: 5px; color: #2fb52a; font: 900 11px/1 var(--f-body); letter-spacing: .1em; text-transform: uppercase; }
 .cmp__kind--month { color: #ff4da9; }
-.cmp__pop { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px 3px; background: #19b8ff; color: #fff; font: 900 10.5px/1 var(--f-body); letter-spacing: .08em; border-bottom: 3px solid #1287d9; border-radius: 6px; }
+.cmp__pop { position: absolute; z-index: 4; top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px 3px; background: #19b8ff; color: #fff; font: 900 10.5px/1 var(--f-body); letter-spacing: .08em; border-bottom: 3px solid #1287d9; border-radius: 6px; }
 .cmp tbody th { text-align: left; color: var(--ink); font-weight: 800; background: var(--panel); border: 2px solid var(--line); }
 .cmp tbody td { background: var(--panel); border: 2px solid var(--line); color: var(--ink); font-weight: 900; }
 .cmp tbody tr.cmp__sec th { padding: 16px 4px 2px; background: none; border: 0; color: var(--ink); font: 400 20px/1 var(--f-display); text-transform: uppercase; letter-spacing: .04em; }
@@ -989,7 +988,7 @@ a.deal:hover { background: #ff62b3; }
       <span class="online" id="online" hidden><i></i><b class="num" id="online-n">0</b> online<span class="online__now"> now</span></span>
     </div>
     <div class="hbtns">
-      <a class="dcbtn js-discord" href="#" hidden target="_blank" rel="noopener" aria-label="Join the PetsMC Discord">
+      <a class="dcbtn js-discord" href="#" target="_blank" rel="noopener" aria-label="Join the PetsMC Discord" hidden>
         <span class="dcbtn__ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg></span>
         <span class="dcbtn__t"><span class="dcbtn__k" id="dc-k">Discord</span><span class="dcbtn__v">Join us</span></span>
       </a>
@@ -1008,12 +1007,15 @@ a.deal:hover { background: #ff62b3; }
     <div class="foot__row">
       <div>
         <h2 class="foot__title">Contact</h2>
-        <p>Questions about the PetsMC store? Email <a class="u" href="mailto:support@petsmc.net">support@petsmc.net</a>.</p>
+        <p>Questions about the PetsMC store? <span class="js-discord-wrap" hidden>Open a support ticket in our <a class="u js-discord" href="#" target="_blank" rel="noopener">Discord</a>
+          or email </span><span class="js-discord-fallback">Email </span><a class="u" href="mailto:support@petsmc.net">support@petsmc.net</a>.
+          Billing questions (charges, receipts, declined cards): <a class="u" href="mailto:support@paynow.gg">PayNow support</a>.</p>
       </div>
-      <a class="foot__dc js-discord" href="#" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>Discord</span></a>
+      <a class="foot__dc js-discord" href="#" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.5 14.8c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span id="foot-dc-label">Discord</span></a>
     </div>
     <p class="foot__legal"><b>© PetsMC 2026.</b> All rights reserved. Not an official Minecraft service. Not approved by or associated with Mojang or Microsoft.
-      Online checkout is currently being configured and will open soon.</p>
+      All products are sold by <a href="https://paynow.gg" target="_blank" rel="noopener">PayNow.gg</a>, our authorized reseller and Merchant of Record, who processes payments and handles billing queries. Refund requests go to us through the contacts above. Powered by PayNow.gg.
+      <a href="https://paynow.gg/legal/terms-of-use" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://paynow.gg/legal/buyer-agreement" target="_blank" rel="noopener">User Agreement</a> · <a href="https://paynow.gg/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
   </div>
 </footer>
 
@@ -1123,9 +1125,9 @@ a.deal:hover { background: #ff62b3; }
     ['Cosmetics', '1 Common cosmetic', '1 Standard Cosmetic Key', '2 Standard Cosmetic Keys', '1 Legendary Cosmetic Key, 2 Standard Cosmetic Keys', '1 Legendary cosmetic'],
     ['Armor and tools', 'Iron, Protection II, Efficiency III iron tools', 'Iron, Protection III, Efficiency III diamond tools', 'Diamond, Protection II, Mending, Efficiency III tools', 'Diamond, Protection III, Mending, Efficiency IV tools', 'Diamond, Protection IV, Mending, maxed tools and a mace']
   ];
-  const ITEM = {}; // id -> {name, price, img|null, sub}
-  [...GEMS, ...CLUB].forEach((o) => { ITEM[o.id] = { name: o.name, price: o.price, img: o.src || null, sub: !!o.sub }; });
-  RANKS.forEach((r) => { if (!ITEM[r.id]) ITEM[r.id] = { name: r.name + ' Rank', price: r.price, img: r.src, sub: !!r.sub }; });
+  const ITEM = {}; // id -> {name, price, img|null, sub, once, rank}
+  [...GEMS, ...CLUB].forEach((o) => { ITEM[o.id] = { name: o.name, price: o.price, img: o.src || null, sub: !!o.sub, once: !!o.sub, rank: false }; });
+  RANKS.forEach((r) => { if (!ITEM[r.id]) ITEM[r.id] = { name: r.name + ' Rank', price: r.price, img: r.src, sub: !!r.sub, once: true, rank: true }; });
 
   const BUNDLES = [
     // grouped on the page (owner 2026-11-05: "the bundles arent organized well"): start here, rank bundles side by side, every month
@@ -1141,29 +1143,29 @@ a.deal:hover { background: #ff62b3; }
       incl: [['img/pet_pass.webp', 'The Pet Pass, every season', 'gold'], ['img/gems_1000.webp', '600 Gems', 'purple'], ['img/club_gift.webp', 'A Club-only cosmetic', 'pink'], ['img/club_tag.webp', 'Club badge and name colour', 'blue']],
       fine: 'Renews every month. Cancel any time.' }
   ];
-  BUNDLES.forEach((b) => { ITEM[b.id] = { name: b.name, price: b.price, img: b.src, sub: !!b.sub }; });
+  BUNDLES.forEach((b) => { ITEM[b.id] = { name: b.name, price: b.price, img: b.src, sub: !!b.sub, once: !!(b.sub || b.once), rank: false }; });
 
   /* ------------------------------------------------------------ PayNow Storefront API client */
   const STOREFRONT_CFG = {
-    storeId: '',
+    storeId: '630277596575178752',
     baseUrl: 'https://api.paynow.gg',
     productIds: {
-      g1000: '',
-      g2500: '',
-      g5000: '',
-      g13500: '',
-      g28000: '',
-      vip: '',
-      vipp: '',
-      mvp: '',
-      mvpp: '',
-      mvppp: '',
-      'b-start': '',
-      club: '',
-      'b-club': '',
-      'b-vip': '',
-      'b-mvp': '',
-      'b-mvppp': '',
+      g1000: '632413119070605312',
+      g2500: '632413776309649408',
+      g5000: '632413779790925824',
+      g13500: '632413782760493056',
+      g28000: '632413785742647296',
+      vip: '632413788716400640',
+      vipp: '632413792503857152',
+      mvp: '632413795846717440',
+      mvpp: '632413799042785280',
+      mvppp: '632413803740405760',
+      'b-start': '632413671292669952',
+      club: '632413667870113792',
+      'b-club': '632413667870113792',
+      'b-vip': '632413807301365760',
+      'b-mvp': '632413810623254528',
+      'b-mvppp': '632413813806735360',
     },
   };
   const storefrontReady = () => Boolean(STOREFRONT_CFG.storeId);
@@ -1383,14 +1385,18 @@ a.deal:hover { background: #ff62b3; }
       pill.hidden = false;
     } catch (e) { pill.hidden = true; }
   }
-  /* Discord invite URL (empty = hidden until the new Discord server invite is set) */
-  const DISCORD_URL = '';
+  /* the Discord box: hidden until the new official PetsMC Discord invite is configured */
+  const DISCORD_INVITE_CODE = '';
+  const DISCORD_URL = DISCORD_INVITE_CODE ? `https://discord.gg/${DISCORD_INVITE_CODE}` : '';
   async function discordLoad() {
     if (!DISCORD_URL) return;
-    const code = DISCORD_URL.replace(/^https?:\/\/(?:discord\.gg|discord\.com\/invite)\//i, '').replace(/\/.*$/, '');
-    if (!code) return;
+    document.querySelectorAll('.js-discord').forEach((el) => { el.href = DISCORD_URL; el.hidden = false; });
+    document.querySelectorAll('.js-discord-wrap').forEach((el) => { el.hidden = false; });
+    document.querySelectorAll('.js-discord-fallback').forEach((el) => { el.hidden = true; });
+    const lbl = $('#foot-dc-label');
+    if (lbl) lbl.textContent = `discord.gg/${DISCORD_INVITE_CODE}`;
     try {
-      const r = await fetch(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true`);
+      const r = await fetch(`https://discord.com/api/v10/invites/${encodeURIComponent(DISCORD_INVITE_CODE)}?with_counts=true`);
       const j = await r.json();
       const n = j.approximate_presence_count;
       if (typeof n === 'number' && n > 0) $('#dc-k').innerHTML = `<i></i>${n.toLocaleString('en-US')} online`;
@@ -1603,7 +1609,7 @@ a.deal:hover { background: #ff62b3; }
   }
 
   /* the Pet Pass's tiers (T-1249): TRACK is written by make_pass_track.py from the Season 1 plan */
-  /*TRACK:start*/ const TRACK = {"season":"Season 1","gemsBack":1500,"tiers":[[1,"Frostpaw Hood",null,"","Season 1 only. Hat.","Cosmetics"],[2,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[3,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[4,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[5,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[6,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[7,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[8,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[9,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[10,"Snowglare Goggles",null,"","Season 1 only. Goggles.","Cosmetics"],[11,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[12,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[13,"Standard Cosmetic Key","img/pass/std_cos_key.png","","Opens the Standard Cosmetic Crate once.","Crate keys"],[14,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[15,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[16,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[17,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[18,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[19,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[20,"Frostbite Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[21,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[22,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[23,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[24,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[25,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[26,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[27,"Fly Potion","img/pass/fly.png","","Makes one pet fly for good.","Pets"],[28,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[29,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[30,"Frostpaw Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[31,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[32,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[33,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[34,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[35,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[36,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[37,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[38,"Rare Key","img/pass/rare_key.png","","Opens the Rare Crate once.","Crate keys"],[39,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[40,"Icicle Lantern",null,"","Season 1 only. Hand.","Cosmetics"],[41,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[42,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[43,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[44,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[45,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[46,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[47,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[48,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[49,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[50,"Snow Tube",null,"","Season 1 only. Hip.","Cosmetics"],[51,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[52,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[53,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[54,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[55,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[56,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[57,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[58,"$50,000","img/pass/items-money_5_vault.png","$50K","Money for eggs, the market and your island.","Money"],[59,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[60,"Snowdrift Chat Colour",null,"","Season 1 only. Chat colour, animated.","Cosmetics"],[61,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[62,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[63,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[64,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[65,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[66,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[67,"Legendary Key","img/pass/leg_key.png","","Opens the Legendary Crate once.","Crate keys"],[68,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[69,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[70,"Aurora Hood",null,"","Season 1 only. Hat.","Cosmetics"],[71,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[72,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[73,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[74,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[75,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[76,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[77,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[78,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[79,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[80,"Aurora Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[81,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[82,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[83,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[84,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[85,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[86,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[87,"$5,000","img/pass/items-money_2_bills.png","$5K","Money for eggs, the market and your island.","Money"],[88,"Booster Cookie x3","img/pass/cookie.png","x3","Every island effect on you for 30m.","XP and potions"],[89,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[90,"Aurora Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[91,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[92,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[93,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[94,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[95,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[96,"$10,000","img/pass/items-money_3_stack.png","$10K","Money for eggs, the market and your island.","Money"],[97,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[98,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[99,"Christmas Key","img/pass/monthly_key.png","","Opens the Monthly Crate once.","Crate keys"],[100,"7-Day MVP++ Voucher","img/pass/v_mvppp.png","","Right-click to be MVP++ for 7 days. Already MVP++ for good? You get 600 Gems instead.","Rank voucher"]]}; /*TRACK:end*/
+  /*TRACK:start*/ const TRACK = {"season":"Season 1","gemsBack":1500,"tiers":[[1,"Frostpaw Hood",null,"","Season 1 only. Hat.","Cosmetics"],[2,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[3,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[4,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[5,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[6,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[7,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[8,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[9,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[10,"Snowglare Goggles",null,"","Season 1 only. Goggles.","Cosmetics"],[11,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[12,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[13,"Standard Cosmetic Key","img/pass/std_cos_key.png","","Opens the Standard Cosmetic Crate once.","Crate keys"],[14,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[15,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[16,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[17,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[18,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[19,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[20,"Frostbite Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[21,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[22,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[23,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[24,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[25,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[26,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[27,"Fly Potion","img/pass/fly.png","","Makes one pet fly for good.","Pets"],[28,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[29,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[30,"Frostpaw Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[31,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[32,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[33,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[34,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[35,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[36,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[37,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[38,"Rare Key","img/pass/rare_key.png","","Opens the Rare Crate once.","Crate keys"],[39,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[40,"Icicle Lantern",null,"","Season 1 only. Hand.","Cosmetics"],[41,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[42,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[43,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[44,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[45,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[46,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[47,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[48,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[49,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[50,"Snow Tube",null,"","Season 1 only. Hip.","Cosmetics"],[51,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[52,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[53,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[54,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[55,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[56,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[57,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[58,"$500,000","img/pass/items-money_5_vault.png","$500K","Money for eggs, the market and your island.","Money"],[59,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[60,"Snowdrift Chat Colour",null,"","Season 1 only. Chat colour, animated.","Cosmetics"],[61,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[62,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[63,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[64,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[65,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[66,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[67,"Legendary Key","img/pass/leg_key.png","","Opens the Legendary Crate once.","Crate keys"],[68,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[69,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[70,"Aurora Hood",null,"","Season 1 only. Hat.","Cosmetics"],[71,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[72,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[73,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[74,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[75,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[76,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[77,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[78,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[79,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[80,"Aurora Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[81,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[82,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[83,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[84,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[85,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[86,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[87,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[88,"Booster Cookie x3","img/pass/cookie.png","x3","Every island effect on you for 30m.","XP and potions"],[89,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[90,"Aurora Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[91,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[92,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[93,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[94,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[95,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[96,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[97,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[98,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[99,"Monthly Key","img/pass/monthly_key.png","","Opens the Monthly Crate once.","Crate keys"],[100,"7-Day MVP++ Voucher","img/pass/v_mvppp.png","","Right-click to be MVP++ for 7 days. Already MVP++ for good? You get 600 Gems instead.","Rank voucher"]]}; /*TRACK:end*/
   const tierLine = (n) => { const [, name, , , text] = TRACK.tiers[n - 1]; return `<b>Tier ${n}</b> » <b class="t-gold">${esc(name)}</b>: ${esc(text)}`; };
   function trackHTML() {
     const T = TRACK.tiers;
@@ -1654,7 +1660,6 @@ a.deal:hover { background: #ff62b3; }
       use('icons/fly_blue', 'blue', 'Fly', 'Fly on one of your pets at spawn and on your island.'),
       use('icons/emblem_galaxy', 'purple', 'Events', 'Start a mutation event for the whole server at the <b class="t-blue">Weather Machine</b>.'),
       use('icons/island', 'green', 'Island Upgrades', 'A <b class="t-green">bigger island</b> and room for more members.'),
-      use('icons/heart_red', 'red', 'Revive', 'Get back up with <b class="t-red">full health</b> in a boss fight.'),
       use('icons/xp_candy', 'gold', 'XP and Boosters', '<b class="t-gold">XP Candy</b>, XP potions and Booster Cookies in the egg hall shops.')] }),
     ranks: () => {
       const badge = perk('Rank badge'), money = perk('Money boost'), gems = perk('Gems every month'), luck = perk('Luck hatching'),
@@ -1810,10 +1815,7 @@ a.deal:hover { background: #ff62b3; }
       <li><a class="c-${c.c}" href="#${c.key}" ${c.key === current ? 'aria-current="page"' : ''} data-close><span><span class="nav__t">${esc(c.name)}</span></span></a></li>`).join('');
   }
   function wireDiscord() {
-    document.querySelectorAll('.js-discord').forEach((a) => {
-      if (!DISCORD_URL) { a.hidden = true; a.removeAttribute('href'); return; }
-      a.hidden = false; a.href = DISCORD_URL; a.target = '_blank'; a.rel = 'noopener';
-    });
+    document.querySelectorAll('.js-discord').forEach((a) => { a.href = DISCORD_URL; a.target = '_blank'; a.rel = 'noopener'; });
   }
 
   /* ------------------------------------------------------------ overlays */
@@ -1898,10 +1900,21 @@ a.deal:hover { background: #ff62b3; }
   function add(id, q = 1) {
     if (!user) { pending = { id, q }; open('login'); return; }
     const it = ITEM[id];
-    const line = cart.find((l) => l.id === id);
-    if (it.sub && line) { toast(`${it.name} is already in your cart.`); open('cart'); return; }
-    if (line) line.q += q; else cart.push({ id, q });
-    saveCart(); toast(`Added ${q > 1 ? q + 'x ' : ''}${it.name} to your cart.`);
+    const remoteId = STOREFRONT_CFG.productIds[id];
+    // Prevent duplicate subscription/once-only items (including club vs b-club sharing one PayNow product)
+    const same = cart.find((l) => l.id === id || (remoteId && STOREFRONT_CFG.productIds[l.id] === remoteId));
+    if (it.once && same) { toast(`${it.name} is already in your cart.`); open('cart'); return; }
+    if (it.rank) {
+      const prev = cart.find((l) => ITEM[l.id] && ITEM[l.id].rank && l.id !== id);
+      if (prev) {
+        cart = cart.filter((l) => !(ITEM[l.id] && ITEM[l.id].rank));
+        cart.push({ id, q: 1 });
+        saveCart(); toast(`Switched to ${it.name} in your cart.`);
+        open('cart'); return;
+      }
+    }
+    if (same) same.q += q; else cart.push({ id, q: it.once ? 1 : q });
+    saveCart(); toast(`Added ${q > 1 && !it.once ? q + 'x ' : ''}${it.name} to your cart.`);
     open('cart');
   }
   function bump(id, d) {
@@ -1922,7 +1935,7 @@ a.deal:hover { background: #ff62b3; }
       return `<div class="line">
         <span class="line__img">${it.img ? `<img src="${it.img}" alt="">` : '<i title="Art needed"></i>'}</span>
         <div style="min-width:0"><p class="line__name">${esc(it.name)}</p>
-          <div class="line__meta">${it.sub ? '<span class="who">Monthly</span>' : `<button class="step-btn" type="button" data-step="${l.id}:-1" aria-label="One less">-</button><span class="line__q num">${l.q}</span><button class="step-btn" type="button" data-step="${l.id}:1" aria-label="One more">+</button>`}</div></div>
+          <div class="line__meta">${it.sub ? '<span class="who">Monthly</span>' : it.once ? '<span class="who">One per order</span>' : `<button class="step-btn" type="button" data-step="${l.id}:-1" aria-label="One less">-</button><span class="line__q num">${l.q}</span><button class="step-btn" type="button" data-step="${l.id}:1" aria-label="One more">+</button>`}</div></div>
         <div class="line__right"><span class="line__price lab lab--ink c-gold num">${usd(it.price * l.q)}</span><button class="rm" type="button" data-rm="${l.id}">Remove</button></div>
       </div>`;
     }).join('');
