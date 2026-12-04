@@ -6,7 +6,13 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Rewards from config.yml:
@@ -77,6 +83,98 @@ public final class Rewards {
             Msg.send(p, "rewards.candy-canes-simple", "amount", Msg.num(amount));
         }
         Sfx.play(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.55f);
+    }
+
+    // ---------------------------------------------------------------- daily halving (solo games)
+
+    private static final String DAY = "canes-day";
+    private static final String CLAIMS = "canes-claims";
+
+    private static boolean dailyEnabled() {
+        return plugin != null && plugin.getConfig().getBoolean("rewards.candy-canes.daily.enabled", true);
+    }
+
+    private static ZoneId dailyZone() {
+        String z = plugin == null ? "UTC" : plugin.getConfig().getString("rewards.candy-canes.daily.timezone", "UTC");
+        try {
+            return ZoneId.of(z == null || z.isBlank() ? "UTC" : z.trim());
+        } catch (Exception e) {
+            return ZoneOffset.UTC;
+        }
+    }
+
+    private static LocalTime dailyResetTime() {
+        String t = plugin == null ? "00:00" : plugin.getConfig().getString("rewards.candy-canes.daily.reset-time", "00:00");
+        try {
+            return LocalTime.parse(t == null ? "00:00" : t.trim());
+        } catch (Exception e) {
+            return LocalTime.MIDNIGHT;
+        }
+    }
+
+    /** The Candy Cane day number now: it changes at the reset time in the reset time zone. */
+    static long dayNumber(ZonedDateTime now, LocalTime reset) {
+        return now.minusSeconds(reset.toSecondOfDay()).toLocalDate().toEpochDay();
+    }
+
+    /** Milliseconds until the next daily reset. */
+    public static long msUntilDailyReset() {
+        ZonedDateTime now = ZonedDateTime.now(dailyZone());
+        LocalTime reset = dailyResetTime();
+        ZonedDateTime next = now.toLocalDate().atTime(reset).atZone(now.getZone());
+        if (!next.isAfter(now)) next = now.toLocalDate().plusDays(1).atTime(reset).atZone(now.getZone());
+        return Math.max(0, Duration.between(now, next).toMillis());
+    }
+
+    /** {@code base} after {@code claims} earlier claims today: full, then half, then half of that... */
+    static int halved(int base, long claims, double factor) {
+        if (base <= 0) return 0;
+        if (claims <= 0) return base;
+        return (int) Math.floor(base * Math.pow(factor, claims));
+    }
+
+    /**
+     * Solo-game Candy Canes with the daily halving: the first time today a player claims {@code slot}
+     * of {@code game} (e.g. "level-3", "lap-1", "finish") pays {@code base}, each further claim half
+     * the one before, until the daily reset ({@code rewards.candy-canes.daily.*}).
+     */
+    public static void giveDailyCandyCanes(Player p, String game, String slot, int base, String reason) {
+        if (p == null || base <= 0) return;
+        XmasGames x = XmasGames.get();
+        if (!dailyEnabled() || x == null || !candyEnabled()) {
+            giveCandyCanes(p, base, reason);
+            return;
+        }
+        UUID u = p.getUniqueId();
+        long day = dayNumber(ZonedDateTime.now(dailyZone()), dailyResetTime());
+        if (x.stats().get(u, game, DAY) != day) {
+            x.stats().clear(u, game, CLAIMS);
+            x.stats().set(p, game, DAY, day);
+        }
+        String field = CLAIMS + "." + slot;
+        long claims = x.stats().get(u, game, field);
+        x.stats().add(p, game, field, 1);
+        double factor = Math.max(0.0, Math.min(1.0, plugin.getConfig().getDouble("rewards.candy-canes.daily.factor", 0.5)));
+        int amount = halved(base, claims, factor);
+        String base0 = reason == null ? "" : reason;
+        String reset = Msg.time(msUntilDailyReset());
+        if (amount > 0) {
+            String shown = base0;
+            if (claims > 0 && Msg.has("rewards.candy-canes-daily")) {
+                shown = base0 + Msg.raw("rewards.candy-canes-daily")
+                        .replace("<nth>", ordinal(claims + 1))
+                        .replace("<reset>", reset);
+            }
+            giveCandyCanes(p, amount, shown);
+        } else if (Msg.has("rewards.candy-canes-none")) {
+            Msg.send(p, "rewards.candy-canes-none", "reason", base0, "reset", reset);
+        }
+    }
+
+    private static String ordinal(long n) {
+        long h = n % 100, t = n % 10;
+        String s = (h >= 11 && h <= 13) ? "th" : t == 1 ? "st" : t == 2 ? "nd" : t == 3 ? "rd" : "th";
+        return n + s;
     }
 
     /** Candy Canes for beating Dropper level {@code levelNum} (1-based): 500, 1000, 1500, 2000, 2500... */

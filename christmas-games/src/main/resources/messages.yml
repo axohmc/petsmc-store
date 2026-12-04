@@ -37,6 +37,10 @@ general:
 rewards:
   candy-canes: '<#FF4444>❄ <#3FBF5F>+<#F2C14E><amount> Candy Canes <#7A8794>» <#9ED8F5><reason>'
   candy-canes-simple: '<#FF4444>❄ <#3FBF5F>+<#F2C14E><amount> Candy Canes'
+  # Added after <reason> when a solo-game reward was already claimed today (<nth> = 2nd, 3rd...; <reset> = time left).
+  candy-canes-daily: ' <#7A8794>(<nth> today, halved · full again in <reset>)'
+  # Sent when the halving has reached 0.
+  candy-canes-none: '<#FF4444>❄ <#7A8794>No more Candy Canes for <#9ED8F5><reason><#7A8794> today · full again in <reset>'
 
 # <usage>, <game>
 command:

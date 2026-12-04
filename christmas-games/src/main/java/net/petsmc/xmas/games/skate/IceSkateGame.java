@@ -388,7 +388,7 @@ public final class IceSkateGame extends BaseGame {
             r.nextCp = 1;
             int lapCandy = Rewards.skateLapCandyCanes();
             if (lapCandy > 0) {
-                Rewards.giveCandyCanes(p, lapCandy, "Ice Skating Lap " + doneLap);
+                Rewards.giveDailyCandyCanes(p, id(), "lap-" + doneLap, lapCandy, "Ice Skating Lap " + doneLap);
             }
             Sfx.success(p);
             boolean finalLap = (r.lap == laps);
@@ -416,12 +416,12 @@ public final class IceSkateGame extends BaseGame {
         // Candy Canes payouts: Finish bonus + PB bonus!
         int finishCandy = Rewards.skateFinishCandyCanes();
         if (finishCandy > 0) {
-            Rewards.giveCandyCanes(p, finishCandy, "Ice Skating Finish");
+            Rewards.giveDailyCandyCanes(p, id(), "finish", finishCandy, "Ice Skating Finish");
         }
         if (pb) {
             int pbCandy = Rewards.skatePbCandyCanes();
             if (pbCandy > 0) {
-                Rewards.giveCandyCanes(p, pbCandy, "Ice Skating New Personal Best");
+                Rewards.giveDailyCandyCanes(p, id(), "pb", pbCandy, "Ice Skating New Personal Best");
             }
         }
         Rewards.give(id(), Rewards.COMPLETE, p);

@@ -69,6 +69,21 @@ public final class Stats {
         dirty = true;
     }
 
+    /** Sets a stat to {@code value}. */
+    public void set(Player p, String game, String field, long value) {
+        touchName(p);
+        data.set(path(p.getUniqueId(), game, field), value);
+        dirty = true;
+    }
+
+    /** Removes a stat or a whole group of stats (e.g. "canes-claims"). */
+    public void clear(UUID u, String game, String field) {
+        String k = path(u, game, field);
+        if (!data.contains(k)) return;
+        data.set(k, null);
+        dirty = true;
+    }
+
     public void addPlay(Player p, String game) {
         add(p, game, PLAYS, 1);
     }

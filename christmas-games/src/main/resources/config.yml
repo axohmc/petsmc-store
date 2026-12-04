@@ -135,8 +135,8 @@ npc:
 # Console commands run as rewards. %player% = name, %uuid% = uuid.
 # Kinds: win (arena winner), play (every arena participant), complete (solo game finished).
 # Rewards earned in a game are paid the moment after the player's own inventory and XP are back
-# (or shortly after their next join if they quit), so item and XP commands are safe. There is no
-# cooldown or daily limit: with money rewards on, a solo game can be repeated for more.
+# (or shortly after their next join if they quit), so item and XP commands are safe. These command
+# rewards have no cooldown or daily limit (Candy Canes in the solo games do: see candy-canes.daily).
 rewards:
   enabled: false
   # Live Candy Canes currency payouts (via PetsPickups). Paid immediately on level clear, kill, win, or finish.
@@ -155,6 +155,15 @@ rewards:
     skate-lap: 150
     skate-finish: 500
     skate-pb-bonus: 150
+    # Solo games only (Chimney Drop, Ice Skating; never PvP): the first time each day a player
+    # clears a Chimney Drop level, a skating lap, the finish or a PB they get the full amount, each
+    # time after that the amount before x factor (0.5 = 500, 250, 125...). Counts reset every day
+    # at reset-time (HH:mm) in timezone (e.g. UTC, America/New_York, America/Costa_Rica).
+    daily:
+      enabled: true
+      factor: 0.5
+      reset-time: "00:00"
+      timezone: UTC
   # tntrun:
   #   win:
   #     - "eco give %player% 500"

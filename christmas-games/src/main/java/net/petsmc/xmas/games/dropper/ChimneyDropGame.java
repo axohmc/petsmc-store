@@ -678,7 +678,8 @@ public final class ChimneyDropGame extends BaseGame {
             int levelNum = r.mapPos + 1;
             int candy = Rewards.dropperLevelCandyCanes(levelNum);
             if (candy > 0) {
-                Rewards.giveCandyCanes(p, candy, "Chimney Drop Level " + levelNum + " (" + levelName(lv) + ")");
+                Rewards.giveDailyCandyCanes(p, id(), "level-" + levelNum, candy,
+                        "Chimney Drop Level " + levelNum + " (" + levelName(lv) + ")");
             }
             if (mapMs > 0) {
                 boolean mapPb = recordBest(p, mapBestField(lv), mapMs);
