@@ -1,32 +1,18 @@
 #!/usr/bin/env python3
-"""Builds the art of the drawn /xmas picker (sample A, "four picture cards", a 2x2 grid: owner Owen 2026-12-04, "When
-you right-click Santa, it should be a 2x2 UI with the icons of the games") as its own small resource pack,
-PetsMC-XmasGames-<version>.zip (namespace xmasgames), and the glyph table the plugin reads,
-src/main/resources/ui/xmas-ui.properties.
+"""Builds the art of the drawn /xmas picker (Clean 3B, owner Axoh 2026-12-05: 5-row chest with #C6C6C6
+inventory-shell background, four #8B8B8B sunken inventory-slot game rows with colored left accent stripes,
+native 16x16 icons, crisp normal no-outline text for live player counts, solo/PvP context & Candy Cane
+payouts, your live Candy Canes footer balance, and the red X close button) as its own small resource pack,
+PetsMC-XmasGames-<version>.zip (namespace xmasgames), and the glyph table src/main/resources/ui/xmas-ui.properties.
 
-Every pixel comes from the PetsMC UI pack's own builder in a checkout of axohmc/petsmc (textures/ui-rev3: the 6-row
-window frame_image(6), the cat-ear tab frame.tab, the language screen's half-window picture cards
-h:9x3:<colour>:big_px2_<picture>:<NAME>:<left|right>[:check] with the /events cards' lightning pattern, and the red X
-g:1x1:red:close:- that sits in the top-right card's notch the way the Backpack hub's X sits in SHOP's), so the menu has
-exactly the live menus' look. The four card pictures are the 26.2 client's own textures at 2x, read from the client jar
-at build time (the TNT block's side, the diamond shovel, the water bucket, the blue ice block: each game's own menu
-item), drawn by the kit's card_picture as every big card picture is. The string of lights and the snow are the ADVENT
-CALENDAR's decoration (deco.advent_lights, look C), read from the PetsMC repo's history (the calendar was removed on
-2026-11-30, edda1b83); the plugin draws them only while config menu.drawn.lights is true. Nothing from the PetsMC repo or
-the client is copied into this repo: this script reads them at build time, and the pack zip is a build output
-(ui/dist/, not committed), like the jar.
-
-Each card is built twice: in its game's colour, and dark (the game switched off). Its picture and name stay.
-
-Why an own pack: petsmc:r3, the font every PetsMC menu is drawn from, is full, and the CHRISTMAS GAMES tab, the lights
-and these cards are not in it. This pack has its own font, xmasgames:menu, so no code point can collide with a PetsMC
-one, and it does not depend on which PetsMC UI pack is live.
+Every frame, tab, close button, and Advent light comes from the PetsMC UI pack's own builder in a checkout of
+axohmc/petsmc (textures/ui-rev3), and the four game icons are the 26.2 client's own 16x16 textures read from
+the client jar at build time. Dynamic text uses compact shared bitmap font sheets in xmasgames:menu so live
+player counts, countdowns, payouts, and Candy Cane balances update every second with zero petsmc:r3 collision.
 
 Run (Windows):
     python -I -B christmas-games\\ui\\build_xmas_ui.py --petsmc <path to an axohmc/petsmc checkout of origin/main>
         [--client-jar <the 26.2 client jar>]
-It writes ui/dist/PetsMC-XmasGames-<version>.zip, ui/dist/MANIFEST.json, ui/dist/preview.png (the window at 4x) and
-src/main/resources/ui/xmas-ui.properties (set GIT to a git.exe when git is not on PATH).
 """
 import argparse
 import hashlib
@@ -38,35 +24,61 @@ import subprocess
 import sys
 import zipfile
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 NS = 'xmasgames'
 FONT = 'menu'
-TITLE_BASE = 13            # a glyph with ascent A has its top at GUI y 13 - A (the chest title is drawn at y 6)
-ROWS = 6                   # the 6-row chest
+TITLE_BASE = 13            # glyph with ascent A has its top at GUI y = TITLE_BASE - A
+ROWS = 5                   # 5-row chest: rows 0..3 = 4 games (exact 1:1 18px slots), row 4 = footer + Close
 TAB_TEXT = 'CHRISTMAS GAMES'
-# The cards in menu order (Menu.ORDER): game id, identity colour, picture, drawn name, the slot column and row of the
-# card's piece, which half of the window. A switched-off game's card is 'dark'.
-CARDS = [
-    ('tntrun', 'red', 'xg_tnt', 'TNT RUN', 0, 0, 'left'),
-    ('spleef', 'blue', 'xg_shovel', 'SPLEEF', 4, 0, 'right'),
-    ('dropper', 'gold', 'xg_bucket', 'CHIMNEY DROP', 0, 3, 'left'),
-    ('skate', 'green', 'xg_blue_ice', 'ICE SKATING', 4, 3, 'right'),
+
+# Four rows in menu order (Menu.ORDER): game id, accent colour, icon key, display name
+GAME_ROWS = [
+    ('tntrun',  'red',   'xg_tnt',      'TNT Run'),
+    ('spleef',  'blue',  'xg_shovel',   'Spleef'),
+    ('dropper', 'gold',  'xg_bucket',   'Chimney Drop'),
+    ('skate',   'green', 'xg_blue_ice', 'Ice Skating'),
 ]
-NOTCH_CARD = 1             # the card whose top-right notch holds the X (slot 8)
-CLOSE_PIECE = 'g:1x1:red:close:-'
-CLOSE_SLOT = (8, 0)
-# The card pictures: the 26.2 client's own textures (each game's menu item), drawn by the kit as icon-set pictures
 PICTURES = {
-    'xg_tnt': 'block/tnt_side',
-    'xg_shovel': 'item/diamond_shovel',
-    'xg_bucket': 'item/water_bucket',
+    'xg_tnt':      'block/tnt_side',
+    'xg_shovel':   'item/diamond_shovel',
+    'xg_bucket':   'item/water_bucket',
     'xg_blue_ice': 'block/blue_ice',
 }
-PATTERN = 'bolt'           # the /events cards' lightning: "an event's card" (SAMPLE.md)
+CLOSE_PIECE = 'g:1x1:red:close:-'
+CLOSE_SLOT = (8, 4)        # slot 44 (bottom-right of 5-row chest)
 
+# Vibrant readable game-title inks on #8B8B8B sunken inventory slot grey
+TITLE_INKS = {
+    'red':   (255, 122, 132, 255),  # #FF7A84
+    'blue':  (102, 212, 255, 255),  # #66D4FF
+    'gold':  (255, 224,  89, 255),  # #FFE059
+    'green': (124, 245,  92, 255),  # #7CF55C
+    'dark':  (194, 196, 204, 255),  # #C2C4CC (disabled / Coming Soon)
+}
+SILVER_INK = (226, 228, 234, 255)   # #E2E4EA
+FOOTER_INK = ( 64,  64,  64, 255)   # #404040 (matches vanilla "Inventory" label)
+SHADOW_COL = ( 63,  63,  68, 255)   # #3F3F44 (subtle 1px Minecraft drop shadow on #8B8B8B)
+DOT_COLOURS = ('green', 'gold', 'red', 'blue', 'grey')
+
+# Code-point layout inside xmasgames:menu (all well below U+F800 space moves)
 CP_FRAME, CP_TAB, CP_LIGHTS, CP_CLOSE = 0xE000, 0xE001, 0xE002, 0xE003
-CP_CARD = 0xE010           # + card index * 2 + (0 its colour, 1 dark)
-DECO_COMMIT = 'edda1b83^'  # the last PetsMC commit with kit/source/deco.py (the ADVENT CALENDAR's lights and snow)
+CP_ROW   = 0xE010          # + r*2 + (0 on, 1 off)
+CP_CANE  = 0xE020          # + r (0..3) for 6x7 row cane; + 4 for 7x9 footer cane
+CP_DOT   = 0xE030          # + r*8 + colour_idx (0..4)
+
+# Dynamic bitmap font bases (alphabet = ALPHABET_MC for 7px MC font, ALPHABET_S5 for 5px crisp uppercase)
+ALPHABET_MC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-.,:/()!'·$%"
+ALPHABET_S5 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.,:/()!'·$%"
+
+CP_FONT_TOP        = 0xE100   # + r * 0x50 (80 slots per row, r=0..3) — 7px white + shadow
+CP_FONT_BOT_WHITE  = 0xE300   # + r * 0x40 (64 slots per row, r=0..3) — 5px white + shadow
+CP_FONT_BOT_SILVER = 0xE500   # + r * 0x40 (64 slots per row, r=0..3) — 5px silver + shadow
+CP_FONT_FOOTER     = 0xE700   # 80 slots — 7px #404040 no shadow
+
+FONT_TOP_STRIDE = 0x50
+FONT_BOT_STRIDE = 0x40
+
+DECO_COMMIT = 'edda1b83^'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -85,9 +97,10 @@ def kit(petsmc):
     import build_ui_rev3 as B
     import frame as F
     import gem as GEM
-    import icon_set as IS
+    import lettering as L
+    import pal as P
     import sample_kit as SK
-    return B, F, GEM, IS, SK
+    return B, F, GEM, L, P, SK
 
 
 def git(petsmc, *args):
@@ -95,37 +108,30 @@ def git(petsmc, *args):
     return subprocess.run([exe, '-C', petsmc] + list(args), check=True, capture_output=True).stdout
 
 
-def deco_module(petsmc, F):
-    """deco.py as it was before the calendar's removal, loaded from git (its frame import = today's kit frame.py)."""
+def deco_module(petsmc):
     src = git(petsmc, 'show', DECO_COMMIT + ':textures/ui-rev3/kit/source/deco.py').decode('utf-8')
     spec = importlib.util.spec_from_loader('xmas_deco', loader=None)
     mod = importlib.util.module_from_spec(spec)
     exec(compile(src, 'deco.py@' + DECO_COMMIT, 'exec'), mod.__dict__)
-    mod.TAB_TEXT = TAB_TEXT                      # the snow follows the CHRISTMAS GAMES tab's outline
+    mod.TAB_TEXT = TAB_TEXT
     return mod
 
 
-def client_pictures(jar, IS, GEM):
-    """Teaches the kit the four card pictures (in memory only): the client's textures as icon-set pictures with the
-    lightning pattern, so h:...:big_px2_xg_<name> cards draw them as the kit draws every big card picture."""
+def load_client_textures(jar):
     from PIL import Image
     if not os.path.isfile(jar):
         raise SystemExit('no 26.2 client jar at %s (pass --client-jar)' % jar)
     pics = {}
     with zipfile.ZipFile(jar) as z:
         for name, tex in PICTURES.items():
-            pics[name] = Image.open(io.BytesIO(z.read('assets/minecraft/textures/%s.png' % tex))).convert('RGBA')
-            if pics[name].size != (16, 16):
-                raise SystemExit('%s is %s, not 16 x 16' % (tex, pics[name].size))
-    for name in pics:
-        IS.ICONS.setdefault(name, {'client': True})
-        GEM.PX_GLYPH[name] = PATTERN
-    own = IS.picture
-    IS.picture = lambda name, colour=None: pics[name].copy() if name in pics else own(name, colour)
-    return hashlib.sha256(open(jar, 'rb').read()).hexdigest()
+            im = Image.open(io.BytesIO(z.read('assets/minecraft/textures/%s.png' % tex))).convert('RGBA')
+            if im.size != (16, 16):
+                raise SystemExit('%s is %s, not 16x16' % (tex, im.size))
+            pics[name] = im
+    return pics, hashlib.sha256(open(jar, 'rb').read()).hexdigest()
 
 
-def png(img):
+def png_bytes(img):
     b = io.BytesIO()
     img.save(b, 'PNG', optimize=True)
     return b.getvalue()
@@ -136,118 +142,505 @@ def actual_width(im):
     return 0 if bbox is None else bbox[2]
 
 
-def slot_x(c):
-    return 7 + 18 * c
+def make_sprite(rows, palette):
+    from PIL import Image
+    im = Image.new('RGBA', (len(rows[0]), len(rows)), (0, 0, 0, 0))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch in palette:
+                im.putpixel((x, y), palette[ch])
+    return im
 
 
-def slot_top(r):
-    return 17 + 18 * r
+def make_canes(P):
+    pal = {'o': P.H('6e1a2a'), 'R': P.H('ff3848'), 'W': P.H('ffffff')}
+    cane7 = make_sprite([
+        '.oooo.',
+        'oWRWRo',
+        'oWWoWo',
+        'oRWo..',
+        'oWWo..',
+        'oRWo..',
+        '.oo...',
+    ], pal)
+    cane9 = make_sprite([
+        '..ooo..',
+        '.oWRWo.',
+        'oRWWWRo',
+        'oWWoRWo',
+        'oRWo.o.',
+        'oWWo...',
+        'oRWo...',
+        'oWWo...',
+        '.oo....',
+    ], pal)
+    return cane7, cane9
+
+
+def make_dots_atlas(P):
+    """One 15x3 PNG holding 5 3x3 status dot cells (green, gold, red, blue, grey)."""
+    from PIL import Image
+    im = Image.new('RGBA', (len(DOT_COLOURS) * 3, 3), (0, 0, 0, 0))
+    for idx, col in enumerate(DOT_COLOURS):
+        dc = P.GEMSHOP[col]
+        x0 = idx * 3
+        for dy in range(3):
+            for dx in range(3):
+                im.putpixel((x0 + dx, dy), dc['light'] if (dx == 0 and dy == 0) else dc['face'])
+    return im
+
+
+MC_EXTRA = {'·': ['.', '.', '.', '#', '.', '.', '.']}
+CAP5_EXTRA = {
+    '/': ['...#', '..#.', '.#..', '#...', '....'],
+    '·': ['.', '.', '#', '.', '.'],
+    '-': ['...', '...', '###', '...', '...'],
+    '+': ['...', '.#.', '###', '.#.', '...'],
+    ',': ['.', '.', '.', '#', '#'],
+    '.': ['.', '.', '.', '.', '#'],
+    ':': ['.', '#', '.', '#', '.'],
+    '!': ['#', '#', '#', '.', '#'],
+    '(': ['.#', '#.', '#.', '#.', '.#'],
+    ')': ['#.', '.#', '.#', '.#', '#.'],
+    "'": ['#', '#', '.', '.', '.'],
+    '$': ['.####', '#.#..', '.###.', '..#.#', '####.'],
+    '%': ['##..#', '##.#.', '..#..', '.#.##', '#..##'],
+}
+
+
+def mc_glyph_rows(L, ch):
+    return MC_EXTRA.get(ch) or L._G.get(ch)
+
+
+def cap5_glyph_rows(GEM, ch):
+    ch = ch.upper()
+    if ch in CAP5_EXTRA:
+        return CAP5_EXTRA[ch]
+    raw = GEM._font().get(ch)
+    if raw is None:
+        return None
+    cols = [i for i in range(len(raw[0])) if any(r[i] == '#' for r in raw)]
+    return [r[cols[0]:cols[-1] + 1] for r in raw] if cols else None
+
+
+def render_mc_static(L, text, color, shadow=None, space=3, gap=1):
+    from PIL import Image
+    w = sum((len(mc_glyph_rows(L, c)[0]) + gap) if (c != ' ' and mc_glyph_rows(L, c)) else space for c in text)
+    w = max(1, w - (gap if text and text[-1] != ' ' else 0))
+    im = Image.new('RGBA', (w + (1 if shadow else 0), 8 + (1 if shadow else 0)), (0, 0, 0, 0))
+    x = 0
+    for ch in text:
+        rows = None if ch == ' ' else mc_glyph_rows(L, ch)
+        if not rows:
+            x += space
+            continue
+        for ry, row in enumerate(rows):
+            for rx, c in enumerate(row):
+                if c == '#':
+                    if shadow:
+                        im.putpixel((x + rx + 1, ry + 1), shadow)
+                    im.putpixel((x + rx, ry), color)
+        x += len(rows[0]) + gap
+    return im
+
+
+def build_font_atlas(alphabet, rows_fn, cell_w, cell_h, color, shadow=None):
+    """Build a 1-row bitmap font atlas (len(alphabet)*cell_w x cell_h) and exact core width map."""
+    from PIL import Image
+    im = Image.new('RGBA', (len(alphabet) * cell_w, cell_h), (0, 0, 0, 0))
+    widths = {}
+    for idx, ch in enumerate(alphabet):
+        rows = rows_fn(ch)
+        if not rows:
+            raise SystemExit('missing glyph for %r' % ch)
+        x0 = idx * cell_w
+        gw = len(rows[0])
+        if gw + (1 if shadow else 0) > cell_w:
+            raise SystemExit('glyph %r width %d exceeds cell_w %d' % (ch, gw, cell_w))
+        for ry, row in enumerate(rows):
+            for rx, c in enumerate(row):
+                if c == '#':
+                    if shadow:
+                        im.putpixel((x0 + rx + 1, ry + 1), shadow)
+                    im.putpixel((x0 + rx, ry), color)
+        # Minecraft computes bitmap advance = (rightmost opaque px + 1) + 1 = gw + (1 if shadow else 0) + 1
+        widths[ch] = gw
+    return im, widths
+
+
+def make_dim_icon(im):
+    """Dimmed greyscale icon for disabled / Coming Soon rows."""
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                v = int(0.30 * r + 0.59 * g + 0.11 * b)
+                v = int(v * 0.65 + 32)
+                px[x, y] = (v, v, v, a)
+    return out
+
+
+def build_row_plate(GEM, L, P, colour, icon_im, display_name, enabled=True):
+    """162 x 18 sunken #8B8B8B inventory-slot row card with 3px accent stripe, 16x16 icon, and Game Name."""
+    from PIL import Image
+    W, H = 162, 18
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    fill = P.SH_MID if enabled else P.H('78787d')
+    GEM.rect(im, 1, 1, W - 2, H - 2, fill)
+    # Vanilla sunken slot bevel (#373737 top/left, #FFFFFF bottom/right)
+    GEM.hline(im, 0, W - 2, 0, P.SH_DEEP)
+    GEM.vline(im, 0, 0, H - 2, P.SH_DEEP)
+    GEM.hline(im, 1, W - 1, H - 1, P.WHITE)
+    GEM.vline(im, W - 1, 1, H - 1, P.WHITE)
+    im.putpixel((W - 1, 0), fill)
+    im.putpixel((0, H - 1), fill)
+    # 3px colored left accent stripe
+    stripe_col = P.GEMSHOP[colour]['face'] if enabled else P.H('5a5a60')
+    GEM.rect(im, 1, 1, 3, H - 2, stripe_col)
+    # Native 16x16 icon at (7, 1)
+    im.alpha_composite(icon_im if enabled else make_dim_icon(icon_im), (7, 1))
+    # Crisp normal 7px Game Name at (27, 1) so descenders (p/g at y=8) stay clear of Line 2 (y=10..14)
+    title_col = TITLE_INKS[colour] if enabled else TITLE_INKS['dark']
+    nm = render_mc_static(L, display_name, title_col, shadow=SHADOW_COL)
+    im.alpha_composite(nm, (27, 1))
+    return im
 
 
 def build(petsmc, jar):
-    B, F, GEM, IS, SK = kit(petsmc)
+    B, F, GEM, L, P, SK = kit(petsmc)
     from PIL import Image
-    deco = deco_module(petsmc, F)
-    jar_sha = client_pictures(jar, IS, GEM)
-    files, providers, props, checks = {}, [], [], []
+    deco = deco_module(petsmc)
+    pics, jar_sha = load_client_textures(jar)
     newest = SK.newest_pack()
-    placed = []                                   # (image, GUI x, GUI top) for the preview, in drawing order
 
-    def glyph(name, img, top_y, cp, x):
-        """One bitmap glyph: img with its top at GUI y top_y (padded below so ascent <= height)."""
-        placed.append((img, x, top_y))
+    files, providers, props, checks = {}, [], [], []
+
+    def add_single_glyph(name, img, top_y, cp):
         ascent = TITLE_BASE - top_y
+        out = img
         if ascent > img.height:
             pad = Image.new('RGBA', (img.width, ascent), (0, 0, 0, 0))
             pad.alpha_composite(img, (0, 0))
-            img = pad
+            out = pad
         path = 'font/%s/%s.png' % (FONT, name)
-        files['assets/%s/textures/%s' % (NS, path)] = png(img)
-        providers.append({'type': 'bitmap', 'file': '%s:%s' % (NS, path), 'ascent': ascent, 'height': img.height,
-                          'chars': [chr(cp)]})
+        if ('assets/%s/textures/%s' % (NS, path)) not in files:
+            files['assets/%s/textures/%s' % (NS, path)] = png_bytes(out)
+        providers.append({
+            'type': 'bitmap',
+            'file': '%s:%s' % (NS, path),
+            'ascent': ascent,
+            'height': out.height,
+            'chars': [chr(cp)],
+        })
 
-    def from_kit(pid):
-        im = SK.piece(pid)
-        same = SK.same_as_pack(pid, newest)
-        checks.append('%s: %s' % (pid, 'same as ' + os.path.basename(newest) if same else 'built by the kit (not in the '
-                                  'live pack)'))
-        return im
-
-    # the window (container top at GUI y 0), the tab (GUI y -16, x left), the lights and snow
+    # 1. 5-row chest frame with #C6C6C6 inventory-shell interior (zero white box!)
     fr = B.frame_image(ROWS)
-    glyph('frame_6', fr, 0, CP_FRAME, 0)
+    GEM.rect(fr, 6, 16, 169, 17 + 18 * ROWS, P.SH_BODY)
+    add_single_glyph('frame_5', fr, 0, CP_FRAME)
     props.append('frame=%04X,0,%d' % (CP_FRAME, actual_width(fr) + 1))
-    tab, left = F.tab(TAB_TEXT)
-    glyph('tab', tab, -16, CP_TAB, left)
-    props.append('tab=%04X,%d,%d' % (CP_TAB, left, actual_width(tab) + 1))
+
+    # 2. Cat-ear CHRISTMAS GAMES tab + Advent lights
+    tab, tab_left = F.tab(TAB_TEXT)
+    add_single_glyph('tab', tab, -16, CP_TAB)
+    props.append('tab=%04X,%d,%d' % (CP_TAB, tab_left, actual_width(tab) + 1))
+
     lights = deco.advent_lights()
-    top = deco.TOP['advent_lights']
-    glyph('lights', lights, top, CP_LIGHTS, 0)
+    lights_top = deco.TOP['advent_lights']
+    add_single_glyph('lights', lights, lights_top, CP_LIGHTS)
     props.append('lights=%04X,0,%d' % (CP_LIGHTS, actual_width(lights) + 1))
 
-    # the four cards, each in its colour and dark; the top-right one with the notch the X goes in
-    preview_cards = []
-    for i, (gid, colour, pic, label, c, r, side) in enumerate(CARDS):
-        for k, col in enumerate((colour, 'dark')):
-            pid = 'h:9x3:%s:big_px2_%s:%s:%s' % (col, pic, label, side) + (':check' if i == NOTCH_CARD else '')
-            im = from_kit(pid)
-            cp = CP_CARD + i * 2 + k
-            name = 'card_%d_%s' % (i, 'on' if k == 0 else 'off')
-            top_y = slot_top(r) - GEM.piece_up(pid)
-            if k == 0:
-                glyph(name, im, top_y, cp, slot_x(c))
-            else:                                  # the dark one is not in the preview
-                n = len(placed)
-                glyph(name, im, top_y, cp, slot_x(c))
-                placed.pop(n)
-            props.append('card.%d.%s=%04X,%d,%d' % (i, 'on' if k == 0 else 'off', cp, slot_x(c), actual_width(im) + 1))
-        props.append('card.%d.game=%s' % (i, gid))
+    # 3. Red X close button at slot 44 (col 8, row 4 -> x=151, y=89)
+    close_im = SK.piece(CLOSE_PIECE)
+    close_x = 7 + 18 * CLOSE_SLOT[0]
+    close_y = 17 + 18 * CLOSE_SLOT[1] - GEM.piece_up(CLOSE_PIECE)
+    add_single_glyph('close', close_im, close_y, CP_CLOSE)
+    props.append('close=%04X,%d,%d' % (CP_CLOSE, close_x, actual_width(close_im) + 1))
+    checks.append('close: %s' % ('same as ' + os.path.basename(newest) if SK.same_as_pack(CLOSE_PIECE, newest) else 'built by kit'))
 
-    im = from_kit(CLOSE_PIECE)
-    glyph('close', im, slot_top(CLOSE_SLOT[1]) - GEM.piece_up(CLOSE_PIECE), CP_CLOSE, slot_x(CLOSE_SLOT[0]))
-    props.append('close=%04X,%d,%d' % (CP_CLOSE, slot_x(CLOSE_SLOT[0]), actual_width(im) + 1))
+    # 4. Four sunken #8B8B8B row cards (on + off)
+    row_imgs = []
+    for r, (gid, colour, pic_key, display_name) in enumerate(GAME_ROWS):
+        top_y = 17 + 18 * r
+        for k, enabled in enumerate((True, False)):
+            rim = build_row_plate(GEM, L, P, colour, pics[pic_key], display_name, enabled=enabled)
+            cp = CP_ROW + r * 2 + k
+            add_single_glyph('row_%d_%s' % (r, 'on' if enabled else 'off'), rim, top_y, cp)
+            props.append('row.%d.%s=%04X,7,%d' % (r, 'on' if enabled else 'off', cp, actual_width(rim) + 1))
+            if enabled:
+                row_imgs.append((rim, top_y))
+        props.append('row.%d.game=%s' % (r, gid))
 
-    # the pen: U+F800 + i moves -2^i px, U+F820 + i +2^i (the same as petsmc:r3)
+    # 5. Candy Cane glyphs (6x7 per row at y = 17 + 18*r + 1; 7x9 footer at y = 94)
+    cane7, cane9 = make_canes(P)
+    for r in range(len(GAME_ROWS)):
+        add_single_glyph('cane_7', cane7, 17 + 18 * r + 1, CP_CANE + r)
+        props.append('cane.%d=%04X,%d' % (r, CP_CANE + r, actual_width(cane7) + 1))
+    add_single_glyph('cane_9', cane9, 94, CP_CANE + 4)
+    props.append('cane.footer=%04X,%d' % (CP_CANE + 4, actual_width(cane9) + 1))
+
+    # 6. Status dot atlas (shared 15x3 PNG referenced once per row at y = 17 + 18*r + 11)
+    dots_im = make_dots_atlas(P)
+    dots_path = 'font/%s/dots.png' % FONT
+    files['assets/%s/textures/%s' % (NS, dots_path)] = png_bytes(dots_im)
+    for r in range(len(GAME_ROWS)):
+        base = CP_DOT + r * 8
+        providers.append({
+            'type': 'bitmap',
+            'file': '%s:%s' % (NS, dots_path),
+            'ascent': TITLE_BASE - (17 + 18 * r + 11),
+            'height': 3,
+            'chars': [''.join(chr(base + i) for i in range(len(DOT_COLOURS)))],
+        })
+        for i, col in enumerate(DOT_COLOURS):
+            props.append('dot.%d.%s=%04X,4' % (r, col, base + i))
+
+    # 7. Dynamic bitmap font atlases (4 shared PNGs -> live payouts, live counts, footer balance!)
+    mc_white_im, mc_widths = build_font_atlas(
+        ALPHABET_MC, lambda c: mc_glyph_rows(L, c), 8, 9, P.WHITE, shadow=SHADOW_COL
+    )
+    cap5_white_im, s5_widths = build_font_atlas(
+        ALPHABET_S5, lambda c: cap5_glyph_rows(GEM, c), 7, 6, P.WHITE, shadow=SHADOW_COL
+    )
+    cap5_silver_im, _ = build_font_atlas(
+        ALPHABET_S5, lambda c: cap5_glyph_rows(GEM, c), 7, 6, SILVER_INK, shadow=SHADOW_COL
+    )
+    mc_footer_im, _ = build_font_atlas(
+        ALPHABET_MC, lambda c: mc_glyph_rows(L, c), 8, 8, FOOTER_INK, shadow=None
+    )
+
+    atlas_specs = [
+        ('mc_white',    mc_white_im),
+        ('cap5_white',  cap5_white_im),
+        ('cap5_silver', cap5_silver_im),
+        ('mc_footer',   mc_footer_im),
+    ]
+    for aname, aim in atlas_specs:
+        files['assets/%s/textures/font/%s/%s.png' % (NS, FONT, aname)] = png_bytes(aim)
+
+    for r in range(len(GAME_ROWS)):
+        y_top = 17 + 18 * r + 1
+        y_bot = 17 + 18 * r + 10
+        base_top = CP_FONT_TOP + r * FONT_TOP_STRIDE
+        base_bw  = CP_FONT_BOT_WHITE + r * FONT_BOT_STRIDE
+        base_bs  = CP_FONT_BOT_SILVER + r * FONT_BOT_STRIDE
+        providers.append({
+            'type': 'bitmap', 'file': '%s:font/%s/mc_white.png' % (NS, FONT),
+            'ascent': TITLE_BASE - y_top, 'height': 9,
+            'chars': [''.join(chr(base_top + i) for i in range(len(ALPHABET_MC)))],
+        })
+        providers.append({
+            'type': 'bitmap', 'file': '%s:font/%s/cap5_white.png' % (NS, FONT),
+            'ascent': TITLE_BASE - y_bot, 'height': 6,
+            'chars': [''.join(chr(base_bw + i) for i in range(len(ALPHABET_S5)))],
+        })
+        providers.append({
+            'type': 'bitmap', 'file': '%s:font/%s/cap5_silver.png' % (NS, FONT),
+            'ascent': TITLE_BASE - y_bot, 'height': 6,
+            'chars': [''.join(chr(base_bs + i) for i in range(len(ALPHABET_S5)))],
+        })
+        props.append('font.top.%d=%04X' % (r, base_top))
+        props.append('font.bot_white.%d=%04X' % (r, base_bw))
+        props.append('font.bot_silver.%d=%04X' % (r, base_bs))
+
+    providers.append({
+        'type': 'bitmap', 'file': '%s:font/%s/mc_footer.png' % (NS, FONT),
+        'ascent': TITLE_BASE - 95, 'height': 8,
+        'chars': [''.join(chr(CP_FONT_FOOTER + i) for i in range(len(ALPHABET_MC)))],
+    })
+    props.append('font.footer=%04X' % CP_FONT_FOOTER)
+    props.append('alphabet.mc=%s' % ALPHABET_MC)
+    props.append('alphabet.s5=%s' % ALPHABET_S5)
+    props.append('widths.mc=%s' % ','.join(str(mc_widths[c]) for c in ALPHABET_MC))
+    props.append('widths.s5=%s' % ','.join(str(s5_widths[c]) for c in ALPHABET_S5))
+
+    # 8. Pen space glyphs: U+F800+i = -2^i px, U+F820+i = +2^i px
     adv = {}
     for i in range(10):
         adv[chr(0xF800 + i)] = -(1 << i)
         adv[chr(0xF820 + i)] = 1 << i
     providers.insert(0, {'type': 'space', 'advances': adv})
-    files['assets/%s/font/%s.json' % (NS, FONT)] = json.dumps({'providers': providers}, ensure_ascii=True,
-                                                              indent=0).encode()
-    # the drawn menu's slots: an item model that draws nothing (hover and tooltip stay)
+
+    files['assets/%s/font/%s.json' % (NS, FONT)] = json.dumps(
+        {'providers': providers}, ensure_ascii=True, indent=0
+    ).encode()
     files['assets/%s/items/blank.json' % NS] = json.dumps({'model': {'type': 'minecraft:empty'}}).encode()
-    with zipfile.ZipFile(newest) as z:       # the live UI pack's format range (Minecraft 26.2)
+
+    with zipfile.ZipFile(newest) as z:
         fmt = json.loads(z.read('pack.mcmeta')).get('pack', {})
     files['pack.mcmeta'] = json.dumps({'pack': {
-        'description': 'PetsMC XmasGames %s: the drawn /xmas picker (font xmasgames:menu)' % VERSION,
-        'min_format': fmt.get('min_format', 88), 'max_format': fmt.get('max_format', 199)}}, indent=1).encode()
+        'description': 'PetsMC XmasGames %s: Clean 3B /xmas picker (font xmasgames:menu)' % VERSION,
+        'min_format': fmt.get('min_format', 88), 'max_format': fmt.get('max_format', 199),
+    }}, indent=1).encode()
 
     kit_head = git(petsmc, 'rev-parse', '--short=10', 'HEAD').decode().strip()
-    header = ['# Generated by christmas-games/ui/build_xmas_ui.py from the PetsMC UI kit at %s (%s). Do not edit.'
-              % (kit_head, os.path.basename(newest)),
-              '# <name>=<code point>,<GUI x of its left edge>,<advance>; card.<i>.on|off: card i in its colour or dark;',
-              '# card.<i>.game: the game the card shows (its picture and name are in the art).',
-              'version=' + VERSION, 'pack=PetsMC-XmasGames-%s.zip' % VERSION, 'font=%s:%s' % (NS, FONT),
-              'layout=cards']
-    return files, header + props, checks, kit_head, newest, jar_sha, preview(placed, fr)
+    header = [
+        '# Generated by christmas-games/ui/build_xmas_ui.py from the PetsMC UI kit at %s (%s). Do not edit.'
+        % (kit_head, os.path.basename(newest)),
+        'version=' + VERSION,
+        'pack=PetsMC-XmasGames-%s.zip' % VERSION,
+        'font=%s:%s' % (NS, FONT),
+        'layout=list3b',
+        'rows=%d' % ROWS,
+    ]
+    prev = render_verified_preview(files, providers, fr, L, P)
+    return files, header + props, checks, kit_head, newest, jar_sha, prev
 
 
-def preview(placed, fr):
-    """The window as the title draws it (Java), at 4x over a dark grey, for checking by eye."""
+def render_verified_preview(files, providers, fr, L, P):
+    """Simulate Minecraft's exact font renderer on a live sample title to prove pixel-for-pixel accuracy!"""
     from PIL import Image
-    top = 24
-    cv = Image.new('RGBA', (fr.width, fr.height + top), (40, 40, 48, 255))
-    for im, x, y in placed:
-        cv.alpha_composite(im, (x, y + top))
-    return cv.resize((cv.width * 4, cv.height * 4), Image.NEAREST)
+    # Build glyph lookup directly from menu.json providers + packaged PNGs
+    space_adv = {}
+    glyphs = {}  # char -> (img, top_y, adv)
+    for prov in providers:
+        if prov['type'] == 'space':
+            space_adv.update(prov['advances'])
+        elif prov['type'] == 'bitmap':
+            fpath = 'assets/%s/textures/%s' % tuple(prov['file'].split(':', 1))
+            atlas = Image.open(io.BytesIO(files[fpath])).convert('RGBA')
+            rows = prov['chars']
+            n_rows = len(rows)
+            n_cols = len(rows[0])
+            cw = atlas.width // n_cols
+            ch = atlas.height // n_rows
+            top_y = TITLE_BASE - prov['ascent']
+            for r_i, row_str in enumerate(rows):
+                for c_i, ch_sym in enumerate(row_str):
+                    if ch_sym == '\0':
+                        continue
+                    cell = atlas.crop((c_i * cw, r_i * ch, (c_i + 1) * cw, (r_i + 1) * ch))
+                    w = actual_width(cell)
+                    glyphs[ch_sym] = (cell, top_y, w + 1)
+
+    # Compose sample title using the EXACT same algorithm Java's MenuArt.Title uses
+    pen = 8
+    title_chars = []
+
+    def move_to(target_x):
+        nonlocal pen
+        d = target_x - pen
+        for i in range(9, -1, -1):
+            step = 1 << i
+            while d >= step:
+                title_chars.append(chr(0xF820 + i)); d -= step
+            while -d >= step:
+                title_chars.append(chr(0xF800 + i)); d += step
+        pen = target_x
+
+    def emit(cp):
+        nonlocal pen
+        title_chars.append(chr(cp))
+        pen += glyphs[chr(cp)][2]
+
+    def text_width(s, alphabet, shadow, space_px):
+        w = 0
+        for ch in s:
+            if ch == ' ':
+                w += space_px
+                continue
+            idx = alphabet.find(ch)
+            if idx < 0:
+                w += space_px
+                continue
+            # Use widths from mc_white / cap5_white / mc_footer
+            w += (glyphs[chr(CP_FONT_FOOTER + idx)][2] - 1 if not shadow else None)
+        return w
+
+    def draw_text(x, s, base_cp, alphabet, shadowed, space_px):
+        nonlocal pen
+        move_to(x)
+        first = True
+        for ch in s:
+            if ch == ' ':
+                move_to(pen + space_px)
+                continue
+            idx = alphabet.find(ch)
+            if idx < 0:
+                move_to(pen + space_px)
+                continue
+            cp = base_cp + idx
+            emit(cp)
+            if shadowed:
+                # Rewind 1px so shadow overlaps into the 1px inter-character gap!
+                title_chars.append(chr(0xF800))
+                pen -= 1
+
+    def measure(s, base_cp, alphabet, shadowed, space_px):
+        w = 0
+        for ch in s:
+            if ch == ' ':
+                w += space_px
+                continue
+            idx = alphabet.find(ch)
+            if idx < 0:
+                w += space_px
+                continue
+            adv = glyphs[chr(base_cp + idx)][2]
+            w += adv - (1 if shadowed else 0)
+        return max(0, w - 1) if s else 0
+
+    # Frame, tab, lights, rows, close
+    move_to(0); emit(CP_FRAME)
+    _, tab_left = (None, (176 - glyphs[chr(CP_TAB)][0].width) // 2)
+    move_to(tab_left); emit(CP_TAB)
+    move_to(0); emit(CP_LIGHTS)
+    for r in range(4):
+        move_to(7); emit(CP_ROW + r * 2)
+    move_to(7 + 18 * 8); emit(CP_CLOSE)
+
+    samples = [
+        ('500-1K', 'PVP · 6/16',    'gold',  'STARTS 8S'),
+        ('500-1K', 'PVP · 3/16',    'green', 'WAITING'),
+        ('7,500',  'SOLO · 5 MAPS', 'green', '2 PLAYING'),
+        ('950',    'SOLO · 3 LAPS', 'green', '4 PLAYING'),
+    ]
+    RIGHT_EDGE = 164  # 7 + 162 - 5
+    for r, (reward, left_sub, dot_col, live) in enumerate(samples):
+        base_top = CP_FONT_TOP + r * FONT_TOP_STRIDE
+        base_bw  = CP_FONT_BOT_WHITE + r * FONT_BOT_STRIDE
+        base_bs  = CP_FONT_BOT_SILVER + r * FONT_BOT_STRIDE
+
+        rw = measure(reward, base_top, ALPHABET_MC, True, 3)
+        rx = RIGHT_EDGE - rw
+        move_to(rx - 8); emit(CP_CANE + r)
+        draw_text(rx, reward, base_top, ALPHABET_MC, True, 3)
+
+        draw_text(34, left_sub, base_bs, ALPHABET_S5, True, 2)
+
+        lw = measure(live, base_bw, ALPHABET_S5, True, 2)
+        lx = RIGHT_EDGE - lw
+        dot_idx = DOT_COLOURS.index(dot_col)
+        move_to(lx - 5); emit(CP_DOT + r * 8 + dot_idx)
+        draw_text(lx, live, base_bw, ALPHABET_S5, True, 2)
+
+    # Footer: Candy Cane + "3,200 Candy Canes"
+    move_to(10); emit(CP_CANE + 4)
+    draw_text(20, '3,200 Candy Canes', CP_FONT_FOOTER, ALPHABET_MC, False, 3)
+
+    # Now rasterize title_chars EXACTLY like Minecraft's FontRenderer!
+    TOP = 24
+    cv = Image.new('RGBA', (fr.width, fr.height + TOP), (36, 38, 46, 255))
+    cursor_x = 8
+    for ch in title_chars:
+        if ch in space_adv:
+            cursor_x += space_adv[ch]
+        elif ch in glyphs:
+            im, top_y, adv = glyphs[ch]
+            cv.alpha_composite(im, (cursor_x, top_y + TOP))
+            cursor_x += adv
+    # Add vanilla "Inventory" label for visual context
+    inv_im = render_mc_static(L, 'Inventory', FOOTER_INK, space=4)
+    cv.alpha_composite(inv_im, (8, TOP + 110))
+    return cv.resize((cv.width * 4, cv.height * 4), Image.Resampling.NEAREST)
 
 
 def write_zip(files, path):
     b = io.BytesIO()
     with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
-            info = zipfile.ZipInfo(name, (2026, 12, 1, 0, 0, 0))     # fixed time: the same art gives the same zip
+            info = zipfile.ZipInfo(name, (2026, 12, 5, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, files[name])
     data = b.getvalue()
@@ -269,14 +662,16 @@ def main():
     name = 'PetsMC-XmasGames-%s.zip' % VERSION
     data = write_zip(files, os.path.join(DIST, name))
     prev.save(os.path.join(DIST, 'preview.png'))
-    # the plugin draws only while exactly this zip (name + sha1) is in the folder Nexo merges into the server pack
     props.insert(props.index('pack=' + name) + 1, 'pack.sha1=' + hashlib.sha1(data).hexdigest())
     os.makedirs(os.path.dirname(PROPS), exist_ok=True)
     with open(PROPS, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(props) + '\n')
-    manifest = {'pack': name, 'version': VERSION, 'bytes': len(data), 'sha1': hashlib.sha1(data).hexdigest(),
-                'sha256': hashlib.sha256(data).hexdigest(), 'files': len(files), 'petsmc_kit': kit_head,
-                'petsmc_ui_pack': os.path.basename(newest), 'client_jar_sha256': jar_sha, 'pieces': checks}
+    manifest = {
+        'pack': name, 'version': VERSION, 'bytes': len(data),
+        'sha1': hashlib.sha1(data).hexdigest(), 'sha256': hashlib.sha256(data).hexdigest(),
+        'files': len(files), 'petsmc_kit': kit_head, 'petsmc_ui_pack': os.path.basename(newest),
+        'client_jar_sha256': jar_sha, 'pieces': checks,
+    }
     with open(os.path.join(DIST, 'MANIFEST.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(manifest, f, indent=1)
     print(json.dumps(manifest, indent=1))

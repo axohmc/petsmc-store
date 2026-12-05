@@ -772,7 +772,14 @@ public abstract class ArenaGame extends BaseGame {
 
     @Override
     protected String[] menuArgs() {
-        return new String[]{"min", String.valueOf(minPlayers()), "max", String.valueOf(maxPlayers())};
+        return new String[]{
+                "min", String.valueOf(minPlayers()),
+                "max", String.valueOf(maxPlayers()),
+                "win_min", Msg.comma(Rewards.arenaWinCandyCanes(2)),
+                "win_max", Msg.comma(Rewards.arenaWinCandyCanes(6)),
+                "kill_min", Msg.comma(Rewards.arenaKillCandyCanes(1)),
+                "kill_max", Msg.comma(Rewards.arenaKillCandyCanes(3))
+        };
     }
 
     /** The drawn menu's live line: n/max WAITING, STARTS IN nS, n PLAYING, RESETTING (or BUILDING / CLOSED). */
@@ -787,6 +794,29 @@ public abstract class ArenaGame extends BaseGame {
                     String.valueOf(lobbyCountdown == null ? 0 : lobbyCountdown.remaining()), "count", n, "max", max);
             case RUNNING, ENDING -> MenuLine.of("playing", "count", String.valueOf(alive.size()));
             case RESETTING -> MenuLine.of("resetting");
+        };
+    }
+
+    @Override
+    public MenuRowInfo menuRowInfo(Player viewer) {
+        String payout = Rewards.candyCanesEnabled()
+                ? MenuRowInfo.formatRange(Rewards.arenaWinCandyCanes(2), Rewards.arenaWinCandyCanes(6))
+                : "";
+        int min = minPlayers(), max = maxPlayers();
+        if (isBuilding()) return new MenuRowInfo(payout, "PVP · " + min + "-" + max, "gold", "BUILDING");
+        if (!isReady()) return new MenuRowInfo(payout, "PVP · " + min + "-" + max, "red", "CLOSED");
+        int queued = lobby.size();
+        return switch (state) {
+            case WAITING -> new MenuRowInfo(payout, "PVP · " + queued + "/" + max,
+                    queued > 0 ? "green" : "grey", "WAITING");
+            case COUNTDOWN -> new MenuRowInfo(payout, "PVP · " + queued + "/" + max,
+                    "gold", "STARTS " + (lobbyCountdown == null ? 0 : lobbyCountdown.remaining()) + "S");
+            case RUNNING, ENDING -> new MenuRowInfo(payout,
+                    queued > 0 ? "PVP · " + queued + " QUEUED" : "PVP · " + min + "-" + max,
+                    "blue", alive.size() + " LIVE");
+            case RESETTING -> new MenuRowInfo(payout,
+                    queued > 0 ? "PVP · " + queued + " QUEUED" : "PVP · " + min + "-" + max,
+                    "blue", "RESETTING");
         };
     }
 

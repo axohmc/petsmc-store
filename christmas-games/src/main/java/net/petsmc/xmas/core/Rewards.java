@@ -53,6 +53,11 @@ public final class Rewards {
         return plugin != null && plugin.getConfig().getBoolean("rewards.candy-canes.enabled", true);
     }
 
+    /** True when live Candy Canes payouts are enabled in config.yml. */
+    public static boolean candyCanesEnabled() {
+        return candyEnabled();
+    }
+
     private static String candyCommand() {
         return plugin == null ? "pickups give %player% %amount% candy_canes"
                 : plugin.getConfig().getString("rewards.candy-canes.command", "pickups give %player% %amount% candy_canes");

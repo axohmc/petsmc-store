@@ -83,7 +83,7 @@ command:
   bypass-on: '<#FFCC24>Build Bypass On <#555555>» <#AAAAAA>You can break and place in game worlds.'
   bypass-off: '<#AAAAAA>Build Bypass Off.'
 
-# The /xmas menu (2x2 drawn cards on Java, coloured glass cards on Bedrock).
+# The /xmas menu (Clean 3B 5-row drawn list on Java, coloured glass rows on Bedrock).
 # Tooltip order (STYLE_BIBLE.md): bold name, description, facts, your best/wins, status, blank line, Click line.
 menu:
   # Plain chest title for Bedrock players (and fallback when the menu pack is absent).
@@ -93,6 +93,11 @@ menu:
     name: '<#FF4444><bold>Close</bold></#FF4444>'
     lore:
       - '<#4DDC1E>Click <#AAAAAA>to close'
+  balance:
+    name: '<#FF4444><bold>Candy Canes</bold></#FF4444>'
+    lore:
+      - '<#AAAAAA>Your Balance: <#FFFFFF><canes>'
+      - '<#AAAAAA>Earned by playing Christmas Games.'
   # A card whose game is switched off. <game> = its name without colour.
   coming-soon:
     title: 'Coming Soon'
@@ -133,7 +138,9 @@ menu:
         - '<#AAAAAA>Keep running and save your double jumps.'
         - '<#AAAAAA>Last one standing wins.'
       facts:
-        - '<#AAAAAA>Players: <#FFFFFF><min>-<max>'
+        - '<#AAAAAA>Mode: <#FFFFFF>PvP (<min>-<max> Players)'
+        - '<#AAAAAA>Win Reward: <#FF4444><win_min>-<win_max> Candy Canes'
+        - '<#AAAAAA>Elimination: <#FF4444><kill_min>-<kill_max> Candy Canes'
     spleef:
       name: '<#19B8FF>Spleef'
       description:
@@ -141,7 +148,9 @@ menu:
         - '<#AAAAAA>Knock them down with snowballs.'
         - '<#AAAAAA>Last one standing wins.'
       facts:
-        - '<#AAAAAA>Players: <#FFFFFF><min>-<max>'
+        - '<#AAAAAA>Mode: <#FFFFFF>PvP (<min>-<max> Players)'
+        - '<#AAAAAA>Win Reward: <#FF4444><win_min>-<win_max> Candy Canes'
+        - '<#AAAAAA>Elimination: <#FF4444><kill_min>-<kill_max> Candy Canes'
     dropper:
       name: '<#FFCC24>Chimney Drop'
       description:
@@ -149,8 +158,9 @@ menu:
         - '<#AAAAAA>Land in the water at the bottom.'
         - '<#AAAAAA>Beat your best time for Candy Canes.'
       facts:
-        - '<#AAAAAA>Players: <#FFFFFF>Solo'
+        - '<#AAAAAA>Mode: <#FFFFFF>Solo'
         - '<#AAAAAA>Maps: <#FFFFFF><levels> <#AAAAAA>(<total> total)'
+        - '<#AAAAAA>Reward: <#FF4444>Up to <max_canes> Candy Canes'
     skate:
       name: '<#4DDC1E>Ice Skating'
       description:
@@ -158,8 +168,9 @@ menu:
         - '<#AAAAAA>Race through crystal caves and candy canes.'
         - '<#AAAAAA>Beat your best time for Candy Canes.'
       facts:
-        - '<#AAAAAA>Players: <#FFFFFF>Solo'
+        - '<#AAAAAA>Mode: <#FFFFFF>Solo'
         - '<#AAAAAA>Laps: <#FFFFFF><laps>'
+        - '<#AAAAAA>Reward: <#FF4444>Up to <max_canes> Candy Canes'
     sneak:
       name: '<#4DDC1E>Santa''s Sneak'
       description:

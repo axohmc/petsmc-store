@@ -186,27 +186,26 @@ at spawn, not both.
 
 ## Hooking it into your server
 
-- **The menu:** players type `/xmas` (or click Santa). A 6-row chest of four cards in a 2x2 grid (owner 2026-12-04:
-  "a 2x2 UI with the icons of the games"): TNT Run top left (slots 0-3, 9-12, 18-21), Spleef top right (5-7, 14-17,
-  23-26), Chimney Drop bottom left (27-30, 36-39, 45-48), Ice Skating bottom right (32-35, 41-44, 50-53); any slot
-  of a card is its button. Close is slot 8, in Spleef's corner; column 4 (slots 4, 13, 22, 31, 40, 49) lies under
-  both cards of a row and does nothing. Each game's tooltip has its description, players, the player's own best
-  time or wins and the live state (waiting, countdown, playing). See "The drawn menu" below.
-- **The drawn menu (PetsMC look, picker A).** Java players get the menu drawn in the PetsMC UI style: the PetsMC
-  window with the CHRISTMAS GAMES cat-ear tab, a string of lights, and the language screen's half-window picture
-  cards, each in its game's colour with the lightning pattern of the /events cards, a 2x picture and the game's name
-  in capitals: TNT Run red with the TNT block, Spleef blue with the diamond shovel, Chimney Drop gold with the water
-  bucket, Ice Skating green with the blue ice block (the pictures are the 26.2 client's own textures, read from the
-  client jar at build time). A switched-off game's card is dark. The red X sits in Spleef's corner notch, as the
-  Backpack hub's X sits in SHOP's. The live state is in the tooltips. This needs the resource pack `PetsMC-XmasGames-<version>.zip` in Nexo's
+- **The menu:** players type `/xmas` (or click Santa). A 5-row (`45`-slot) Clean 3B chest: TNT Run (row 0, slots 0–8),
+  Spleef (row 1, slots 9–17), Chimney Drop (row 2, slots 18–26), Ice Skating (row 3, slots 27–35); any slot of a row
+  joins that game. Row 4 shows the player's live Candy Canes balance on the left (slots 36–41) and the red `X` Close
+  button at slot 44. Each game's tooltip shows its description, mode (Solo or PvP), exact Candy Cane rewards, the
+  player's own best time or wins, and live status. See "The drawn menu" below.
+- **The drawn menu (PetsMC Clean 3B).** Java players get the menu drawn in the PetsMC UI style: a 5-row `#C6C6C6`
+  inventory-shell window with the `CHRISTMAS GAMES` cat-ear tab, Advent lights, four `#8B8B8B` sunken inventory-slot
+  row cards (`162 x 18` px, 1:1 with chest rows `0..3`), each with a 3px colour accent stripe, native 16x16 client
+  texture (`tnt_side`, `diamond_shovel`, `water_bucket`, `blue_ice`), normal 7px title, live Candy Cane payout on the
+  right (`500-1K`, `7,500`, `950`), crisp no-outline 5px mode/player subtext on the left (`PVP · 6/16`,
+  `SOLO · 5 MAPS`, `SOLO · 3 LAPS`), and a live status dot + status on the right (`STARTS 8S`, `WAITING`, `2 PLAYING`).
+  Row 4 renders the player's live Candy Canes balance on the left in normal `#404040` text and the red `X` at slot 44.
+  A switched-off game's row is dimmed (`COMING SOON`). This needs `PetsMC-XmasGames-<version>.zip` in Nexo's
   `plugins/Nexo/pack/external_packs/` (Nexo merges it into the server pack at the next start): the plugin draws only
-  while that exact file (name and sha1, written into the jar at build time) is there. Bedrock players (Floodgate),
-  and everyone while the pack is missing or a different build, get the plain chest in the same slots: each card as
-  coloured glass with the game's item in its middle (11, 15, 38, 42), a barrier for Close, the title
-  `Christmas Games`. Build the pack with `ui/build_xmas_ui.py` (it draws every piece with the PetsMC UI kit, so it
-  needs an axohmc/petsmc checkout and the 26.2 client jar; see the script's header; it also writes
-  `ui/dist/preview.png`). Rebuilding the pack changes its sha1, so the jar must be built after it and the two ship
-  together.
+  while that exact file (name and sha1, written into `ui/xmas-ui.properties` at build time) is present. Bedrock players
+  (Floodgate), and everyone while the pack is missing or mismatched, get a plain 5-row chest with the same rows (game
+  item in column 0, coloured glass in columns 1–8, Candy Canes balance in slot 36, barrier Close in slot 44, title
+  `Christmas Games`). Build the pack with `ui/build_xmas_ui.py` (uses an `axohmc/petsmc` checkout and the 26.2 client
+  jar; also writes `ui/dist/preview.png`). Rebuilding the pack changes its sha1, so rebuild the jar afterwards and ship
+  both together.
 - **The Santa NPC:** `/xmas npc set` at spawn (see "Santa NPC" above). A click opens the same menu.
 - **Another NPC or a menu item:** make it run `/xmas join <game>` (or just `/xmas` for the menu). The command
   must run **as the player**, not from the console: there is no console form that joins someone else.

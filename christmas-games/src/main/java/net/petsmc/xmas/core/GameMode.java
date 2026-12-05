@@ -67,6 +67,16 @@ public interface GameMode {
         return isReady() ? MenuLine.of("solo") : MenuLine.of("closed");
     }
 
+    /**
+     * Live payout, mode/context subtext, status dot colour, and live status rendered onto this game's
+     * row in the Clean 3B {@code /xmas} menu.
+     */
+    default MenuRowInfo menuRowInfo(Player viewer) {
+        return isReady()
+                ? new MenuRowInfo("", "SOLO", "grey", "0 PLAYING")
+                : new MenuRowInfo("", "SOLO", "red", "CLOSED");
+    }
+
     /** Admin: start now (solo allowed). */
     void forceStart(org.bukkit.command.CommandSender s);
 

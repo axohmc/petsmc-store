@@ -154,6 +154,14 @@ public abstract class BaseGame implements GameMode, Listener {
         return MenuLine.of("playing", "count", String.valueOf(players.size()));
     }
 
+    @Override
+    public MenuRowInfo menuRowInfo(Player viewer) {
+        if (building) return new MenuRowInfo("", "SOLO", "gold", "BUILDING");
+        if (!ready) return new MenuRowInfo("", "SOLO", "red", "CLOSED");
+        int n = players.size();
+        return new MenuRowInfo("", "SOLO", n > 0 ? "green" : "grey", n + " PLAYING");
+    }
+
     /** World time (config "time", default 6000 = noon; 18000 = midnight). */
     protected long worldTime() {
         return cfgLong("time", 6000L);

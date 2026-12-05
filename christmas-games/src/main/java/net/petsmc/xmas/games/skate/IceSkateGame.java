@@ -8,6 +8,7 @@ import net.petsmc.xmas.core.Fx;
 import net.petsmc.xmas.core.GameBar;
 import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
+import net.petsmc.xmas.core.MenuRowInfo;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
@@ -707,8 +708,28 @@ public final class IceSkateGame extends BaseGame {
         return new SidebarInfo(status, "Speed", speed, "Best", bestStr, timeStr);
     }
 
+    private int maxRunCanes() {
+        int laps = totalLaps();
+        return Math.max(0, laps - 1) * Rewards.skateLapCandyCanes()
+                + Rewards.skateFinishCandyCanes()
+                + Rewards.skatePbCandyCanes();
+    }
+
+    @Override
+    public MenuRowInfo menuRowInfo(Player viewer) {
+        String payout = Rewards.candyCanesEnabled() ? MenuRowInfo.formatPayout(maxRunCanes()) : "";
+        String left = "SOLO · " + totalLaps() + " LAPS";
+        if (isBuilding()) return new MenuRowInfo(payout, left, "gold", "BUILDING");
+        if (!isReady()) return new MenuRowInfo(payout, left, "red", "CLOSED");
+        int n = playerCount();
+        return new MenuRowInfo(payout, left, n > 0 ? "green" : "grey", n + " PLAYING");
+    }
+
     @Override
     protected String[] menuArgs() {
-        return new String[]{"laps", String.valueOf(totalLaps())};
+        return new String[]{
+                "laps", String.valueOf(totalLaps()),
+                "max_canes", Msg.comma(maxRunCanes())
+        };
     }
 }

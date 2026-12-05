@@ -8,6 +8,10 @@ import net.petsmc.xmas.core.ArenaGame;
 import net.petsmc.xmas.core.GameBar;
 import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
+import net.petsmc.xmas.core.Menu;
+import net.petsmc.xmas.core.MenuArt;
+import net.petsmc.xmas.core.MenuRowInfo;
+import net.petsmc.xmas.core.PickupsHook;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +20,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -153,5 +158,75 @@ class XmasUiConsistencyTest {
         assertTrue(LeaveReason.REBUILD.teleportBack());
         assertTrue(LeaveReason.DISABLE.teleportBack());
         assertTrue(LeaveReason.DEATH.teleportBack());
+    }
+
+    @Test
+    void clean3bMenuArtLoadsAndRendersAllRows() throws Exception {
+        InputStream in = getClass().getClassLoader().getResourceAsStream("ui/xmas-ui.properties");
+        assertNotNull(in, "ui/xmas-ui.properties must be bundled in resources");
+        Properties props = new Properties();
+        try (InputStreamReader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            props.load(r);
+        }
+        MenuArt art = MenuArt.fromProperties(props);
+        assertEquals("1.2.0", art.version());
+        assertEquals("PetsMC-XmasGames-1.2.0.zip", art.packFile());
+        assertEquals("tntrun", art.rowGame(0));
+        assertEquals("spleef", art.rowGame(1));
+        assertEquals("dropper", art.rowGame(2));
+        assertEquals("skate", art.rowGame(3));
+
+        MenuArt.Title t = art.title();
+        assertTrue(t.piece("frame"));
+        assertTrue(t.piece("tab"));
+        assertTrue(t.piece("lights"));
+        assertTrue(t.row(0, true));
+        t.rowContent(0, new MenuRowInfo("500-1K", "PVP · 6/16", "gold", "STARTS 8S"));
+        assertTrue(t.row(1, true));
+        t.rowContent(1, new MenuRowInfo("500-1K", "PVP · 3/16", "green", "WAITING"));
+        assertTrue(t.row(2, true));
+        t.rowContent(2, new MenuRowInfo("7,500", "SOLO · 5 MAPS", "green", "2 PLAYING"));
+        assertTrue(t.row(3, false));
+        t.rowContent(3, MenuRowInfo.comingSoon());
+        t.footerBalance(art.fitFooter(PickupsHook.formatBalance(3200), PickupsHook.formatCompactBalance(3200)));
+        assertTrue(t.piece("close"));
+
+        String raw = t.toString();
+        assertFalse(raw.isEmpty());
+        assertNotNull(t.build());
+
+        // Huge balance falls back cleanly to compact form so it never collides with the red X close button
+        String hugeFit = art.fitFooter(PickupsHook.formatBalance(999_999_999_999L), PickupsHook.formatCompactBalance(999_999_999_999L));
+        assertEquals("1000B Candy Canes", hugeFit);
+    }
+
+    @Test
+    void clean3bSlotMappingMatchesFiveRowChest() {
+        assertEquals(5, Menu.ROWS);
+        assertEquals(45, Menu.SIZE);
+        assertEquals(44, Menu.CLOSE_SLOT);
+        for (int s = 0; s < 36; s++) {
+            assertEquals(s / 9, Menu.rowOf(s), "Slot " + s + " must map to game row " + (s / 9));
+        }
+        for (int s = 36; s <= 41; s++) {
+            assertEquals(-3, Menu.rowOf(s), "Slot " + s + " must map to Candy Canes footer");
+        }
+        assertEquals(-1, Menu.rowOf(42));
+        assertEquals(-1, Menu.rowOf(43));
+        assertEquals(-2, Menu.rowOf(44));
+        assertEquals(-1, Menu.rowOf(-1));
+        assertEquals(-1, Menu.rowOf(45));
+    }
+
+    @Test
+    void menuRowInfoAndPickupsFormatting() {
+        assertEquals("500-1K", MenuRowInfo.formatRange(500, 1000));
+        assertEquals("7,500", MenuRowInfo.formatPayout(7500));
+        assertEquals("950", MenuRowInfo.formatPayout(950));
+        assertEquals("120K", MenuRowInfo.formatPayout(120_000));
+        assertEquals("", MenuRowInfo.formatPayout(0));
+        assertEquals("3,200 Candy Canes", PickupsHook.formatBalance(3200));
+        assertEquals("1 Candy Cane", PickupsHook.formatBalance(1));
+        assertEquals("0 Candy Canes", PickupsHook.formatBalance(0));
     }
 }

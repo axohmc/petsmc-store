@@ -8,6 +8,7 @@ import net.petsmc.xmas.core.Fx;
 import net.petsmc.xmas.core.GameBar;
 import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
+import net.petsmc.xmas.core.MenuRowInfo;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
@@ -967,8 +968,28 @@ public final class ChimneyDropGame extends BaseGame {
         return new SidebarInfo(status, "Fails", "&#FF4444" + Msg.num(r.fails), "Best", bestStr, timeStr);
     }
 
+    private static int maxRunCanes() {
+        int total = 0;
+        for (int i = 1; i <= RUN_MAPS; i++) total += Rewards.dropperLevelCandyCanes(i);
+        return total;
+    }
+
+    @Override
+    public MenuRowInfo menuRowInfo(Player viewer) {
+        String payout = Rewards.candyCanesEnabled() ? MenuRowInfo.formatPayout(maxRunCanes()) : "";
+        String left = "SOLO · " + RUN_MAPS + " MAPS";
+        if (isBuilding()) return new MenuRowInfo(payout, left, "gold", "BUILDING");
+        if (!isReady()) return new MenuRowInfo(payout, left, "red", "CLOSED");
+        int n = playerCount();
+        return new MenuRowInfo(payout, left, n > 0 ? "green" : "grey", n + " PLAYING");
+    }
+
     @Override
     protected String[] menuArgs() {
-        return new String[]{"levels", String.valueOf(RUN_MAPS), "total", String.valueOf(DropperLevels.count())};
+        return new String[]{
+                "levels", String.valueOf(RUN_MAPS),
+                "total", String.valueOf(DropperLevels.count()),
+                "max_canes", Msg.comma(maxRunCanes())
+        };
     }
 }

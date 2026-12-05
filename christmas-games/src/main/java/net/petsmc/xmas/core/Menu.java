@@ -27,31 +27,34 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The /xmas menu (the Santa NPC opens it too), a 6-row chest of four picture cards in a 2x2 grid (picker A, owner Owen
- * 2026-12-04: "When you right-click Santa, it should be a 2x2 UI with the icons of the games"): TNT Run top left, Spleef
- * top right, Chimney Drop bottom left, Ice Skating bottom right. Each card is half the window and three rows tall (the
- * language screen's cards); column 4 lies under both cards of a row and does nothing; the red X is slot 8, in Spleef's
- * corner notch. Every other slot of a card is that card's button. See {@link #cardOf(int)}.
+ * The {@code /xmas} menu (opened by the Santa NPC too): Clean 3B 5-row chest with four full-width sunken
+ * inventory-slot game rows (exact 1:1 with Minecraft chest rows {@code 0..3}) and a bottom footer row showing
+ * the player's live Candy Canes balance on the left and the red {@code X} close button at slot {@code 44}.
  * <p>
- * <b>Drawn</b> (Java players while the pack PetsMC-XmasGames-&lt;version&gt;.zip, exactly as built, is in Nexo's
- * external_packs folder): the title draws the PetsMC window, the CHRISTMAS GAMES cat-ear tab, the lights, the four cards
- * (a switched-off game's card is dark) and the X (see {@link MenuArt}). The slots hold invisible items that carry the
- * tooltips, which hold each game's live state. <b>Plain</b> (Bedrock, or the pack not there): the same slots, each card
- * coloured glass with the game's item in its middle (slots 11, 15, 38, 42), a barrier in slot 8, the title
- * "Christmas Games".
+ * <b>Drawn</b> (Java players while {@code PetsMC-XmasGames-<version>.zip}, matching both filename and SHA-1, is in
+ * Nexo's {@code external_packs} folder): the title draws the {@code #C6C6C6} 5-row PetsMC window, the
+ * {@code CHRISTMAS GAMES} cat-ear tab, Advent lights, the 4 sunken {@code #8B8B8B} row plates with live Candy Cane
+ * payouts, mode/player context, live status dots, the player's Candy Canes balance, and the red {@code X}
+ * (see {@link MenuArt}). Slots hold invisible items carrying the restyled PetsMC tooltips.
  * <p>
- * Every click and drag in the menu (top or bottom inventory) is cancelled, so no item can be taken. The tooltips
- * refresh every second; the title is sent again only when a game is switched on or off.
+ * <b>Plain</b> (Bedrock, or when the pack is absent): the same 5-row chest with each row filled by its game's icon
+ * in column 0 and coloured glass panes in columns {@code 1..8}, the player's Candy Canes balance at slot {@code 36},
+ * and a {@link Material#BARRIER} Close button at slot {@code 44}.
+ * <p>
+ * Every click and drag in the menu (top or bottom inventory) is cancelled. Tooltips and live title text refresh
+ * every second; the title packet is re-sent only when the player's rendered title string actually changes.
  */
 public final class Menu implements Listener {
 
-    static final int ROWS = 6;
-    static final int SIZE = ROWS * 9;
-    static final int CARDS = MenuArt.CARDS;
-    static final int CLOSE_SLOT = 8;
-    /** The slot that shows a card's item in the plain chest (the middle of its slots). */
-    static final int[] ITEM_SLOT = {11, 15, 38, 42};
-    /** The game of each card; another registered game takes the card of one of these that isn't registered. */
+    public static final int ROWS = MenuArt.ROWS;
+    public static final int SIZE = ROWS * 9;
+    public static final int GAMES = MenuArt.GAMES;
+    public static final int CLOSE_SLOT = 44;
+    static final int BALANCE_START = 36;
+    static final int BALANCE_END = 41;
+    /** The slot that displays a game's item icon in the plain Bedrock chest (column 0 of each game row). */
+    static final int[] ITEM_SLOT = {0, 9, 18, 27};
+    /** Game row order; another registered game takes the row of one of these that isn't registered. */
     private static final List<String> ORDER = List.of("tntrun", "spleef", "dropper", "skate");
     private static final Map<String, String> COLOURS = Map.of("tntrun", "red", "spleef", "blue", "dropper", "gold",
             "skate", "green");
@@ -76,7 +79,7 @@ public final class Menu implements Listener {
         private Inventory inv;
         private boolean drawn;
         private String titleText = "";
-        private final String[] cardGame = new String[CARDS];
+        private final String[] rowGame = new String[GAMES];
         private boolean done;
 
         @Override
@@ -86,23 +89,25 @@ public final class Menu implements Listener {
     }
 
     /**
-     * The card a slot belongs to (0 TNT Run, 1 Spleef, 2 Chimney Drop, 3 Ice Skating), {@code -2} for the X (slot 8),
-     * {@code -1} for column 4 (under both cards of a row) and anything outside the menu.
+     * Maps a chest slot to its role: {@code 0..3} for the four game rows (TNT Run, Spleef, Chimney Drop, Ice Skating),
+     * {@code -2} for the red Close button (slot {@code 44}), {@code -3} for the bottom-left Candy Canes balance area
+     * (slots {@code 36..41}), and {@code -1} for empty footer slots or anything outside the menu.
      */
-    static int cardOf(int slot) {
+    public static int rowOf(int slot) {
         if (slot < 0 || slot >= SIZE) return -1;
         if (slot == CLOSE_SLOT) return -2;
-        int col = slot % 9;
-        if (col == 4) return -1;
-        return (slot / 9 >= 3 ? 2 : 0) + (col > 4 ? 1 : 0);
+        if (slot >= BALANCE_START && slot <= BALANCE_END) return -3;
+        int r = slot / 9;
+        return r < GAMES ? r : -1;
     }
 
     public void start() {
         art = MenuArt.load(plugin);
         retitleWorks = art != null && TitleSender.available(plugin.getLogger());
         if (art != null) {
-            plugin.getLogger().info("/xmas menu art " + art.version() + " (2x2 cards): drawn for Java players while "
-                    + art.packFile() + " is in " + packFolder().getPath() + (packReady() ? " (it is)." : " (it is not: plain chest)."));
+            plugin.getLogger().info("/xmas menu art " + art.version() + " (Clean 3B): drawn for Java players while "
+                    + art.packFile() + " is in " + packFolder().getPath()
+                    + (packReady() ? " (it is)." : " (it is not: plain chest)."));
         }
         refresher = Bukkit.getScheduler().runTaskTimer(plugin, this::refreshAll, 20L,
                 Math.max(5, plugin.getConfig().getInt("menu.refresh-ticks", 20)));
@@ -126,7 +131,7 @@ public final class Menu implements Listener {
         h.drawn = drawsFor(p);
         Inventory inv;
         if (h.drawn) {
-            MenuArt.Title t = drawnTitle();
+            MenuArt.Title t = drawnTitle(p);
             h.titleText = t.toString();
             inv = Bukkit.createInventory(h, SIZE, t.build());
         } else {
@@ -143,9 +148,9 @@ public final class Menu implements Listener {
     private boolean drawsFor(Player p) {
         if (art == null || !plugin.getConfig().getBoolean("menu.drawn.enabled", true)) return false;
         if (Bedrock.is(p)) return false;
-        String[] ids = cardIds();
-        for (int i = 0; i < CARDS; i++) {
-            if (!art.cardGame(i).equals(ids[i])) return false; // the art shows another game's picture there
+        String[] ids = rowIds();
+        for (int i = 0; i < GAMES; i++) {
+            if (!art.rowGame(i).equals(ids[i])) return false; // the art shows another game's icon/title there
         }
         return packReady();
     }
@@ -183,14 +188,14 @@ public final class Menu implements Listener {
         return packOk;
     }
 
-    // ================================================================================ cards
+    // ================================================================================ rows
 
-    /** Which game id each card shows (an id may be unregistered: its card shows Coming Soon). */
-    private String[] cardIds() {
+    /** Which game id each row shows (an id may be unregistered: its row shows Coming Soon). */
+    private String[] rowIds() {
         String[] ids = ORDER.toArray(new String[0]);
         for (GameMode m : plugin.games().modes()) {
             if (ORDER.contains(m.id())) continue;
-            for (int i = 0; i < CARDS; i++) {
+            for (int i = 0; i < GAMES; i++) {
                 if (plugin.games().mode(ids[i]) == null) {
                     ids[i] = m.id();
                     break;
@@ -216,26 +221,47 @@ public final class Menu implements Listener {
 
     private void fill(Player p, Holder h) {
         Inventory inv = h.inv;
-        String[] ids = cardIds();
-        ItemStack[] item = new ItemStack[CARDS];
-        ItemStack[] glass = new ItemStack[CARDS];
-        for (int i = 0; i < CARDS; i++) {
+        String[] ids = rowIds();
+        ItemStack[] item = new ItemStack[GAMES];
+        ItemStack[] pane = new ItemStack[GAMES];
+        for (int i = 0; i < GAMES; i++) {
             GameMode m = playable(ids[i]);
-            h.cardGame[i] = m == null ? null : m.id();
+            h.rowGame[i] = m == null ? null : m.id();
             item[i] = m == null ? comingSoon(ids[i]) : icon(m, p);
-            glass[i] = h.drawn
+            pane[i] = h.drawn
                     ? TipHook.restyle(blank(item[i]), p)
-                    : cardPane(m == null ? DARK : colourOf(m.id()), item[i]);
+                    : rowPane(m == null ? DARK : colourOf(m.id()), item[i]);
         }
         ItemStack close = Items.named(Material.BARRIER, Msg.item("menu.close.name"), Msg.lore("menu.close.lore"));
         ItemStack closeSlot = h.drawn ? TipHook.restyle(blank(close), p) : close;
         ItemStack nothing = h.drawn ? null : filler(DARK);
+
+        long canes = PickupsHook.candyCanes(p);
+        ItemStack balanceItem = null;
+        ItemStack balanceDrawn = null;
+        if (canes >= 0) {
+            String formatted = Msg.comma(canes);
+            balanceItem = Items.named(Material.SWEET_BERRIES,
+                    Msg.item("menu.balance.name", "canes", formatted),
+                    Msg.lore("menu.balance.lore", "canes", formatted));
+            if (h.drawn) balanceDrawn = TipHook.restyle(blank(balanceItem), p);
+        }
+
         for (int s = 0; s < SIZE; s++) {
-            int c = cardOf(s);
-            if (c == -2) inv.setItem(s, closeSlot);
-            else if (c < 0) inv.setItem(s, nothing);
-            else if (h.drawn) inv.setItem(s, glass[c]);
-            else inv.setItem(s, s == ITEM_SLOT[c] ? item[c] : glass[c]);
+            int r = rowOf(s);
+            if (r == -2) {
+                inv.setItem(s, closeSlot);
+            } else if (r == -3) {
+                if (canes < 0) inv.setItem(s, nothing);
+                else if (h.drawn) inv.setItem(s, balanceDrawn);
+                else inv.setItem(s, s == BALANCE_START ? balanceItem : nothing);
+            } else if (r < 0) {
+                inv.setItem(s, nothing);
+            } else if (h.drawn) {
+                inv.setItem(s, pane[r]);
+            } else {
+                inv.setItem(s, s == ITEM_SLOT[r] ? item[r] : pane[r]);
+            }
         }
     }
 
@@ -256,7 +282,7 @@ public final class Menu implements Listener {
                 Msg.lore("menu.coming-soon.lore"));
     }
 
-    /** The item's tooltip on an invisible item (the drawn card is the button). */
+    /** The item's tooltip on an invisible item (the drawn row is the button). */
     private static ItemStack blank(ItemStack src) {
         ItemStack it = new ItemStack(Material.PAPER);
         ItemMeta from = src.getItemMeta();
@@ -272,7 +298,7 @@ public final class Menu implements Listener {
         return it;
     }
 
-    private static ItemStack cardPane(String colour, ItemStack src) {
+    private static ItemStack rowPane(String colour, ItemStack src) {
         ItemStack it = new ItemStack(glassOf(colour));
         ItemMeta from = src.getItemMeta();
         ItemMeta meta = it.getItemMeta();
@@ -307,14 +333,34 @@ public final class Menu implements Listener {
 
     // ================================================================================ the drawn title
 
-    private MenuArt.Title drawnTitle() {
+    private MenuArt.Title drawnTitle(Player p) {
         MenuArt.Title t = art.title();
         t.piece("frame");
         t.piece("tab");
         if (plugin.getConfig().getBoolean("menu.drawn.lights", true)) t.piece("lights");
-        String[] ids = cardIds();
-        for (int i = 0; i < CARDS; i++) t.card(i, playable(ids[i]) != null);
-        t.piece("close"); // over Spleef's notch
+        String[] ids = rowIds();
+        for (int i = 0; i < GAMES; i++) {
+            GameMode m = playable(ids[i]);
+            if (m != null) {
+                t.row(i, true);
+                MenuRowInfo info;
+                try {
+                    info = m.menuRowInfo(p);
+                } catch (Throwable ex) {
+                    plugin.getLogger().warning("menuRowInfo of " + m.id() + " threw: " + ex);
+                    info = null;
+                }
+                if (info != null) t.rowContent(i, info);
+            } else {
+                t.row(i, false);
+                t.rowContent(i, MenuRowInfo.comingSoon());
+            }
+        }
+        long canes = PickupsHook.candyCanes(p);
+        if (canes >= 0) {
+            t.footerBalance(art.fitFooter(PickupsHook.formatBalance(canes), PickupsHook.formatCompactBalance(canes)));
+        }
+        t.piece("close");
         return t;
     }
 
@@ -326,7 +372,7 @@ public final class Menu implements Listener {
             if (!(p.getOpenInventory().getTopInventory().getHolder(false) instanceof Holder h) || h.done) continue;
             fill(p, h);
             if (h.drawn && retitle) {
-                MenuArt.Title t = drawnTitle();
+                MenuArt.Title t = drawnTitle(p);
                 String text = t.toString();
                 if (!text.equals(h.titleText) && TitleSender.send(p, t.build())) h.titleText = text;
             }
@@ -343,15 +389,15 @@ public final class Menu implements Listener {
         if (e.getClickedInventory() != e.getView().getTopInventory()) return;
         int slot = e.getRawSlot();
         if (slot < 0 || slot >= SIZE || h.done) return;
-        int card = cardOf(slot);
-        if (card == -2) {
+        int row = rowOf(slot);
+        if (row == -2) {
             h.done = true;
             Sfx.click(p);
             p.closeInventory();
             return;
         }
-        if (card < 0) return; // column 4: under both cards, does nothing
-        String id = h.cardGame[card];
+        if (row < 0) return; // footer balance / empty slots do nothing on click
+        String id = h.rowGame[row];
         if (id == null) { // Coming Soon
             Sfx.locked(p);
             return;

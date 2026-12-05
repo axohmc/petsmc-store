@@ -276,6 +276,14 @@ public final class SantaSneakGame extends BaseGame {
         return super.menuLine(viewer);
     }
 
+    @Override
+    public net.petsmc.xmas.core.MenuRowInfo menuRowInfo(Player viewer) {
+        if (isReady() && !queue.isEmpty() && freeInst() == null) {
+            return new net.petsmc.xmas.core.MenuRowInfo("", "SOLO", "gold", queue.size() + " IN LINE");
+        }
+        return super.menuRowInfo(viewer);
+    }
+
     // ================================================================================ join / leave / line
 
     @Override

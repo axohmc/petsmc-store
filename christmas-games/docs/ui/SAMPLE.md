@@ -1,6 +1,18 @@
-# Christmas Games picker: drawn UI samples (round 2)
+# Christmas Games picker: drawn UI history
 
-**Now A (2026-12-04, XmasGames 0.9.0, pack 1.1.0).** The owner: "When you right-click Santa, it should be a 2x2 UI
+**Now Clean 3B (2026-12-05, XmasGames 0.12.2, pack 1.2.0).** Owner Axoh approved **Clean 3B** (`clean-3b.png`), replacing
+the 6-row 2x2 picture cards with a clean, exact 5-row (`45`-slot) `#C6C6C6` inventory-shell chest:
+- Four full-width `#8B8B8B` sunken inventory-slot row plates (`162 x 18` px, 1:1 with chest rows `0..3`), each carrying
+  a 3px game-colour left stripe, native 16x16 Minecraft texture, normal 7px game title, right-aligned Candy Cane payout
+  (`500-1K`, `7,500`, `950`), crisp no-outline 5px silver context (`PVP · 6/16`, `SOLO · 5 MAPS`, `SOLO · 3 LAPS`), and
+  a right-aligned live status dot + white status (`STARTS 8S`, `WAITING`, `2 PLAYING`, `RESETTING`).
+- Row 4 (slots `36..44`) shows the viewer's live Candy Canes balance (`PickupsHook` via PlaceholderAPI
+  `%petspickups_count_candy_canes%`) on the left in normal `#404040` text and the red `X` Close button at slot `44`.
+- Built by `ui/build_xmas_ui.py` (`PetsMC-XmasGames-1.2.0.zip`, `layout=list3b`, `rows=5`, PetsMC UI pack `3.12.188`)
+  with live per-viewer retitling in `core/Menu.java` + `core/MenuArt.java`. Bedrock/fallback uses the matching 5-row
+  plain chest layout.
+
+**Previous: A (2026-12-04, XmasGames 0.9.0, pack 1.1.0).** The owner: "When you right-click Santa, it should be a 2x2 UI
 with the icons of the games ... You had made a previous version previously. Use that one if possible." Sample A is
 built: `ui/build_xmas_ui.py` draws the four `h:9x3` cards, the `g:1x1:red:close:-` X in Spleef's notch, the window,
 tab and lights from the PetsMC kit (UI pack 3.12.187), with Ice Skating (0.8.0's fourth game, green, the blue ice
