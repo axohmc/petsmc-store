@@ -135,7 +135,7 @@ public final class Menu implements Listener {
         h.inv = inv;
         fill(p, h);
         p.openInventory(inv);
-        if (sound) Sfx.click(p);
+        if (sound) Sfx.open(p);
     }
 
     // ================================================================================ drawn or plain
@@ -223,13 +223,16 @@ public final class Menu implements Listener {
             GameMode m = playable(ids[i]);
             h.cardGame[i] = m == null ? null : m.id();
             item[i] = m == null ? comingSoon(ids[i]) : icon(m, p);
-            glass[i] = h.drawn ? blank(item[i]) : filler(m == null ? DARK : colourOf(m.id()));
+            glass[i] = h.drawn
+                    ? TipHook.restyle(blank(item[i]), p)
+                    : cardPane(m == null ? DARK : colourOf(m.id()), item[i]);
         }
         ItemStack close = Items.named(Material.BARRIER, Msg.item("menu.close.name"), Msg.lore("menu.close.lore"));
+        ItemStack closeSlot = h.drawn ? TipHook.restyle(blank(close), p) : close;
         ItemStack nothing = h.drawn ? null : filler(DARK);
         for (int s = 0; s < SIZE; s++) {
             int c = cardOf(s);
-            if (c == -2) inv.setItem(s, h.drawn ? blank(close) : close);
+            if (c == -2) inv.setItem(s, closeSlot);
             else if (c < 0) inv.setItem(s, nothing);
             else if (h.drawn) inv.setItem(s, glass[c]);
             else inv.setItem(s, s == ITEM_SLOT[c] ? item[c] : glass[c]);
@@ -269,8 +272,21 @@ public final class Menu implements Listener {
         return it;
     }
 
-    private static ItemStack filler(String colour) {
-        Material glass = switch (colour) {
+    private static ItemStack cardPane(String colour, ItemStack src) {
+        ItemStack it = new ItemStack(glassOf(colour));
+        ItemMeta from = src.getItemMeta();
+        ItemMeta meta = it.getItemMeta();
+        if (meta != null && from != null) {
+            if (from.hasDisplayName()) meta.displayName(from.displayName());
+            if (from.hasLore()) meta.lore(from.lore());
+            meta.addItemFlags(ItemFlag.values());
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    private static Material glassOf(String colour) {
+        return switch (colour) {
             case "red" -> Material.RED_STAINED_GLASS_PANE;
             case "blue" -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
             case "gold" -> Material.YELLOW_STAINED_GLASS_PANE;
@@ -279,7 +295,10 @@ public final class Menu implements Listener {
             case "orange" -> Material.ORANGE_STAINED_GLASS_PANE;
             default -> Material.GRAY_STAINED_GLASS_PANE;
         };
-        ItemStack it = Items.named(glass, Msg.item("menu.filler"), List.of());
+    }
+
+    private static ItemStack filler(String colour) {
+        ItemStack it = Items.named(glassOf(colour), Msg.item("menu.filler"), List.of());
         ItemMeta meta = it.getItemMeta();
         meta.setHideTooltip(true);
         it.setItemMeta(meta);
@@ -333,7 +352,10 @@ public final class Menu implements Listener {
         }
         if (card < 0) return; // column 4: under both cards, does nothing
         String id = h.cardGame[card];
-        if (id == null) return; // Coming Soon
+        if (id == null) { // Coming Soon
+            Sfx.locked(p);
+            return;
+        }
         if (!p.hasPermission(XmasCommand.PERM_PLAY)) { // every way into the menu (/xmas, the Santa NPC) ends here
             h.done = true;
             p.closeInventory();

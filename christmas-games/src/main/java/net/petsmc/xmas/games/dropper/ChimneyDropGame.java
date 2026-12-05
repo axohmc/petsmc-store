@@ -6,11 +6,14 @@ import net.petsmc.xmas.build.Blueprint;
 import net.petsmc.xmas.core.BaseGame;
 import net.petsmc.xmas.core.Fx;
 import net.petsmc.xmas.core.GameBar;
+import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
+import net.petsmc.xmas.core.SidebarInfo;
 import net.petsmc.xmas.core.Stats;
+import net.petsmc.xmas.core.TipHook;
 import net.petsmc.xmas.games.dropper.DropperLevels.Level;
 import net.petsmc.xmas.games.dropper.DropperLevels.Stage;
 import org.bukkit.Bukkit;
@@ -25,10 +28,21 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
@@ -67,11 +81,14 @@ import java.util.UUID;
 public final class ChimneyDropGame extends BaseGame {
 
     /** Bump whenever the map code changes: the map rebuilds on next boot. */
-    static final int MAP_VERSION = 7;
+    static final int MAP_VERSION = 9;
     /** Versioned run-time leaderboard field (leaves legacy pre-v5 best-ms untouched). */
     static final String BEST_MS_V5 = "best-ms-v5";
     /** Number of maps played per standard run (2 easy, 2 medium, 1 hard). */
     static final int RUN_MAPS = 5;
+
+    private static final String TAG_CHECKPOINT = "dropper-cp";
+    private static final String TAG_RESTART = "dropper-restart";
 
     private enum Phase { LEDGE, FALLING, LANDED, FINISHED }
 
@@ -238,10 +255,10 @@ public final class ChimneyDropGame extends BaseGame {
                 Component text = signText(lv, st);
                 TextDisplay sign = spawn(st.signAt(world), TextDisplay.class, td -> {
                     td.text(text);
-                    td.setBillboard(Display.Billboard.CENTER);
+                    td.setBillboard(Display.Billboard.VERTICAL);
                     td.setShadowed(true);
                     td.setAlignment(TextDisplay.TextAlignment.CENTER);
-                    td.setBackgroundColor(Color.fromARGB(120, 18, 22, 30));
+                    td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
                     td.setLineWidth(250);
                     td.setViewRange(1.5f);
                 });
@@ -398,11 +415,12 @@ public final class ChimneyDropGame extends BaseGame {
         r.mapPos = 0;
         r.stagePos = 0;
         r.cooldown = 5;
-        r.bar = new GameBar(Msg.component("dropper.bar-ready"), BossBar.Color.RED);
+        r.bar = new GameBar(Msg.component("dropper.bar-ready"), BossBar.Color.PINK);
         try {
             runs.put(p.getUniqueId(), r);
             r.bar.show(p);
             if (cfgBool("hide-others", true)) isolate(p);
+            giveKit(p);
             stats().addPlay(p, id());
             Msg.title(p, "dropper.welcome-title", "dropper.welcome-subtitle", 10, 50, 15,
                     "level", "1", "levels", String.valueOf(seq.size()),
@@ -448,6 +466,95 @@ public final class ChimneyDropGame extends BaseGame {
     @EventHandler(ignoreCancelled = true)
     public void onToggleFlight(PlayerToggleFlightEvent e) {
         if (e.isFlying() && isPlaying(e.getPlayer())) e.setCancelled(true);
+    }
+
+    private void giveKit(Player p) {
+        // Unified minigame hotbar: 0 Checkpoint, 1 Restart, 7 Leave Game, 8 Backpack.
+        ItemStack cpItem = TipHook.restyle(Items.tag(Items.checkpointButton("dropper.item-cp-name", "dropper.item-cp-lore"), TAG_CHECKPOINT), p);
+        ItemStack rsItem = TipHook.restyle(Items.tag(Items.resetButton("dropper.item-restart-name", "dropper.item-restart-lore"), TAG_RESTART), p);
+        p.getInventory().setItem(0, cpItem);
+        p.getInventory().setItem(1, rsItem);
+        Items.giveLeaveItem(p);
+        p.getInventory().setHeldItemSlot(0);
+    }
+
+    private static boolean isDropperButton(ItemStack it) {
+        String tag = Items.tagOf(it);
+        return TAG_CHECKPOINT.equals(tag) || TAG_RESTART.equals(tag);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onItemUse(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (!isDropperButton(e.getItem())) return;
+        e.setCancelled(true);
+        e.setUseItemInHand(Event.Result.DENY);
+        e.setUseInteractedBlock(Event.Result.DENY);
+        Player p = e.getPlayer();
+        Run r = runs.get(p.getUniqueId());
+        if (r == null || r.phase == Phase.FINISHED || p.getWorld() != world) return;
+        String tag = Items.tagOf(e.getItem());
+        if (TAG_CHECKPOINT.equals(tag)) {
+            if (r.pending != null) { r.pending.cancel(); r.pending = null; }
+            r.phase = Phase.LEDGE;
+            r.cooldown = 5;
+            r.stageDropMs = -1;
+            toBoard(p, r.currentStage());
+            Sfx.play(p, Sound.ENTITY_ENDERMAN_TELEPORT, 0.5f, 1.5f);
+            Msg.actionBar(p, "dropper.reset-cp");
+        } else if (TAG_RESTART.equals(tag)) {
+            if (r.pending != null) { r.pending.cancel(); r.pending = null; }
+            r.sequence = pickRunSequence();
+            r.mapPos = 0;
+            r.stagePos = 0;
+            r.fails = 0;
+            r.unranked = false;
+            r.startMs = -1;
+            r.endMs = -1;
+            r.mapStartMs = -1;
+            r.stageDropMs = -1;
+            r.phase = Phase.LEDGE;
+            r.cooldown = 5;
+            r.bar.colour(BossBar.Color.PINK);
+            toBoard(p, r.currentStage());
+            updateBar(r);
+            Sfx.play(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
+            Msg.actionBar(p, "dropper.restarted");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInvClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !runs.containsKey(p.getUniqueId())) return;
+        boolean hit = isDropperButton(e.getCurrentItem()) || isDropperButton(e.getCursor());
+        if (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0) {
+            hit |= isDropperButton(p.getInventory().getItem(e.getHotbarButton()));
+        }
+        if (e.getClick() == ClickType.SWAP_OFFHAND) hit |= isDropperButton(p.getInventory().getItemInOffHand());
+        if (hit) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInvDrag(InventoryDragEvent e) {
+        if (e.getWhoClicked() instanceof Player p && runs.containsKey(p.getUniqueId()) && isDropperButton(e.getOldCursor())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDrop(PlayerDropItemEvent e) {
+        if (runs.containsKey(e.getPlayer().getUniqueId()) && isDropperButton(e.getItemDrop().getItemStack())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onSwapHands(PlayerSwapHandItemsEvent e) {
+        if (runs.containsKey(e.getPlayer().getUniqueId())
+                && (isDropperButton(e.getMainHandItem()) || isDropperButton(e.getOffHandItem()))) {
+            e.setCancelled(true);
+        }
     }
 
     // =====================================================================================
@@ -674,11 +781,12 @@ public final class ChimneyDropGame extends BaseGame {
 
         // Completed all stages of this map — record per-map best time & pay scaling Candy Canes if ranked
         long mapMs = now - r.mapStartMs;
+        int awarded = 0;
         if (!r.unranked) {
             int levelNum = r.mapPos + 1;
             int candy = Rewards.dropperLevelCandyCanes(levelNum);
             if (candy > 0) {
-                Rewards.giveDailyCandyCanes(p, id(), "level-" + levelNum, candy,
+                awarded = Rewards.giveDailyCandyCanes(p, id(), "level-" + levelNum, candy,
                         "Chimney Drop Level " + levelNum + " (" + levelName(lv) + ")");
             }
             if (mapMs > 0) {
@@ -690,13 +798,16 @@ public final class ChimneyDropGame extends BaseGame {
         }
 
         if (r.mapPos >= r.sequence.size() - 1) {
-            finish(p, r, totalMs);
+            finish(p, r, totalMs, awarded);
             return;
         }
 
         Sfx.success(p);
         Level nextMap = r.sequence.get(r.mapPos + 1);
-        Msg.title(p, "dropper.level-title", "dropper.level-subtitle", 4, 30, 10,
+        Msg.title(p,
+                awarded > 0 ? "dropper.level-canes-title" : "dropper.level-title",
+                "dropper.level-subtitle", 4, 30, 10,
+                "canes", Msg.comma(awarded),
                 "level", String.valueOf(r.mapPos + 2),
                 "levels", String.valueOf(r.sequence.size()),
                 "stage", "1",
@@ -728,7 +839,7 @@ public final class ChimneyDropGame extends BaseGame {
         Sfx.play(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.4f);
     }
 
-    private void finish(Player p, Run r, long ms) {
+    private void finish(Player p, Run r, long ms, int awarded) {
         r.phase = Phase.FINISHED;
         r.phaseTick = ticks;
         r.endMs = r.startMs + ms;
@@ -747,15 +858,16 @@ public final class ChimneyDropGame extends BaseGame {
         p.setFallDistance(0f);
         p.setRemainingAir(p.getMaximumAir());
         p.teleport(DropperLevels.finishSpot(world));
-        r.bar.colour(BossBar.Color.GREEN);
         updateBar(r);
         fireworks(p);
 
         String time = Msg.timeExact(ms), fails = Msg.num(r.fails);
         log().info("Chimney Drop: " + p.getName() + " finished " + r.sequence.size() + " maps in " + time
                 + " with " + r.fails + " fails" + (r.unranked ? " (unranked)" : pb ? " (personal best)" : ""));
-        Msg.title(p, "dropper.win-title", pb ? "dropper.win-best-subtitle" : "dropper.win-subtitle", 5, 70, 20,
-                "time", time, "fails", fails);
+        Msg.title(p,
+                awarded > 0 ? "dropper.win-canes-title" : "dropper.win-title",
+                pb ? "dropper.win-best-subtitle" : "dropper.win-subtitle", 5, 70, 20,
+                "canes", Msg.comma(awarded), "time", time, "fails", fails);
         Msg.send(p, "dropper.finished", "time", time, "fails", fails, "levels", String.valueOf(r.sequence.size()));
         if (r.unranked) {
             Msg.send(p, "dropper.unranked-finish");
@@ -766,7 +878,7 @@ public final class ChimneyDropGame extends BaseGame {
         } else {
             Msg.send(p, "dropper.your-best", "best", Msg.timeExact(old));
         }
-        p.sendActionBar(Msg.component("dropper.action-finished", "time", time));
+        Msg.actionBar(p, "dropper.action-finished", "time", time);
         int delay = finishDelay();
         Msg.send(p, "dropper.going-home", "seconds", String.valueOf(delay / 20));
         UUID u = p.getUniqueId();
@@ -822,8 +934,21 @@ public final class ChimneyDropGame extends BaseGame {
     protected List<Component> statusLines(Player viewer) {
         if (isBuilding()) return List.of(Msg.item("menu.status-building"));
         if (!isReady()) return List.of(Msg.item("menu.status-closed"));
-        return List.of(Msg.item("dropper.menu-status", "count", String.valueOf(playerCount()),
-                "levels", String.valueOf(RUN_MAPS)));
+        return List.of(Msg.item("menu.status-playing", "count", String.valueOf(playerCount())));
+    }
+
+    @Override
+    public SidebarInfo sidebarInfo(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        long best = bestTime(p.getUniqueId());
+        String bestStr = best < 0 ? "None yet" : Msg.timeExact(best);
+        if (r == null) return new SidebarInfo("Ready", "Fails", "&#FF44440", "Best", bestStr, "Ready");
+        Level lv = r.currentLevel();
+        String status = r.phase == Phase.FINISHED ? "Finished"
+                : "Map " + (r.mapPos + 1) + "/" + r.sequence.size() + " (" + (r.stagePos + 1) + "/" + lv.stageCount() + ")";
+        String timeStr = r.startMs < 0 ? "Ready"
+                : Msg.time((r.endMs >= 0 ? r.endMs : System.currentTimeMillis()) - r.startMs);
+        return new SidebarInfo(status, "Fails", "&#FF4444" + Msg.num(r.fails), "Best", bestStr, timeStr);
     }
 
     @Override

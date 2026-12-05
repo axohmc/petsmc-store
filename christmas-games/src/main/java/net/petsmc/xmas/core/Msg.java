@@ -30,7 +30,8 @@ import java.util.logging.Logger;
  * {@code Msg.send(p, "arena.joined", "player", p.getName(), "count", "3")} fills {@code <player>}
  * and {@code <count>}. {@code <prefix>} and {@code <game>} style tags in values are parsed too.
  * A key whose value is a list is joined with new lines (or returned per line by {@link #components}).
- * <p>Palette: red #E23C3C, green #3FBF5F, gold #F2C14E, ice #9ED8F5, white #FFFFFF, grey #7A8794.
+ * <p>PetsMC Gem Shop palette: pink #FF4DA9, gold #FFCC24, green #4DDC1E, red #FF4444, blue #19B8FF,
+ * purple #AD68F4, orange #FF9428, mint #22F5C8, white #FFFFFF, grey #AAAAAA, dark #555555.
  * Separator: » only. Numbers via {@link #num} ("1.2K"), times via {@link #time} ("1m 12s").
  */
 public final class Msg {
@@ -180,10 +181,10 @@ public final class Msg {
         title(p, titleKey, subKey, 5, 30, 10, kv);
     }
 
-    /** Action bar line. */
+    /** Action bar line, routed through PetsCore's ActionBar coordinator at EXCLUSIVE priority. */
     public static void actionBar(Player p, String key, String... kv) {
         if (p == null) return;
-        p.sendActionBar(component(key, kv));
+        CoreActionBar.send(p, component(key, kv));
     }
 
     private static Duration ticks(int t) {
@@ -191,6 +192,11 @@ public final class Msg {
     }
 
     // ---------------------------------------------------------------- formatting
+
+    /** 1000 → "1,000", 2500 → "2,500". */
+    public static String comma(long n) {
+        return String.format(Locale.US, "%,d", n);
+    }
 
     /** 950 → "950", 1234 → "1.2K", 1500000 → "1.5M". */
     public static String num(long n) {

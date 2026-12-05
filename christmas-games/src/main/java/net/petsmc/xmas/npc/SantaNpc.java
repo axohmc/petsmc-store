@@ -360,7 +360,7 @@ public final class SantaNpc implements Listener {
             t.text(text);
             t.setBillboard(Display.Billboard.CENTER);
             t.setShadowed(true);
-            t.setBackgroundColor(Color.fromARGB(110, 20, 24, 32));
+            t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setAlignment(TextDisplay.TextAlignment.CENTER);
             t.setViewRange(0.5f);
         });

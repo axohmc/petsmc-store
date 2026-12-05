@@ -11,7 +11,9 @@ import net.petsmc.xmas.core.LeaveReason;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
+import net.petsmc.xmas.core.SidebarInfo;
 import net.petsmc.xmas.core.Stats;
+import net.petsmc.xmas.core.TipHook;
 import net.petsmc.xmas.games.skate.IceSkateMap.Checkpoint;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -26,12 +28,23 @@ import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.boat.SpruceBoat;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDismountEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
@@ -68,6 +81,8 @@ public final class IceSkateGame extends BaseGame {
         long startMs = -1;     // -1 until player starts moving off the grid
         long endMs = -1;
         boolean finished;
+        boolean mounted;
+        boolean allowDismount;
         Boat boat;
         double lastX, lastZ;
         double speedBps;
@@ -136,9 +151,9 @@ public final class IceSkateGame extends BaseGame {
         Location at = new Location(world, start.x(), IceSkateMap.TRACK_Y + 5.8, start.z());
         startSign = spawn(at, TextDisplay.class, td -> {
             td.text(Msg.component("skate.sign"));
-            td.setBillboard(Display.Billboard.CENTER);
+            td.setBillboard(Display.Billboard.VERTICAL);
             td.setShadowed(true);
-            td.setBackgroundColor(Color.fromARGB(120, 14, 24, 42));
+            td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             td.setLineWidth(320);
         });
     }
@@ -160,7 +175,7 @@ public final class IceSkateGame extends BaseGame {
         Run r = new Run();
         r.lastX = start.getX();
         r.lastZ = start.getZ();
-        r.bar = new GameBar(Msg.component("skate.bar-ready", "laps", String.valueOf(totalLaps())), BossBar.Color.BLUE);
+        r.bar = new GameBar(Msg.component("skate.bar-ready", "laps", String.valueOf(totalLaps())), BossBar.Color.PINK);
         runs.put(p.getUniqueId(), r);
         r.bar.show(p);
 
@@ -216,14 +231,18 @@ public final class IceSkateGame extends BaseGame {
     }
 
     private void giveKit(Player p) {
-        ItemStack cpItem = Items.tag(Items.named(Material.BLUE_ICE, "skate.item-cp-name", "skate.item-cp-lore"), TAG_CHECKPOINT);
-        ItemStack rsItem = Items.tag(Items.named(Material.CLOCK, "skate.item-restart-name", "skate.item-restart-lore"), TAG_RESTART);
+        // Unified minigame hotbar: 0 Checkpoint, 1 Restart, 7 Leave Game, 8 Backpack.
+        ItemStack cpItem = TipHook.restyle(Items.tag(Items.checkpointButton("skate.item-cp-name", "skate.item-cp-lore"), TAG_CHECKPOINT), p);
+        ItemStack rsItem = TipHook.restyle(Items.tag(Items.resetButton("skate.item-restart-name", "skate.item-restart-lore"), TAG_RESTART), p);
         p.getInventory().setItem(0, cpItem);
         p.getInventory().setItem(1, rsItem);
+        Items.giveLeaveItem(p);
         p.getInventory().setHeldItemSlot(0);
     }
 
     private void removeBoat(Run r) {
+        r.allowDismount = true;
+        r.mounted = false;
         if (r.boat != null) {
             r.boat.eject();
             despawn(r.boat);
@@ -249,6 +268,8 @@ public final class IceSkateGame extends BaseGame {
             }
         }
         boat.addPassenger(p);
+        r.allowDismount = false;
+        r.mounted = true;
         r.lastX = loc.getX();
         r.lastZ = loc.getZ();
     }
@@ -257,23 +278,24 @@ public final class IceSkateGame extends BaseGame {
     // Hotbar Items & Boat Protection
     // =====================================================================================
 
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onItemUse(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) return;
-        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        Player p = e.getPlayer();
+    private static boolean isSkateButton(ItemStack it) {
+        String tag = Items.tagOf(it);
+        return TAG_CHECKPOINT.equals(tag) || TAG_RESTART.equals(tag);
+    }
+
+    private boolean handleButton(Player p, ItemStack item) {
         Run r = runs.get(p.getUniqueId());
-        if (r == null || r.finished || p.getWorld() != world) return;
-        String tag = Items.tagOf(e.getItem());
+        if (r == null || r.finished || p.getWorld() != world) return false;
+        String tag = Items.tagOf(item);
         if (TAG_CHECKPOINT.equals(tag)) {
-            e.setCancelled(true);
             Checkpoint cp = IceSkateMap.checkpoints().get(r.lastCp);
             Location to = (r.lastCp == 0 && r.startMs < 0) ? IceSkateMap.startLocation(world) : cp.spawn(world);
             mountAt(p, r, to);
             Sfx.play(p, Sound.ENTITY_ENDERMAN_TELEPORT, 0.5f, 1.5f);
             Msg.actionBar(p, "skate.reset-cp");
-        } else if (TAG_RESTART.equals(tag)) {
-            e.setCancelled(true);
+            return true;
+        }
+        if (TAG_RESTART.equals(tag)) {
             r.lap = 1;
             r.nextCp = 1;
             r.lastCp = 0;
@@ -282,6 +304,76 @@ public final class IceSkateGame extends BaseGame {
             mountAt(p, r, IceSkateMap.startLocation(world));
             Sfx.play(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
             Msg.actionBar(p, "skate.restarted");
+            return true;
+        }
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onItemUse(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (!isSkateButton(e.getItem())) return;
+        e.setCancelled(true);
+        e.setUseItemInHand(Event.Result.DENY);
+        e.setUseInteractedBlock(Event.Result.DENY);
+        handleButton(e.getPlayer(), e.getItem());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onEntityRightClick(PlayerInteractEntityEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        handleEntityClick(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onEntityAtRightClick(PlayerInteractAtEntityEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        handleEntityClick(e.getPlayer(), e);
+    }
+
+    private void handleEntityClick(Player p, org.bukkit.event.Cancellable e) {
+        if (p.getWorld() != world || !runs.containsKey(p.getUniqueId())) return;
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (isSkateButton(held)) {
+            e.setCancelled(true);
+            handleButton(p, held);
+        } else if (Items.isLeaveItem(held)) {
+            e.setCancelled(true);
+            plugin.games().leave(p, LeaveReason.ITEM);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInvClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !runs.containsKey(p.getUniqueId())) return;
+        boolean hit = isSkateButton(e.getCurrentItem()) || isSkateButton(e.getCursor());
+        if (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0) {
+            hit |= isSkateButton(p.getInventory().getItem(e.getHotbarButton()));
+        }
+        if (e.getClick() == ClickType.SWAP_OFFHAND) hit |= isSkateButton(p.getInventory().getItemInOffHand());
+        if (hit) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInvDrag(InventoryDragEvent e) {
+        if (e.getWhoClicked() instanceof Player p && runs.containsKey(p.getUniqueId()) && isSkateButton(e.getOldCursor())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDrop(PlayerDropItemEvent e) {
+        if (runs.containsKey(e.getPlayer().getUniqueId()) && isSkateButton(e.getItemDrop().getItemStack())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onSwapHands(PlayerSwapHandItemsEvent e) {
+        if (runs.containsKey(e.getPlayer().getUniqueId())
+                && (isSkateButton(e.getMainHandItem()) || isSkateButton(e.getOffHandItem()))) {
+            e.setCancelled(true);
         }
     }
 
@@ -293,6 +385,36 @@ public final class IceSkateGame extends BaseGame {
     @EventHandler(priority = EventPriority.LOW)
     public void onVehicleDestroy(VehicleDestroyEvent e) {
         if (e.getVehicle().getWorld() == world) e.setCancelled(true);
+    }
+
+    /** Racers stay locked in their Ice Sled until checkpoint reset, restart, or leaving the game. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVehicleExit(VehicleExitEvent e) {
+        if (!(e.getExited() instanceof Player p)) return;
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && !r.allowDismount && e.getVehicle().getWorld() == world) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** Companion dismount guard for Paper 26.2 + Bedrock sneak-dismount packets. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onEntityDismount(EntityDismountEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && !r.allowDismount && e.getDismounted().getWorld() == world) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** Prevents entering any vehicle other than the player's own Ice Sled. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVehicleEnter(VehicleEnterEvent e) {
+        if (!(e.getEntered() instanceof Player p)) return;
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && r.boat != null && !r.boat.equals(e.getVehicle()) && e.getVehicle().getWorld() == world) {
+            e.setCancelled(true);
+        }
     }
 
     // =====================================================================================
@@ -308,6 +430,20 @@ public final class IceSkateGame extends BaseGame {
         for (Player p : players()) {
             Run r = runs.get(p.getUniqueId());
             if (r == null || !p.isOnline() || p.getWorld() != world) continue;
+
+            // Enforce boat lock on every tick (guards against client/Bedrock dismount desyncs)
+            if (r.mounted && !r.allowDismount) {
+                if (r.boat == null || !r.boat.isValid() || r.boat.isDead()) {
+                    Location rejoin = p.getLocation();
+                    if (rejoin.getY() < IceSkateMap.TRACK_Y - 2) rejoin = cps.get(r.lastCp).spawn(world);
+                    mountAt(p, r, rejoin);
+                    continue;
+                }
+                if (p.getVehicle() != r.boat) {
+                    r.boat.addPassenger(p);
+                }
+            }
+
             if (r.finished) {
                 if (ticks % 4 == 0) updateBar(r, laps);
                 continue;
@@ -387,14 +523,18 @@ public final class IceSkateGame extends BaseGame {
             r.lastCp = 0;
             r.nextCp = 1;
             int lapCandy = Rewards.skateLapCandyCanes();
+            int awarded = 0;
             if (lapCandy > 0) {
-                Rewards.giveDailyCandyCanes(p, id(), "lap-" + doneLap, lapCandy, "Ice Skating Lap " + doneLap);
+                awarded = Rewards.giveDailyCandyCanes(p, id(), "lap-" + doneLap, lapCandy, "Ice Skating Lap " + doneLap);
             }
             Sfx.success(p);
             boolean finalLap = (r.lap == laps);
-            Msg.title(p,
-                    finalLap ? "skate.final-lap-title" : "skate.lap-title",
-                    "skate.lap-subtitle", 2, 26, 8,
+            String titleKey = awarded > 0
+                    ? "skate.lap-canes-title"
+                    : (finalLap ? "skate.final-lap-title" : "skate.lap-title");
+            String subKey = finalLap ? "skate.final-lap-subtitle" : "skate.lap-subtitle";
+            Msg.title(p, titleKey, subKey, 2, 26, 8,
+                    "canes", Msg.comma(awarded),
                     "lap", String.valueOf(r.lap),
                     "laps", String.valueOf(laps),
                     "time", Msg.timeExact(elapsed));
@@ -414,25 +554,29 @@ public final class IceSkateGame extends BaseGame {
         stats().addWin(p, id());
 
         // Candy Canes payouts: Finish bonus + PB bonus!
+        int awarded = 0;
         int finishCandy = Rewards.skateFinishCandyCanes();
         if (finishCandy > 0) {
-            Rewards.giveDailyCandyCanes(p, id(), "finish", finishCandy, "Ice Skating Finish");
+            awarded += Rewards.giveDailyCandyCanes(p, id(), "finish", finishCandy, "Ice Skating Finish");
         }
         if (pb) {
             int pbCandy = Rewards.skatePbCandyCanes();
             if (pbCandy > 0) {
-                Rewards.giveDailyCandyCanes(p, id(), "pb", pbCandy, "Ice Skating New Personal Best");
+                awarded += Rewards.giveDailyCandyCanes(p, id(), "pb", pbCandy, "Ice Skating New Personal Best");
             }
         }
         Rewards.give(id(), Rewards.COMPLETE, p);
 
-        r.bar.colour(BossBar.Color.GREEN);
         updateBar(r, laps);
         celebrateSolo(p);
 
         String time = Msg.timeExact(ms);
+        Msg.actionBar(p, "skate.action-finished", "time", time);
         log().info("Ice Skating: " + p.getName() + " finished " + laps + " laps in " + time + (pb ? " (PB)" : ""));
-        Msg.title(p, "skate.win-title", pb ? "skate.win-best-subtitle" : "skate.win-subtitle", 5, 70, 20, "time", time);
+        Msg.title(p,
+                awarded > 0 ? "skate.win-canes-title" : "skate.win-title",
+                pb ? "skate.win-best-subtitle" : "skate.win-subtitle", 5, 70, 20,
+                "canes", Msg.comma(awarded), "time", time);
         Msg.send(p, "skate.finished", "laps", String.valueOf(laps), "time", time);
         if (pb && old >= 0) {
             Msg.send(p, "skate.new-best", "old", Msg.timeExact(old));
@@ -500,8 +644,21 @@ public final class IceSkateGame extends BaseGame {
     protected List<Component> statusLines(Player viewer) {
         if (isBuilding()) return List.of(Msg.item("menu.status-building"));
         if (!isReady()) return List.of(Msg.item("menu.status-closed"));
-        return List.of(Msg.item("skate.menu-status", "count", String.valueOf(playerCount()),
-                "laps", String.valueOf(totalLaps())));
+        return List.of(Msg.item("menu.status-playing", "count", String.valueOf(playerCount())));
+    }
+
+    @Override
+    public SidebarInfo sidebarInfo(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        int laps = totalLaps();
+        long best = bestTime(p.getUniqueId());
+        String bestStr = best < 0 ? "None yet" : Msg.timeExact(best);
+        if (r == null) return new SidebarInfo("Ready", "Speed", "&#FF94280.0 b/s", "Best", bestStr, "Ready");
+        String status = r.finished ? "Finished" : (r.startMs < 0 ? "Ready" : "Lap " + r.lap + "/" + laps);
+        String speed = "&#FF9428" + String.format(java.util.Locale.ROOT, "%.1f b/s", r.speedBps);
+        String timeStr = r.startMs < 0 ? "Ready"
+                : Msg.time((r.endMs >= 0 ? r.endMs : System.currentTimeMillis()) - r.startMs);
+        return new SidebarInfo(status, "Speed", speed, "Best", bestStr, timeStr);
     }
 
     @Override

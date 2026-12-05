@@ -226,12 +226,16 @@ public abstract class ArenaGame extends BaseGame {
         return roundSize >= 2 && (state == ArenaState.RUNNING || state == ArenaState.ENDING) && isAlive(p);
     }
 
-    /** Awards 50-100 Candy Canes to a killer for eliminating an opponent in this arena. */
+    /** Awards 50-100 Candy Canes to a killer for eliminating an opponent in this arena, with on-screen popup. */
     protected void awardKillCandyCanes(Player killer, Player victim, int killCount) {
         if (killer == null || !killer.isOnline() || victim == null || killer.equals(victim)) return;
         int amount = Rewards.arenaKillCandyCanes(killCount);
         if (amount > 0) {
-            Rewards.giveCandyCanes(killer, amount, "Eliminated " + victim.getName());
+            int awarded = Rewards.giveCandyCanes(killer, amount, "Eliminated " + victim.getName());
+            if (awarded > 0) {
+                Msg.title(killer, akey("kill-canes-title"), akey("kill-canes-subtitle"), 2, 22, 6,
+                        "canes", Msg.comma(awarded), "player", victim.getName());
+            }
         }
     }
 
@@ -255,7 +259,7 @@ public abstract class ArenaGame extends BaseGame {
 
     @Override
     void coreEnable() {
-        bar = new GameBar(Component.empty(), BossBar.Color.WHITE);
+        bar = new GameBar(Component.empty(), BossBar.Color.PINK);
         every(1, this::tickArena);
     }
 
@@ -316,6 +320,8 @@ public abstract class ArenaGame extends BaseGame {
         }
         if (!prepare(p, l)) return false;
         lobby.add(p.getUniqueId());
+        Items.giveLeaveItem(p);
+        p.getInventory().setHeldItemSlot(0);
         HotbarHook.allowBackpack(p);
         bar.show(p);
         try {
@@ -388,9 +394,11 @@ public abstract class ArenaGame extends BaseGame {
                 return;
             }
             if (s <= 5) {
+                String sc = countdownColour(s);
+                String num = countdownTitle(s);
                 for (Player p : lobbyPlayers()) {
                     Msg.title(p, akey("countdown-title"), akey("countdown-subtitle"), 0, 22, 4,
-                            "seconds", String.valueOf(s), "game", name());
+                            "seconds", String.valueOf(s), "colour", sc, "num", num, "game", name());
                     Sfx.countdown(p, s);
                 }
             } else if (s % 10 == 0) {
@@ -449,6 +457,8 @@ public abstract class ArenaGame extends BaseGame {
             } catch (Throwable t) {
                 log().warning(id() + " prepareKit threw: " + t);
             }
+            Items.giveLeaveItem(p);
+            if (p.getInventory().getHeldItemSlot() == Items.LEAVE_SLOT) p.getInventory().setHeldItemSlot(0);
             if (roundSize >= 2) HotbarHook.hideBackpack(p);
             else HotbarHook.allowBackpack(p);
             stats().addPlay(p, id());
@@ -465,9 +475,11 @@ public abstract class ArenaGame extends BaseGame {
             doGo();
         } else {
             goCountdown = Timers.countdown(g, s -> {
+                String sc = countdownColour(s);
+                String num = countdownTitle(s);
                 for (Player p : participants()) {
                     Msg.title(p, akey("get-ready-title"), akey("get-ready-subtitle"), 0, 22, 4,
-                            "seconds", String.valueOf(s), "game", name());
+                            "seconds", String.valueOf(s), "colour", sc, "num", num, "game", name());
                     Sfx.countdown(p, s);
                 }
             }, () -> {
@@ -603,7 +615,11 @@ public abstract class ArenaGame extends BaseGame {
         for (Player p : participants()) HotbarHook.allowBackpack(p);
         String time = Msg.time(dur);
         if (winner != null) {
-            Msg.title(winner, akey("win-title"), akey("win-subtitle"), 10, 80, 20, "player", winner.getName(), "time", time);
+            int winCanes = Rewards.giveCandyCanes(winner, Rewards.arenaWinCandyCanes(roundSize), Msg.plain(name()) + " Win");
+            Msg.title(winner,
+                    winCanes > 0 ? akey("win-canes-title") : akey("win-title"),
+                    akey("win-subtitle"), 10, 80, 20,
+                    "canes", Msg.comma(winCanes), "player", winner.getName(), "time", time);
             // the round's players only: people queued in the lobby were not in it (they get the chat line)
             List<Player> round = new ArrayList<>(participants());
             for (Player sp : spectators()) if (!round.contains(sp)) round.add(sp);
@@ -615,7 +631,6 @@ public abstract class ArenaGame extends BaseGame {
             Fx.celebrate(winner.getLocation(), 12, 5);
             Msg.broadcast(players(), akey("win"), "player", winner.getName(), "game", name(), "time", time);
             stats().addWin(winner, id());
-            Rewards.giveCandyCanes(winner, Rewards.arenaWinCandyCanes(roundSize), Msg.plain(name()) + " Win");
             Rewards.give(id(), Rewards.WIN, winner);
             givePlay(winner);
         } else if (roundSize == 1) {
@@ -770,40 +785,74 @@ public abstract class ArenaGame extends BaseGame {
     }
 
     // =====================================================================================
-    // Boss bar
+    // Boss bar (always BossBar.Color.PINK so PetsMC's custom UI pack bar skin renders)
     // =====================================================================================
+
+    /** PetsMC 3-2-1 countdown ramp: 3 red, 2 orange, 1 gold, 4+ white (STYLE_BIBLE). */
+    public static String countdownColour(int seconds) {
+        return switch (seconds) {
+            case 3 -> "#FF4444";
+            case 2 -> "#FF9428";
+            case 1 -> "#FFCC24";
+            default -> "#FFFFFF";
+        };
+    }
+
+    /** MiniMessage countdown number coloured with {@link #countdownColour(int)} and bolded. */
+    public static String countdownTitle(int seconds) {
+        String c = countdownColour(seconds);
+        return "<" + c + "><bold>" + seconds + "</bold></" + c + ">";
+    }
+
+    /** Override in arena subclasses to supply game-specific live detail (Double Jumps, Snowballs) during active play. */
+    protected String[] activeSidebarDetail(Player p) {
+        return new String[]{"Alive", "&f" + alive.size() + "&7/" + Math.max(1, roundSize)};
+    }
+
+    @Override
+    public SidebarInfo sidebarInfo(Player p) {
+        String wins = Msg.num(stats().get(p.getUniqueId(), id(), Stats.WINS));
+        String status = switch (state) {
+            case WAITING -> "Waiting " + lobby.size() + "/" + minPlayers();
+            case COUNTDOWN -> "Starts in " + (lobbyCountdown == null ? 0 : lobbyCountdown.remaining()) + "s";
+            case RUNNING -> isSpectator(p) ? "Spectating" : (go ? alive.size() + " Alive" : "Get Ready");
+            case ENDING -> "Round Over";
+            case RESETTING -> "Resetting";
+        };
+        String detailLabel;
+        String detailValue;
+        if (state == ArenaState.RUNNING && isAlive(p)) {
+            String[] d = activeSidebarDetail(p);
+            detailLabel = d[0];
+            detailValue = d[1];
+        } else {
+            detailLabel = "Players";
+            detailValue = "&f" + (state.inRound() ? alive.size() : lobby.size()) + "&7/" + maxPlayers();
+        }
+        String timeStr = (state == ArenaState.RUNNING && go) ? Msg.time(elapsedMs()) : "Waiting";
+        return new SidebarInfo(status, detailLabel, detailValue, "Wins", wins, timeStr);
+    }
 
     private void updateBar() {
         if (bar == null) return;
         String n = String.valueOf(lobby.size());
+        String upper = Msg.plain(name()).toUpperCase(java.util.Locale.ROOT);
+        bar.colour(BossBar.Color.PINK);
         switch (state) {
-            case WAITING -> {
-                bar.colour(BossBar.Color.WHITE);
-                bar.set(Msg.component(akey("bar-waiting"), "game", name(), "count", n, "min",
-                        String.valueOf(minPlayers()), "max", String.valueOf(maxPlayers())),
-                        Math.min(1f, lobby.size() / (float) minPlayers()));
-            }
+            case WAITING -> bar.set(Msg.component(akey("bar-waiting"), "game", name(), "game_upper", upper, "count", n,
+                    "min", String.valueOf(minPlayers()), "max", String.valueOf(maxPlayers())),
+                    Math.min(1f, lobby.size() / (float) minPlayers()));
             case COUNTDOWN -> {
                 int rem = lobbyCountdown == null ? 0 : lobbyCountdown.remaining();
                 int tot = lobbyCountdown == null ? 1 : Math.max(1, lobbyCountdown.total());
-                bar.colour(BossBar.Color.YELLOW);
-                bar.set(Msg.component(akey("bar-countdown"), "game", name(), "seconds", String.valueOf(rem),
-                        "count", n, "max", String.valueOf(maxPlayers())), rem / (float) tot);
+                bar.set(Msg.component(akey("bar-countdown"), "game", name(), "game_upper", upper, "seconds",
+                        String.valueOf(rem), "count", n, "max", String.valueOf(maxPlayers())), rem / (float) tot);
             }
-            case RUNNING -> {
-                bar.colour(BossBar.Color.RED);
-                bar.set(Msg.component(akey(go ? "bar-running" : "bar-starting"), "game", name(),
-                        "alive", String.valueOf(alive.size()), "time", Msg.time(elapsedMs()), "queued", n),
-                        roundSize <= 0 ? 1f : alive.size() / (float) roundSize);
-            }
-            case ENDING -> {
-                bar.colour(BossBar.Color.YELLOW);
-                bar.set(Msg.component(akey("bar-ending"), "game", name(), "queued", n), 1f);
-            }
-            case RESETTING -> {
-                bar.colour(BossBar.Color.WHITE);
-                bar.set(Msg.component(akey("bar-resetting"), "game", name(), "queued", n), 1f);
-            }
+            case RUNNING -> bar.set(Msg.component(akey(go ? "bar-running" : "bar-starting"), "game", name(),
+                    "game_upper", upper, "alive", String.valueOf(alive.size()), "time", Msg.time(elapsedMs()),
+                    "queued", n), roundSize <= 0 ? 1f : alive.size() / (float) roundSize);
+            case ENDING -> bar.set(Msg.component(akey("bar-ending"), "game", name(), "game_upper", upper, "queued", n), 1f);
+            case RESETTING -> bar.set(Msg.component(akey("bar-resetting"), "game", name(), "game_upper", upper, "queued", n), 1f);
         }
     }
 }

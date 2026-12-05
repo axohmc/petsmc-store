@@ -10,6 +10,7 @@ import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Sfx;
+import net.petsmc.xmas.core.TipHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -30,8 +31,12 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -71,6 +76,7 @@ public final class SpleefGame extends ArenaGame {
 
     /** Nothing to land on beyond this horizontal radius below the balcony. */
     private static final double ARENA_R = SpleefMap.ARENA_R;
+    private static final String SHOVEL_TAG = "spleef-shovel";
     /** Ticks a player may rest on a non-floor block before they are out. */
     private static final int PERCH_TICKS = 10;
     /** Seconds after the last ring has melted before anyone still standing is out (safety net). */
@@ -162,9 +168,9 @@ public final class SpleefGame extends ArenaGame {
         Location at = new Location(world, SpleefMap.CX + 0.5, SpleefMap.BALCONY_Y + 1.0, SpleefMap.CZ + 15.0);
         sign = spawn(at, TextDisplay.class, t -> {
             t.text(signText());
-            t.setBillboard(Display.Billboard.CENTER);
+            t.setBillboard(Display.Billboard.VERTICAL);
             t.setShadowed(true);
-            t.setBackgroundColor(Color.fromARGB(110, 10, 20, 40));
+            t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setLineWidth(400);
             t.setPersistent(false);
         });
@@ -259,10 +265,44 @@ public final class SpleefGame extends ArenaGame {
         tool.addRule(floorMaterials, 1000f, true);
         m.setTool(tool);
         shovel.setItemMeta(m);
-        p.getInventory().setItem(0, shovel);
+        p.getInventory().setItem(0, TipHook.restyle(Items.tag(shovel, SHOVEL_TAG), p));
         p.getInventory().setHeldItemSlot(0);
         int start = Math.max(0, Math.min(cap(), cfgInt("start-snowballs", 0)));
         giveSnowballs(p, start);
+    }
+
+    private static boolean isShovel(ItemStack it) {
+        return it != null && SHOVEL_TAG.equals(Items.tagOf(it));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onShovelInvClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !isPlaying(p)) return;
+        boolean hit = isShovel(e.getCurrentItem()) || isShovel(e.getCursor());
+        if (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0) {
+            hit |= isShovel(p.getInventory().getItem(e.getHotbarButton()));
+        }
+        if (e.getClick() == ClickType.SWAP_OFFHAND) hit |= isShovel(p.getInventory().getItemInOffHand());
+        if (hit) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onShovelInvDrag(InventoryDragEvent e) {
+        if (e.getWhoClicked() instanceof Player p && isPlaying(p) && isShovel(e.getOldCursor())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onShovelSwap(PlayerSwapHandItemsEvent e) {
+        if (isPlaying(e.getPlayer()) && (isShovel(e.getMainHandItem()) || isShovel(e.getOffHandItem()))) {
+            e.setCancelled(true);
+        }
+    }
+
+    @Override
+    protected String[] activeSidebarDetail(Player p) {
+        return new String[]{"Snowballs", "&f" + snowballCount(p) + "&7/" + cap()};
     }
 
     @Override
@@ -605,12 +645,38 @@ public final class SpleefGame extends ArenaGame {
         return it;
     }
 
-    /** Gives n snowballs in stacks of up to 16 (a snowball stack can't hold more). */
+    /** Gives n snowballs in stacks of up to 16, keeping Leave (slot 7) and Backpack (slot 8) untouched. */
     private void giveSnowballs(Player p, int n) {
+        var inv = p.getInventory();
         while (n > 0) {
             int k = Math.min(16, n);
-            p.getInventory().addItem(snowballs(k));
-            n -= k;
+            ItemStack sample = snowballs(1);
+            int placed = 0;
+            // First stack into existing snowball slots (1..6, then storage 9..35)
+            for (int slot = 1; slot < 36 && k > 0; slot++) {
+                if (slot == Items.LEAVE_SLOT || slot == 8) continue;
+                ItemStack cur = inv.getItem(slot);
+                if (cur != null && cur.getType() == Material.SNOWBALL && cur.getAmount() < 16) {
+                    int add = Math.min(k, 16 - cur.getAmount());
+                    cur.setAmount(cur.getAmount() + add);
+                    k -= add;
+                    placed += add;
+                }
+            }
+            // Then place remaining in the first empty gameplay slot (1..6, then 9..35)
+            for (int slot = 1; slot < 36 && k > 0; slot++) {
+                if (slot == Items.LEAVE_SLOT || slot == 8) continue;
+                ItemStack cur = inv.getItem(slot);
+                if (cur == null || cur.getType().isAir()) {
+                    ItemStack stack = sample.clone();
+                    stack.setAmount(k);
+                    inv.setItem(slot, stack);
+                    placed += k;
+                    k = 0;
+                }
+            }
+            if (placed == 0) break;
+            n -= placed;
         }
     }
 

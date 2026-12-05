@@ -13,6 +13,7 @@ import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Sfx;
 import net.petsmc.xmas.core.Stats;
+import net.petsmc.xmas.core.TipHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Color;
@@ -146,7 +147,7 @@ public final class SantaSneakGame extends BaseGame {
     private final class Run {
         final Inst inst;
         final UUID uid;
-        final GameBar bar = new GameBar(Component.empty(), BossBar.Color.GREEN);
+        final GameBar bar = new GameBar(Component.empty(), BossBar.Color.PINK);
         final boolean[] delivered = new boolean[SneakVillage.HOUSES.size()];
         final List<Watcher> watchers = new ArrayList<>();
         int lives, maxLives, done, warned, labelHouse = -2;
@@ -466,11 +467,11 @@ public final class SantaSneakGame extends BaseGame {
                     Msg.item(key("items.present-name"), "family", fams.get(i), "num", String.valueOf(i + 1)),
                     Msg.lore(key("items.present-lore"), "family", fams.get(i), "num", String.valueOf(i + 1),
                             "total", String.valueOf(total)));
-            p.getInventory().setItem(i, Items.tag(modelled(it, PRESENT_MODELS[i % PRESENT_MODELS.length]), TAG_PRESENT + i));
+            p.getInventory().setItem(i, TipHook.restyle(Items.tag(modelled(it, PRESENT_MODELS[i % PRESENT_MODELS.length]), TAG_PRESENT + i), p));
         }
         ItemStack map = Items.named(Material.PAPER, Msg.item(key("items.map-name")), Msg.lore(key("items.map-lore")));
-        p.getInventory().setItem(7, Items.tag(modelled(map, "map"), TAG_MAP));
-        p.getInventory().setHeldItemSlot(7);
+        p.getInventory().setItem(6, TipHook.restyle(Items.tag(modelled(map, "map"), TAG_MAP), p));
+        p.getInventory().setHeldItemSlot(6);
     }
 
     /** Ends a run: watchers gone, houses back to undelivered, chunk tickets released, slot freed. */
@@ -547,7 +548,7 @@ public final class SantaSneakGame extends BaseGame {
             t.text(text);
             t.setBillboard(billboard);
             t.setAlignment(TextDisplay.TextAlignment.CENTER);
-            t.setBackgroundColor(Color.fromARGB(150, 20, 16, 28));
+            t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
             t.setLineWidth(lineWidth);
             t.setViewRange(viewRange);
@@ -824,14 +825,13 @@ public final class SantaSneakGame extends BaseGame {
     private void updateBar(Run r) {
         long left = r.ended ? 0 : Math.max(0, timeLeft(r));
         float prog = Math.max(0f, Math.min(1f, (float) left / Math.max(1f, r.limitMs)));
+        r.bar.colour(BossBar.Color.PINK);
         if (r.ended) {
             r.bar.set(Msg.component(key(r.won ? "bar-won" : "bar-over")), r.done / (float) SneakVillage.HOUSES.size());
-            r.bar.colour(BossBar.Color.YELLOW);
             return;
         }
         r.bar.set(Msg.component(key("bar"), "done", String.valueOf(r.done), "total",
                 String.valueOf(SneakVillage.HOUSES.size()), "time", Msg.time(left)), prog);
-        r.bar.colour(prog > 0.5f ? BossBar.Color.GREEN : prog > 0.2f ? BossBar.Color.YELLOW : BossBar.Color.RED);
     }
 
     private void particles(Run r, Player p) {

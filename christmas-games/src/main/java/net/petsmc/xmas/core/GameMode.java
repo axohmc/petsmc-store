@@ -47,6 +47,11 @@ public interface GameMode {
     /** Icon + lore for the /xmas menu (description, live status, your best). */
     ItemStack menuIcon(Player p);
 
+    /** Live status snapshot for the PetsMC TAB sidebar while this player is in this game. */
+    default SidebarInfo sidebarInfo(Player p) {
+        return SidebarInfo.EMPTY;
+    }
+
     /**
      * The short live line on this game's bar in the drawn /xmas menu ({@link MenuLine}: waiting, starting,
      * a best time...). Default: CLOSED while not ready, else SOLO.

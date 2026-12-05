@@ -21,8 +21,13 @@ import java.util.List;
  */
 public final class Items {
 
-    /** Hotbar slot of the Leave item (slot 9 = index 8). Do not put kit items there. */
-    public static final int LEAVE_SLOT = 8;
+    /** Hotbar slot of the Leave item (slot 8 = index 7, directly left of Backpack in slot 9 = index 8, consistent across every minigame and phase). */
+    public static final int LEAVE_SLOT = 7;
+
+    /** Custom item models from PetsMC-Items pack, identical to PetsParkour's hotbar buttons. */
+    public static final String MODEL_CHECKPOINT = "petsmc:parkour_checkpoint";
+    public static final String MODEL_LEAVE = "petsmc:leave_level";
+    public static final String MODEL_RESET = "petsmc:parkour_reset";
 
     private static NamespacedKey leaveKey;
     private static NamespacedKey tagKey;
@@ -37,31 +42,65 @@ public final class Items {
         gameKey = new NamespacedKey(p, "game_item");
     }
 
-    /** True for an item this plugin made for a game (kit items, the Leave bed): it only exists inside a game. */
+    /** True for an item this plugin made for a game (kit items, Leave button): it only exists inside a game. */
     public static boolean isGameItem(ItemStack it) {
         if (it == null || !it.hasItemMeta() || gameKey == null) return false;
         var pdc = it.getItemMeta().getPersistentDataContainer();
         return pdc.has(gameKey, PersistentDataType.BYTE) || pdc.has(leaveKey, PersistentDataType.BYTE);
     }
 
-    /** The red-bed "Leave Game" item (name/lore from messages: items.leave.*). */
+    /** Applies a PetsMC custom item-model key (e.g. {@code petsmc:parkour_checkpoint}) to an item. */
+    public static ItemStack withModel(ItemStack it, String itemModel) {
+        if (it == null || itemModel == null || itemModel.isBlank()) return it;
+        NamespacedKey key = NamespacedKey.fromString(itemModel);
+        if (key == null) return it;
+        ItemMeta m = it.getItemMeta();
+        if (m == null) return it;
+        m.setItemModel(key);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    /** The custom PetsMC "Leave Game" button (OAK_DOOR + petsmc:leave_level). */
     public static ItemStack leaveItem() {
-        ItemStack it = named(Material.RED_BED, Msg.item("items.leave.name"), Msg.lore("items.leave.lore"));
+        ItemStack it = withModel(
+                named(Material.OAK_DOOR, Msg.item("items.leave.name"), Msg.lore("items.leave.lore")),
+                MODEL_LEAVE);
         ItemMeta m = it.getItemMeta();
         m.getPersistentDataContainer().set(leaveKey, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(m);
         return it;
     }
 
-    /** True for the Leave item. */
+    /** The custom PetsMC "Leave Game" button restyled with GemTip for Java viewers (plain text for Bedrock). */
+    public static ItemStack leaveItem(Player viewer) {
+        return TipHook.restyle(leaveItem(), viewer);
+    }
+
+    /** Custom Parkour-style "Back to Checkpoint" button (blue flag model {@code petsmc:parkour_checkpoint}). */
+    public static ItemStack checkpointButton(String nameKey, String loreKey) {
+        return withModel(named(Material.LIGHT_WEIGHTED_PRESSURE_PLATE, nameKey, loreKey), MODEL_CHECKPOINT);
+    }
+
+    /** Custom Parkour-style "Restart Run" button (purple turn-back arrow model {@code petsmc:parkour_reset}). */
+    public static ItemStack resetButton(String nameKey, String loreKey) {
+        return withModel(named(Material.HEAVY_WEIGHTED_PRESSURE_PLATE, nameKey, loreKey), MODEL_RESET);
+    }
+
+    /** True for the Leave item (checks PDC tag so custom door or legacy items are always recognized). */
     public static boolean isLeaveItem(ItemStack it) {
-        if (it == null || it.getType() != Material.RED_BED || !it.hasItemMeta()) return false;
+        if (it == null || !it.hasItemMeta() || leaveKey == null) return false;
         return it.getItemMeta().getPersistentDataContainer().has(leaveKey, PersistentDataType.BYTE);
     }
 
-    /** Puts the Leave item in hotbar slot 9. */
+    /** Puts the custom Leave button in the given hotbar slot (leaving slot 8 free for Backpack). */
+    public static void giveLeaveItem(Player p, int slot) {
+        p.getInventory().setItem(slot, leaveItem(p));
+    }
+
+    /** Puts the custom Leave button in {@link #LEAVE_SLOT} (slot 8 / index 7, left of Backpack in slot 9). */
     public static void giveLeaveItem(Player p) {
-        p.getInventory().setItem(LEAVE_SLOT, leaveItem());
+        giveLeaveItem(p, LEAVE_SLOT);
     }
 
     /** An item with a non-italic name and lore, attributes/enchants hidden, marked as a game item. */

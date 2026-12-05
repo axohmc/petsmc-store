@@ -50,12 +50,12 @@ final class TntRunMap {
 
     /** Lobby deck level (players stand on DECK + 1). */
     static final int DECK = 112;
-    static final int LOBBY_X1 = -13, LOBBY_X2 = 13, LOBBY_Z1 = -66, LOBBY_Z2 = -38;
+    static final int LOBBY_X1 = -17, LOBBY_X2 = 17, LOBBY_Z1 = -70, LOBBY_Z2 = -38;
 
     private static final long SEED = 0x7A7E2027L;
     private static final double FLAKE_ROT = -Math.PI / 2;
 
-    // ---------------------------------------------------------------- palette (calm matte + alpine rock strata)
+    // ---------------------------------------------------------------- palette (rich mosaic + alpine cathedral)
 
     private static final BlockData SNOW = Palette.SNOW_BLOCK;
     private static final BlockData CALCITE = Palette.of(Material.CALCITE);
@@ -63,23 +63,44 @@ final class TntRunMap {
     private static final BlockData ANDESITE = Palette.of(Material.ANDESITE);
     private static final BlockData TUFF = Palette.of(Material.TUFF);
     private static final BlockData TUFF_BRICKS = Palette.of(Material.TUFF_BRICKS);
+    private static final BlockData CHISELED_TUFF = Palette.of(Material.CHISELED_TUFF_BRICKS);
     private static final BlockData DEEPSLATE = Palette.of(Material.DEEPSLATE);
     private static final BlockData DEEPSLATE_TILES = Palette.of(Material.DEEPSLATE_TILES);
     private static final BlockData DEEPSLATE_BRICKS = Palette.of(Material.DEEPSLATE_BRICKS);
+    private static final BlockData POLISHED_DEEPSLATE = Palette.of(Material.POLISHED_DEEPSLATE);
+    private static final BlockData CHISELED_DEEPSLATE = Palette.of(Material.CHISELED_DEEPSLATE);
     private static final BlockData SMOOTH_QUARTZ = Palette.of(Material.SMOOTH_QUARTZ);
+    private static final BlockData QUARTZ_BRICKS = Palette.of(Material.QUARTZ_BRICKS);
+    private static final BlockData CHISELED_QUARTZ = Palette.of(Material.CHISELED_QUARTZ_BLOCK);
+    private static final BlockData QUARTZ_PILLAR = Palette.axis("quartz_pillar", 'y');
     private static final BlockData WHITE_CONCRETE = Palette.WHITE;
     private static final BlockData LIGHT_BLUE_CONCRETE = Palette.of(Material.LIGHT_BLUE_CONCRETE);
+    private static final BlockData CYAN_CONCRETE = Palette.of(Material.CYAN_CONCRETE);
+    private static final BlockData BLUE_CONCRETE = Palette.of(Material.BLUE_CONCRETE);
+    private static final BlockData PURPLE_CONCRETE = Palette.of(Material.PURPLE_CONCRETE);
     private static final BlockData LIGHT_BLUE_TERR = Palette.of(Material.LIGHT_BLUE_TERRACOTTA);
     private static final BlockData CYAN_TERR = Palette.of(Material.CYAN_TERRACOTTA);
     private static final BlockData GREEN_TERR = Palette.of(Material.GREEN_TERRACOTTA);
     private static final BlockData MOSS = Palette.of(Material.MOSS_BLOCK);
+    private static final BlockData PRISMARINE = Palette.of(Material.PRISMARINE);
+    private static final BlockData PRISMARINE_BRICKS = Palette.of(Material.PRISMARINE_BRICKS);
+    private static final BlockData DARK_PRISMARINE = Palette.of(Material.DARK_PRISMARINE);
+    private static final BlockData AMETHYST = Palette.of(Material.AMETHYST_BLOCK);
+    private static final BlockData PURPUR = Palette.of(Material.PURPUR_BLOCK);
+    private static final BlockData PURPUR_PILLAR = Palette.axis("purpur_pillar", 'y');
     private static final BlockData PURPLE_TERR = Palette.of(Material.PURPLE_TERRACOTTA);
     private static final BlockData MAGENTA_TERR = Palette.of(Material.MAGENTA_TERRACOTTA);
     private static final BlockData GRAY_TERR = Palette.of(Material.GRAY_TERRACOTTA);
     private static final BlockData LIGHT_GRAY_CONC = Palette.of(Material.LIGHT_GRAY_CONCRETE);
+    private static final BlockData DIAMOND = Palette.of(Material.DIAMOND_BLOCK);
+    private static final BlockData EMERALD = Palette.of(Material.EMERALD_BLOCK);
     private static final BlockData PALE_OAK = Palette.of(Material.PALE_OAK_PLANKS);
+    private static final BlockData STRIPPED_SPRUCE_WOOD = Palette.of(Material.STRIPPED_SPRUCE_WOOD);
     private static final BlockData DARK_OAK_LOG = Palette.axis("dark_oak_log", 'y');
+    private static final BlockData DARK_OAK_LOG_X = Palette.axis("dark_oak_log", 'x');
+    private static final BlockData DARK_OAK_LOG_Z = Palette.axis("dark_oak_log", 'z');
     private static final BlockData COPPER = Palette.of(Material.WAXED_CUT_COPPER);
+    private static final BlockData CHISELED_COPPER = Palette.of(Material.WAXED_CHISELED_COPPER);
     private static final BlockData OXIDIZED_COPPER = Palette.of(Material.WAXED_OXIDIZED_CUT_COPPER);
     private static final BlockData TNT = Palette.of(Material.TNT);
     static final BlockData ICICLE_TIP = Palette.of("end_rod[facing=down]");
@@ -209,37 +230,167 @@ final class TntRunMap {
         return true;
     }
 
-    /** Calm matte top colour per floor — zero busy stripes, zero red/orange edges so magma stands out clearly. */
+    /**
+     * Handcrafted architectural mosaic per floor — rich geometric detail right underfoot while
+     * keeping outermost rims (edge == 0) crisp and cool/bright so the magma meltdown telegraph pops.
+     */
     private static BlockData floorBlock(int f, int x, int y, int z, int edge) {
-        double n = Shapes.noise2(SEED + 40 + f, x, z, 6.0);
+        double n = Shapes.noise2(SEED + 40 + f, x, z, 5.0);
+        double r = Math.hypot(x, z);
+        double ang = Math.atan2(z, x);
         return switch (f) {
-            case 0 -> { // Snow-white + subtle pale ice-blue filigree & cool cyan rim
+            case 0 -> { // Floor 0 (y=104): Royal Crystal Snowflake — glowing compass hub, fractal veins & gilded tips
                 if (edge == 0) yield LIGHT_BLUE_CONCRETE;
-                if (edge == 1) yield CALCITE;
+                if (edge == 1) yield ((Math.abs(x) + Math.abs(z)) % 2 == 0) ? QUARTZ_BRICKS : SMOOTH_QUARTZ;
+                double hex = hexApothem(x, z);
                 double[] uv = armLocal(x, z);
-                boolean vein = (uv[0] > 3.5 && uv[0] < 20.0 && Math.abs(uv[1]) < 0.6)
-                        || (hexApothem(x, z) >= 5.2 && hexApothem(x, z) < 6.2);
-                yield vein ? LIGHT_BLUE_TERR : (n < 0.25 ? CALCITE : SNOW);
+                double u = uv[0], v = Math.abs(uv[1]);
+                // Glowing star-heart medallion
+                if (r <= 1.6) yield Palette.SEA_LANTERN;
+                if (r <= 3.6) yield (v < 0.85 && u > 0) ? Palette.GOLD : DIAMOND;
+                // Concentric hexagonal crystal courtyard
+                if (hex >= 5.6 && hex <= 6.8) {
+                    yield (v < 1.1) ? Palette.SEA_LANTERN : PRISMARINE_BRICKS;
+                }
+                if (hex >= 9.3 && hex <= 10.4) {
+                    yield (v < 1.0) ? Palette.GOLD : LIGHT_BLUE_CONCRETE;
+                }
+                // Arm central crystalline spine & chevron frost ribs
+                if (u > 3.5 && v < 0.72) {
+                    int iu = (int) Math.round(u);
+                    if (iu == 18 || iu == 12 || iu == 8) yield Palette.SEA_LANTERN;
+                    if (iu >= 17 && iu <= 19) yield Palette.GOLD;
+                    yield (iu % 2 == 0) ? PRISMARINE_BRICKS : CYAN_CONCRETE;
+                }
+                if (u > 10.5 && u < 20.5) {
+                    double chev = Math.abs(((u - v * 1.15) % 4.0 + 4.0) % 4.0 - 2.0);
+                    if (chev < 0.42) yield LIGHT_BLUE_CONCRETE;
+                    if (u >= 17.0 && u <= 19.8 && v <= 1.6) yield Palette.GOLD;
+                }
+                // Inner hex court filigree
+                if (hex < 9.3) {
+                    if (Math.floorMod(x + z, 4) == 0 && Math.floorMod(x - z, 4) == 0) yield CHISELED_QUARTZ;
+                    yield (hex < 5.6) ? QUARTZ_BRICKS : (n < 0.35 ? CALCITE : SNOW);
+                }
+                yield n < 0.28 ? CALCITE : n < 0.46 ? QUARTZ_BRICKS : SNOW;
             }
-            case 1 -> { // Calm spruce-evergreen wreath with frosted pale rim
+            case 1 -> { // Floor 1 (y=93): Evergreen Holly Wreath & Gilded Timber Bridges
                 if (edge == 0) yield SNOW;
-                if (edge == 1) yield Palette.SPRUCE_PLANKS;
-                yield n < 0.42 ? MOSS : GREEN_TERR;
+                if (edge == 1) yield (r > 8.2 && r < 14.8) ? Palette.DARK_OAK_PLANKS : DARK_PRISMARINE;
+                double[] uv = armLocal(x, z);
+                double u = uv[0], v = Math.abs(uv[1]);
+                // Center gilded compass medallion
+                if (r <= 8.0) {
+                    if (r <= 1.5) yield Palette.OCHRE_FROGLIGHT;
+                    if (r <= 4.2 && v < 0.75 && u > 0) yield Palette.GOLD;
+                    if (r >= 6.4) yield ((Math.abs(x) + Math.abs(z)) % 2 == 0) ? CHISELED_COPPER : COPPER;
+                    yield ((x + z) & 1) == 0 ? STRIPPED_SPRUCE_WOOD : Palette.SPRUCE_PLANKS;
+                }
+                // 6 Radial Timber Chokepoint Bridges
+                if (r < 15.0) {
+                    if (Math.abs(r - 11.5) < 0.8 && v < 0.75) yield Palette.OCHRE_FROGLIGHT;
+                    if (v < 0.65) yield Palette.SPRUCE_PLANKS;
+                    yield Palette.DARK_OAK_PLANKS;
+                }
+                // Outer Evergreen Wreath: 12 Holly Berry clusters (inset >= 3 from rim) & golden spiral ribbon!
+                if (edge >= 3) {
+                    for (int k = 0; k < 12; k++) {
+                        double a = k * Math.PI / 6.0;
+                        double bx = Math.cos(a) * 19.6, bz = Math.sin(a) * 19.6;
+                        double d = Math.hypot(x - bx, z - bz);
+                        if (d < 0.9) yield Palette.VERDANT_FROGLIGHT;
+                        if (d < 1.85) yield (k % 2 == 0) ? Palette.RED : Palette.GOLD;
+                        if (d < 2.65) yield EMERALD;
+                    }
+                }
+                double ribbon = Math.sin(ang * 6.0 + r * 0.52);
+                if (edge >= 2 && ribbon > 0.76) {
+                    yield (ribbon > 0.88) ? Palette.GOLD : COPPER;
+                }
+                yield n < 0.34 ? MOSS : n < 0.68 ? GREEN_TERR : Palette.GREEN;
             }
-            case 2 -> { // Cool glacial cyan-slate islands with crisp quartz trim
+            case 2 -> { // Floor 2 (y=82): Wrapped Christmas Gift Archipelago & Copper Causeways
                 if (edge == 0) yield SMOOTH_QUARTZ;
-                if (edge == 1) yield LIGHT_BLUE_TERR;
-                yield n < 0.45 ? CYAN_TERR : LIGHT_BLUE_TERR;
+                if (edge == 1) yield QUARTZ_BRICKS;
+                // Central Star-Court Diamond Hub
+                int manh = Math.abs(x) + Math.abs(z);
+                if (manh <= 11) {
+                    if (r <= 1.5) yield Palette.SEA_LANTERN;
+                    if (Math.abs(x) == Math.abs(z) && r <= 7.5) yield Palette.GOLD;
+                    if (manh >= 9) yield CHISELED_COPPER;
+                    yield ((x + z) & 1) == 0 ? CHISELED_QUARTZ : LIGHT_BLUE_TERR;
+                }
+                // 4 Corner Islands styled as Giant Wrapped Gift Box Tops (each with unique wrap + cross ribbon + bow!)
+                for (int sx = -1; sx <= 1; sx += 2) {
+                    for (int sz = -1; sz <= 1; sz += 2) {
+                        double cx = sx * 14.5, cz = sz * 14.5;
+                        double dx = x - cx, dz = z - cz;
+                        if (Math.hypot(dx, dz) <= 8.6) {
+                            boolean bow = Math.hypot(dx, dz) <= 1.7;
+                            boolean rib = Math.abs(dx) <= 1.05 || Math.abs(dz) <= 1.05;
+                            int idx = (sx > 0 ? 1 : 0) + (sz > 0 ? 2 : 0);
+                            if (bow) yield (idx % 2 == 0) ? Palette.OCHRE_FROGLIGHT : Palette.SEA_LANTERN;
+                            if (rib) yield (idx == 0 || idx == 2) ? Palette.GOLD : SMOOTH_QUARTZ;
+                            yield switch (idx) {
+                                case 0 -> (n < 0.45) ? BLUE_CONCRETE : LIGHT_BLUE_TERR;
+                                case 1 -> (n < 0.45) ? Palette.GREEN : CYAN_TERR;
+                                case 2 -> (n < 0.45) ? PURPLE_CONCRETE : MAGENTA_TERR;
+                                default -> (n < 0.45) ? CYAN_CONCRETE : PRISMARINE_BRICKS;
+                            };
+                        }
+                    }
+                }
+                // Perimeter & Diagonal Chokepoint Causeways (riveted copper & quartz)
+                if (((Math.abs(x) + Math.abs(z)) % 4) == 0) yield Palette.OCHRE_FROGLIGHT;
+                yield ((x + z) & 1) == 0 ? COPPER : CHISELED_COPPER;
             }
-            case 3 -> { // Calm twilight plum-purple star with pale calcite edge
+            case 3 -> { // Floor 3 (y=71): Starlight Amethyst Sanctuary (8-point star with crystal rays)
                 if (edge == 0) yield CALCITE;
-                if (edge == 1) yield MAGENTA_TERR;
-                yield n < 0.35 ? MAGENTA_TERR : PURPLE_TERR;
+                if (edge == 1) yield PURPUR;
+                // Glowing warning bezels framing the 4 inner diamond cutouts
+                for (int k = 0; k < 4; k++) {
+                    double a = k * Math.PI / 2 + Math.PI / 4;
+                    double hd = Math.hypot(x - Math.cos(a) * 14.0, z - Math.sin(a) * 14.0);
+                    if (hd <= 4.3) yield (hd <= 3.55) ? Palette.PEARLESCENT_FROGLIGHT : Palette.GOLD;
+                }
+                if (r <= 2.0) yield Palette.PEARLESCENT_FROGLIGHT;
+                if (r <= 4.6) yield Palette.GOLD;
+                // 8 Star Rays pointing straight to each tip (angles k*PI/4 + PI/8)
+                double seg = Math.PI / 4.0;
+                double ak = Math.round((ang - Math.PI / 8.0) / seg) * seg + Math.PI / 8.0;
+                double perp = Math.abs(-x * Math.sin(ak) + z * Math.cos(ak));
+                if (perp < 0.78 && r > 4.2 && r < 27.5) {
+                    yield (((int) Math.round(r)) % 5 == 0) ? Palette.PEARLESCENT_FROGLIGHT
+                            : (r > 21.0 ? Palette.GOLD : AMETHYST);
+                }
+                // Concentric celestial rings
+                if (Math.abs(r - 10.5) < 0.75 || Math.abs(r - 20.0) < 0.75) {
+                    yield ((Math.abs(x) + Math.abs(z)) % 3 == 0) ? Palette.GOLD : PURPUR_PILLAR;
+                }
+                yield n < 0.30 ? AMETHYST : n < 0.62 ? PURPLE_TERR : MAGENTA_TERR;
             }
-            case 4 -> { // Deep alpine slate-stone basin with bright snow-quartz rim
+            case 4 -> { // Floor 4 (y=60): Cathedral Glacier Vault — grand octagonal stonework & crystal rose
                 if (edge == 0) yield WHITE_CONCRETE;
-                if (edge == 1) yield LIGHT_GRAY_CONC;
-                yield n < 0.35 ? GRAY_TERR : n < 0.72 ? Palette.STONE_BRICKS : ANDESITE;
+                if (edge == 1) yield OXIDIZED_COPPER;
+                // Glowing beacons around the 4 cardinal void cutouts
+                for (int k = 0; k < 4; k++) {
+                    double a = k * Math.PI / 2;
+                    double hd = Math.hypot(x - Math.cos(a) * 16.0, z - Math.sin(a) * 16.0);
+                    if (hd <= 4.2) yield (hd <= 3.5) ? Palette.OCHRE_FROGLIGHT : CHISELED_COPPER;
+                }
+                if (r <= 2.2) yield Palette.SEA_LANTERN;
+                if (r <= 4.8) yield ((Math.abs(x) + Math.abs(z)) % 2 == 0) ? PRISMARINE_BRICKS : Palette.GOLD;
+                // 8-spoke cathedral compass inlays
+                boolean spoke = Math.abs(x) <= 0 || Math.abs(z) <= 0 || Math.abs(Math.abs(x) - Math.abs(z)) <= 0;
+                if (spoke && r > 4.5 && r < 28.5) {
+                    yield (((int) Math.round(r)) % 6 == 0) ? Palette.SEA_LANTERN : PRISMARINE_BRICKS;
+                }
+                // Concentric architectural rings
+                if (Math.abs(r - 11.0) < 0.85 || Math.abs(r - 22.0) < 0.85) {
+                    yield ((x + z) & 1) == 0 ? CHISELED_COPPER : TUFF_BRICKS;
+                }
+                if (Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 0) yield CHISELED_DEEPSLATE;
+                yield n < 0.30 ? DEEPSLATE_TILES : n < 0.58 ? POLISHED_DEEPSLATE : n < 0.80 ? GRAY_TERR : ANDESITE;
             }
             default -> throw new IllegalArgumentException("Unexpected TNT Run floor index: " + f);
         };
@@ -276,15 +427,19 @@ final class TntRunMap {
                     int e = edge[x + g][z + g];
                     fl.bp.set(x, y, z, floorBlock(f, x, y, z, e));
                     fl.bp.set(x, y - 1, z, TNT);
-                    // Clean ice-only icicles under outer edge, max 5 deep (y >= 53, strictly above DEATH_Y=50)
+                    // Lush crystalline icicles under outer rims, max 5 deep (y >= 53, strictly above DEATH_Y=50)
                     double r = Shapes.rand01(SEED + 31 + f, x, 0, z);
-                    if (e == 0 && r < (f == FLOORS - 1 ? 0.32 : 0.22)) {
+                    if (e == 0 && r < (f == FLOORS - 1 ? 0.48 : 0.34)) {
                         double r2 = Shapes.rand01(SEED + 32 + f, x, 0, z);
                         int len = 1 + (int) (r2 * r2 * (f == FLOORS - 1 ? 4 : 3));
                         for (int i = 0; i < len; i++) {
-                            fl.bp.set(x, y - 2 - i, z, i == len - 1 && len >= 3 ? Palette.ICE : Palette.PACKED_ICE);
+                            fl.bp.set(x, y - 2 - i, z, i == 0 ? Palette.BLUE_ICE
+                                    : (i == len - 1 && len >= 3 ? Palette.ICE : Palette.PACKED_ICE));
                         }
                         fl.bp.set(x, y - 2 - len, z, ICICLE_TIP);
+                    } else if (e == 1 && r < 0.14) {
+                        fl.bp.set(x, y - 2, z, Palette.PACKED_ICE);
+                        fl.bp.set(x, y - 3, z, ICICLE_TIP);
                     }
                     long p = Blueprint.pack(x, y, z);
                     fl.tops.add(p);
@@ -365,9 +520,10 @@ final class TntRunMap {
     // =====================================================================================
 
     static Blueprint build() {
-        Blueprint bp = new Blueprint(980_000);
+        Blueprint bp = new Blueprint(1_250_000);
         sculptCraterAndAbyss(bp);
         frozenWaterfalls(bp);
+        arenaCathedralRim(bp);
         alpineLodgeLobby(bp);
         southWorkshopAndClockTower(bp);
         eastSleighRamp(bp);
@@ -531,114 +687,456 @@ final class TntRunMap {
     }
 
     // =====================================================================================
-    // North: Timber & Stone Alpine Lodge Balcony Lobby (real connected railing, zero barriers!)
+    // Close-Up Arena Cathedral Rim: 6 Fluted Pillars, Festive Arches, Chandeliers & Dome Ribs
+    // (Strictly r >= 35.5 — outside BOUNDS_R=34 so players can never touch or perch on decor!)
+    // =====================================================================================
+
+    private static void arenaCathedralRim(Blueprint bp) {
+        double rimR = 37.8;
+        // 1. Six monumental fluted cathedral pillars framing the arena (NNE, E, SSE, SSW, W, NNW)
+        for (int k = 0; k < 6; k++) {
+            double a = FLAKE_ROT + Math.PI / 6.0 + k * Math.PI / 3.0;
+            int px = (int) Math.round(Math.cos(a) * rimR);
+            int pz = (int) Math.round(Math.sin(a) * rimR);
+
+            // Fluted column shaft (y = 40..130) with floor-aligned golden beacon collars
+            for (int y = 40; y <= 130; y++) {
+                boolean isFloorBand = false;
+                for (int fy : FLOOR_Y) {
+                    if (Math.abs(y - fy) <= 1) { isFloorBand = true; break; }
+                }
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        int bx = px + dx, bz = pz + dz;
+                        if (Math.hypot(bx, bz) < 35.6) continue;
+                        int manh = Math.abs(dx) + Math.abs(dz);
+                        if (manh > 3) continue;
+                        if (manh == 3 && !isFloorBand && y > 48 && y < 126) continue;
+                        BlockData mat;
+                        if (isFloorBand) {
+                            mat = (manh == 2 && (dx == 0 || dz == 0))
+                                    ? ((y % 2 == 0) ? Palette.OCHRE_FROGLIGHT : Palette.GOLD)
+                                    : (manh <= 1 ? QUARTZ_PILLAR : CHISELED_TUFF);
+                        } else if (y >= 126) {
+                            mat = (manh <= 1) ? Palette.GOLD : QUARTZ_BRICKS;
+                        } else if (y < 52) {
+                            mat = (manh == 2) ? DEEPSLATE_BRICKS : POLISHED_DEEPSLATE;
+                        } else if (dx == 0 && dz == 0) {
+                            mat = Palette.SEA_LANTERN;
+                        } else if (Math.abs(dx) == 1 && Math.abs(dz) == 1) {
+                            mat = QUARTZ_PILLAR;
+                        } else {
+                            mat = (y % 6 == 0) ? CHISELED_TUFF : Palette.STONE_BRICKS;
+                        }
+                        bp.set(bx, y, bz, mat);
+                    }
+                }
+            }
+            // Snowy oxidized-copper pinnacle turret + golden star crown on each pillar (y = 131..138)
+            for (int dy = 1; dy <= 7; dy++) {
+                double sr = Math.max(0.5, 2.5 * (1.0 - dy / 8.0));
+                Shapes.disc(bp, px, 130 + dy, pz, sr, (dy % 3 == 0) ? SNOW : OXIDIZED_COPPER);
+            }
+            bp.set(px, 138, pz, Palette.GOLD);
+            bp.set(px, 139, pz, Palette.OCHRE_FROGLIGHT);
+            bp.set(px, 140, pz, Palette.END_ROD_UP);
+
+            // 2. Arched Crystal Sky-Dome Rib sweeping from pillar crown (r=37.8, y=130) to Star of Bethlehem (r=7, y=149)
+            for (int step = 0; step <= 36; step++) {
+                double t = step / 36.0;
+                double rr = rimR * (1.0 - t) + 7.0 * t;
+                int rx = (int) Math.round(Math.cos(a) * rr);
+                int rz = (int) Math.round(Math.sin(a) * rr);
+                int ry = 130 + (int) Math.round(Math.sin(t * Math.PI * 0.5) * 19.0);
+                BlockData ribMat = (step % 6 == 0) ? Palette.SEA_LANTERN
+                        : (step % 3 == 0) ? Palette.GOLD : SMOOTH_QUARTZ;
+                bp.set(rx, ry, rz, ribMat);
+                bp.set(rx, ry - 1, rz, Palette.of(Material.LIGHT_BLUE_STAINED_GLASS));
+            }
+        }
+
+        // 3. Sweeping Gothic Arches, Glowing Cornice Galleries & Hanging Christmas Ornaments along the 5 arena arcs
+        //    (Skip k == 5 which spans the open North lobby panorama!)
+        BlockData[] baubleMats = {Palette.RED, Palette.GOLD, LIGHT_BLUE_CONCRETE, Palette.GREEN};
+        for (int k = 0; k < 5; k++) {
+            double a0 = FLAKE_ROT + Math.PI / 6.0 + k * Math.PI / 3.0;
+            double a1 = a0 + Math.PI / 3.0;
+            int steps = 42;
+            for (int s = 2; s <= steps - 2; s++) {
+                double t = s / (double) steps;
+                double a = a0 + (a1 - a0) * t;
+                double arch = Math.sin(t * Math.PI);
+
+                // Upper gothic snow-and-quartz arena arch (y = 113..125)
+                int ay = 113 + (int) Math.round(arch * 11.5);
+                int ax = (int) Math.round(Math.cos(a) * rimR);
+                int az = (int) Math.round(Math.sin(a) * rimR);
+                if (Math.hypot(ax, az) >= 35.8) {
+                    bp.set(ax, ay + 1, az, SNOW);
+                    bp.set(ax, ay, az, (s % 4 == 0) ? Palette.GOLD : QUARTZ_BRICKS);
+                    bp.set(ax, ay - 1, az, (s % 3 == 0) ? Palette.SPRUCE_LEAVES : Palette.DARK_OAK_PLANKS);
+                    if (s % 5 == 0) {
+                        bp.set(ax, ay - 2, az, Palette.CHAIN);
+                        bp.set(ax, ay - 3, az, Palette.HANGING_LANTERN);
+                    }
+                }
+
+                // Illuminated mid-arena tier cornices at Floor 2 (y=82) and Floor 1 (y=93)
+                for (int tierY : new int[]{71, 82, 93, 104}) {
+                    double tr = 38.4;
+                    int tx = (int) Math.round(Math.cos(a) * tr);
+                    int tz = (int) Math.round(Math.sin(a) * tr);
+                    if (Math.hypot(tx, tz) < 36.2) continue;
+                    boolean beacon = (s % 7 == 0);
+                    bp.set(tx, tierY, tz, beacon ? Palette.OCHRE_FROGLIGHT : (tierY == 104 ? QUARTZ_BRICKS : TUFF_BRICKS));
+                    if (s % 7 == 3) {
+                        bp.set(tx, tierY + 1, tz, Palette.SPRUCE_LEAVES);
+                        bp.set(tx, tierY - 1, tz, Palette.HANGING_LANTERN);
+                    }
+                }
+            }
+
+            // Giant 3D suspended Christmas Ornaments hanging from the upper arch apex (strictly r >= 36.2!)
+            double midA = (a0 + a1) * 0.5;
+            double ox = Math.cos(midA) * 36.6;
+            double oz = Math.sin(midA) * 36.6;
+            int bx = (int) Math.round(ox), bz = (int) Math.round(oz);
+            if (Math.hypot(bx, bz) >= 35.8) {
+                for (int cy = 114; cy <= 123; cy++) bp.set(bx, cy, bz, Palette.CHAIN);
+                BlockData col = baubleMats[k % baubleMats.length];
+                int by = 111;
+                bp.set(bx, by + 2, bz, Palette.GOLD); // bauble cap
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 2) continue;
+                            if (Math.hypot(bx + dx, bz + dz) < 35.5) continue;
+                            boolean glow = (dx == 0 && dy == 0 && dz == 0) || (dy == 0 && (dx == 0 || dz == 0));
+                            bp.set(bx + dx, by + dy, bz + dz, glow ? Palette.OCHRE_FROGLIGHT : col);
+                        }
+                    }
+                }
+                bp.set(bx, by - 2, bz, Palette.HANGING_LANTERN);
+            }
+        }
+    }
+
+    // =====================================================================================
+    // North: Grand Two-Story Alpine Ski-Lodge & Panoramic Sky-Balcony Lobby (zero barriers!)
     // =====================================================================================
 
     private static void alpineLodgeLobby(Blueprint bp) {
         int y = DECK;
-        // Stone cliff foundation under the balcony & lodge (outside BOUNDS_R: z <= -38)
-        for (int x = LOBBY_X1 - 1; x <= LOBBY_X2 + 1; x++) {
+        BlockData spruceSlab = Palette.of("spruce_slab[type=bottom]");
+        BlockData darkSlabTop = Palette.of("dark_oak_slab[type=top]");
+        BlockData redCarpet = Palette.of(Material.RED_CARPET);
+        BlockData goldCarpet = Palette.of(Material.YELLOW_CARPET);
+        BlockData whiteCarpet = Palette.of(Material.WHITE_CARPET);
+        BlockData glassPane = Palette.of(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
+        BlockData yellowPane = Palette.of(Material.YELLOW_STAINED_GLASS_PANE);
+        BlockData stoneWall = Palette.of(Material.STONE_BRICK_WALL);
+        BlockData deepWall = Palette.of(Material.DEEPSLATE_BRICK_WALL);
+
+        // 1. Sculpted arched stone-brick viaduct foundation + luxury parquet deck (x -17..17, z -70..-38)
+        for (int x = LOBBY_X1; x <= LOBBY_X2; x++) {
             for (int z = LOBBY_Z1; z <= LOBBY_Z2; z++) {
+                // Trim rear corners softly outside r >= 37.5
                 if (Math.hypot(x, z) < 37.5) continue;
-                int depth = z > -44 ? 26 : 16;
+                int depth = z > -46 ? 24 : 16;
+                boolean pierX = Math.abs(x) == 16 || Math.abs(x) == 9 || Math.abs(x) == 3;
+                boolean pierZ = z == -39 || z == -46 || z == -54 || z == -69;
                 for (int dy = 1; dy <= depth; dy++) {
                     int yy = y - dy;
-                    boolean pillar = (Math.abs(x) == 12 || Math.abs(x) == 5) && (z == -39 || z == -46);
-                    if (dy <= 3 || pillar || z < -45) {
-                        bp.set(x, yy, z, dy == 1 ? TUFF_BRICKS : dy % 5 == 0 ? Palette.STONE_BRICKS : STONE);
+                    boolean archLip = z == -39 && dy <= 5 && (Math.abs(x) % 6 != 0) && dy <= 2 + Math.abs((Math.floorMod(x, 6)) - 3);
+                    if (dy <= 2 || (pierX && pierZ) || z < -54 || archLip) {
+                        BlockData sub = dy == 1 ? TUFF_BRICKS
+                                : dy == 2 ? DEEPSLATE_BRICKS
+                                : (dy % 4 == 0 ? CHISELED_TUFF : Palette.STONE_BRICKS);
+                        bp.set(x, yy, z, sub);
                     }
                 }
-                // Warm spruce plank balcony deck with dark-oak border
-                boolean rim = Math.abs(x) >= LOBBY_X2 || z == LOBBY_Z2 || z == LOBBY_Z1;
-                bp.set(x, y, z, rim ? Palette.STRIPPED_SPRUCE_LOG : Palette.SPRUCE_PLANKS);
-                for (int k = 1; k <= 12; k++) bp.remove(x, y + k, z);
+                // Warm luxury parquet deck with dark-oak borders & chiseled quartz accents
+                boolean rim = Math.abs(x) == LOBBY_X2 || z == LOBBY_Z2 || z == LOBBY_Z1;
+                boolean promenade = Math.abs(x) <= 2 && z >= -67 && z <= -40;
+                boolean inlay = (Math.abs(x) == 6 || Math.abs(x) == 12) && z >= -52 && z <= -40;
+                BlockData deck;
+                if (rim) deck = Palette.STRIPPED_SPRUCE_LOG;
+                else if (promenade && Math.abs(x) == 2) deck = Palette.DARK_OAK_PLANKS;
+                else if (inlay && (z % 2 == 0)) deck = CHISELED_QUARTZ;
+                else deck = ((Math.floorMod(x, 2) == 0) ^ (Math.floorMod(z, 2) == 0))
+                        ? Palette.SPRUCE_PLANKS : STRIPPED_SPRUCE_WOOD;
+                bp.set(x, y, z, deck);
+                // Clear generous headroom above the deck & inside the lodge
+                for (int k = 1; k <= 19; k++) bp.remove(x, y + k, z);
             }
         }
-        // Connected stone-wall & spruce-fence viewing parapet (2 blocks high on edges so no barrier blocks needed!)
+
+        // 2. Crimson & Gold Carpet Promenade from grand lodge hearth straight to the arena overlook
+        for (int z = -66; z <= -40; z++) {
+            bp.set(0, y + 1, z, redCarpet);
+            bp.set(-1, y + 1, z, (Math.floorMod(z, 3) == 0) ? goldCarpet : redCarpet);
+            bp.set(1, y + 1, z, (Math.floorMod(z, 3) == 0) ? goldCarpet : redCarpet);
+        }
+        // Subtle glowing gold/sea-lantern floor inlays flanking the spawn overlook (under glass-clear view)
+        for (int sx : new int[]{-3, 3}) {
+            for (int z : new int[]{-41, -46, -51}) {
+                bp.set(sx, y, z, Palette.OCHRE_FROGLIGHT);
+            }
+        }
+
+        // 3. Panoramic Front Glass Viewing Parapet (z = LOBBY_Z2 = -38) & Sculpted Side Balustrades
         for (int x = LOBBY_X1; x <= LOBBY_X2; x++) {
             if (Math.hypot(x, LOBBY_Z2) < 37.5) continue;
-            boolean post = Math.abs(x) == LOBBY_X2 || Math.abs(x) == 6 || Math.abs(x) == 2;
-            bp.set(x, y + 1, LOBBY_Z2, post ? Palette.SPRUCE_LOG : Palette.SPRUCE_FENCE);
-            bp.set(x, y + 2, LOBBY_Z2, post ? Palette.LANTERN : Palette.of(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
+            boolean grandPost = Math.abs(x) == LOBBY_X2 || Math.abs(x) == 10 || Math.abs(x) == 4;
+            if (grandPost) {
+                bp.set(x, y + 1, LOBBY_Z2, DARK_OAK_LOG);
+                bp.set(x, y + 2, LOBBY_Z2, STONE_BRICKS_OR_QUARTZ(x));
+                bp.set(x, y + 3, LOBBY_Z2, Palette.GOLD);
+                bp.set(x, y + 4, LOBBY_Z2, Palette.LANTERN);
+            } else {
+                bp.set(x, y + 1, LOBBY_Z2, (Math.abs(x) <= 3) ? stoneWall : Palette.SPRUCE_FENCE);
+                bp.set(x, y + 2, LOBBY_Z2, glassPane);
+            }
         }
+        // Festive spruce garland draped between front lantern posts under the edge
+        for (int x = LOBBY_X1 + 1; x <= LOBBY_X2 - 1; x++) {
+            if (Math.hypot(x, LOBBY_Z2 + 1) < 36.5) continue;
+            if (Math.abs(x) % 3 != 0) bp.set(x, y, LOBBY_Z2 + 1, Palette.SPRUCE_LEAVES);
+            if (Math.abs(x) == 7 || Math.abs(x) == 13) bp.set(x, y - 1, LOBBY_Z2 + 1, Palette.HANGING_LANTERN);
+        }
+        // Side railings (x = LOBBY_X1, LOBBY_X2)
         for (int z = LOBBY_Z1; z <= LOBBY_Z2; z++) {
             for (int sx : new int[]{LOBBY_X1, LOBBY_X2}) {
                 if (Math.hypot(sx, z) < 37.5) continue;
-                boolean post = z == LOBBY_Z2 || z == -48 || z == -56;
-                bp.set(sx, y + 1, z, post ? Palette.SPRUCE_LOG : Palette.SPRUCE_FENCE);
+                boolean post = z == LOBBY_Z2 || z == LOBBY_Z1 || z == -46 || z == -54 || z == -62;
+                bp.set(sx, y + 1, z, post ? DARK_OAK_LOG : stoneWall);
                 bp.set(sx, y + 2, z, post ? Palette.LANTERN : Palette.SPRUCE_FENCE);
+                if (post && (z == -46 || z == -54)) {
+                    bp.set(sx, y + 2, z, Palette.SPRUCE_FENCE);
+                    bp.set(sx, y + 3, z, Palette.LANTERN);
+                }
             }
         }
-        // Cozy Alpine Timber Lodge behind the balcony (x -8..8, z -64..-54)
-        int lx1 = -8, lx2 = 8, lz1 = -64, lz2 = -54, top = y + 6;
+
+        // 4. West Balcony Wing (x -16..-8, z -52..-41): North Pole Hot-Cocoa & Eggnog Bar!
+        // Counter along x = -15..-10, z = -49..-48
+        for (int x = -15; x <= -10; x++) {
+            bp.set(x, y + 1, -49, Palette.DARK_OAK_PLANKS);
+            bp.set(x, y + 1, -48, (x == -12 || x == -13) ? Palette.SPRUCE_PLANKS : STRIPPED_SPRUCE_WOOD);
+            bp.set(x, y + 2, -48, darkSlabTop);
+            // Striped red-and-white awning overhead (y + 4..5)
+            BlockData stripe = (Math.floorMod(x, 2) == 0) ? Palette.RED_WOOL : Palette.WHITE_WOOL;
+            BlockData cap = (Math.floorMod(x, 2) == 0) ? redCarpet : whiteCarpet;
+            bp.set(x, y + 4, -48, stripe);
+            bp.set(x, y + 5, -49, stripe);
+            bp.set(x, y + 5, -50, stripe);
+            bp.set(x, y + 5, -48, cap);
+        }
+        // Awning corner posts + warm bar details
+        for (int px : new int[]{-15, -10}) {
+            for (int py = y + 1; py <= y + 4; py++) bp.set(px, py, -50, Palette.SPRUCE_FENCE);
+            bp.set(px, y + 2, -47, Palette.SPRUCE_FENCE);
+            bp.set(px, y + 3, -47, Palette.SPRUCE_FENCE);
+            bp.set(px, y + 4, -47, Palette.HANGING_LANTERN);
+        }
+        bp.set(-14, y + 2, -49, Palette.of(Material.CAULDRON));
+        bp.set(-12, y + 2, -49, Palette.of(Material.BREWING_STAND));
+        bp.set(-11, y + 2, -49, Palette.LANTERN);
+        // Cozy seating booth facing the overlook (x -14..-10, z -43..-41)
+        bp.set(-12, y + 1, -42, Palette.SPRUCE_FENCE);
+        bp.set(-12, y + 2, -42, whiteCarpet);
+        bp.set(-14, y + 1, -42, Palette.stairs("spruce_stairs", Dir.WEST, false));
+        bp.set(-10, y + 1, -42, Palette.stairs("spruce_stairs", Dir.EAST, false));
+
+        // 5. East Balcony Wing (x +8..+16, z -52..-41): Fireside Lounge & Luxury Gift Showcase!
+        // Stone fire-pit at (12, y+1, -44) with curved cozy lounge benches
+        bp.set(12, y, -44, Palette.STONE_BRICKS);
+        bp.set(12, y + 1, -44, Palette.CAMPFIRE);
+        bp.set(11, y + 1, -44, Palette.stairs("stone_brick_stairs", Dir.EAST, false));
+        bp.set(13, y + 1, -44, Palette.stairs("stone_brick_stairs", Dir.WEST, false));
+        bp.set(12, y + 1, -45, Palette.stairs("stone_brick_stairs", Dir.SOUTH, false));
+        bp.set(12, y + 1, -43, Palette.stairs("stone_brick_stairs", Dir.NORTH, false));
+        for (int bx = 10; bx <= 14; bx++) {
+            bp.set(bx, y + 1, -47, Palette.stairs("spruce_stairs", Dir.NORTH, false));
+            bp.set(bx, y + 1, -41, Palette.stairs("spruce_stairs", Dir.SOUTH, false));
+        }
+        bp.set(15, y + 1, -45, Palette.stairs("spruce_stairs", Dir.EAST, false));
+        bp.set(15, y + 1, -43, Palette.stairs("spruce_stairs", Dir.EAST, false));
+        bp.set(9, y + 1, -47, Palette.DARK_OAK_FENCE);
+        bp.set(9, y + 2, -47, Palette.LANTERN);
+        bp.set(15, y + 1, -47, Palette.DARK_OAK_FENCE);
+        bp.set(15, y + 2, -47, Palette.LANTERN);
+        // Stacked wrapped Christmas gifts beside the lodge wall (x +10..+15, z -52..-50)
+        Decor.present(bp, 11, y + 1, -52, 3, 3, 3, Material.RED_CONCRETE, Material.GOLD_BLOCK);
+        Decor.present(bp, 14, y + 1, -51, 2, 2, 2, Material.GREEN_CONCRETE, Material.WHITE_CONCRETE);
+        bp.set(9, y + 1, -52, LIGHT_BLUE_CONCRETE);
+        bp.set(9, y + 2, -52, Palette.GOLD);
+
+        // 6. Grand Two-Story Alpine Ski-Lodge (x -14..14, z -70..-54, walls y+1..y+9)
+        int lx1 = -14, lx2 = 14, lz1 = -70, lz2 = -54, top = y + 9;
         for (int x = lx1; x <= lx2; x++) {
             for (int z = lz1; z <= lz2; z++) {
                 boolean wall = x == lx1 || x == lx2 || z == lz1 || z == lz2;
                 if (!wall) continue;
                 for (int yy = y + 1; yy <= top; yy++) {
-                    boolean door = z == lz2 && Math.abs(x) <= 2 && yy <= y + 4;
-                    boolean win = (z == lz2 && Math.abs(x) >= 4 && Math.abs(x) <= 6 && yy >= y + 2 && yy <= y + 4)
-                            || ((x == lx1 || x == lx2) && z >= -61 && z <= -57 && yy >= y + 2 && yy <= y + 4);
-                    BlockData blk = door ? Palette.AIR
-                            : win ? Palette.YELLOW_GLASS
-                            : (x == lx1 || x == lx2) && (z == lz1 || z == lz2) ? DARK_OAK_LOG
-                            : yy == y + 1 ? Palette.STONE_BRICKS : PALE_OAK;
+                    // Grand open arched doorway (x -3..3, y+1..y+6) framed beneath the floating sign!
+                    boolean door = z == lz2 && Math.abs(x) <= 3 && yy <= y + 6
+                            && !(Math.abs(x) == 3 && yy == y + 6);
+                    boolean timberPost = (x == lx1 || x == lx2 || Math.abs(x) == 4 || Math.abs(x) == 9)
+                            && (z == lz1 || z == lz2);
+                    boolean sidePost = (x == lx1 || x == lx2) && (z == -62 || z == -58 || z == -66);
+                    boolean beamY = yy == y + 5 || yy == top;
+                    boolean frontWin = z == lz2 && ((Math.abs(x) >= 6 && Math.abs(x) <= 8) || (Math.abs(x) >= 11 && Math.abs(x) <= 12))
+                            && ((yy >= y + 2 && yy <= y + 4) || (yy >= y + 6 && yy <= y + 8));
+                    boolean sideWin = (x == lx1 || x == lx2) && ((z >= -65 && z <= -63) || (z >= -61 && z <= -59))
+                            && (yy >= y + 2 && yy <= y + 4 || yy >= y + 6 && yy <= y + 7);
+
+                    BlockData blk;
+                    if (door) blk = Palette.AIR;
+                    else if (frontWin || sideWin) blk = yellowPane;
+                    else if (timberPost || sidePost) blk = DARK_OAK_LOG;
+                    else if (beamY) blk = (z == lz1 || z == lz2) ? DARK_OAK_LOG_X : DARK_OAK_LOG_Z;
+                    else if (yy <= y + 2) blk = (yy == y + 1) ? DEEPSLATE_BRICKS : Palette.STONE_BRICKS;
+                    else blk = (yy % 2 == 0) ? PALE_OAK : CALCITE;
                     bp.set(x, yy, z, blk);
                 }
             }
         }
-        // Steep overhanging snowy gable roof over the lodge (ridge along X)
-        for (int i = 0; i <= 7; i++) {
+        // Front festive window flower-boxes & warm exterior lanterns
+        for (int wx : new int[]{-12, -11, -8, -7, -6, 6, 7, 8, 11, 12}) {
+            bp.set(wx, y + 1, lz2 + 1, Palette.SPRUCE_LEAVES);
+            if (Math.abs(wx) == 7 || Math.abs(wx) == 11) bp.set(wx, y + 2, lz2 + 1, Palette.LANTERN);
+        }
+
+        // 7. Grand Entrance Portico framing the floating TNT Run sign at (0.5, DECK+5.2, -52.5)
+        // Portico pillars at x = -4, +4, z = -52; eaves arch at y+8..y+10 (completely clear of sign at y+5.2!)
+        for (int px : new int[]{-4, 4}) {
+            for (int yy = y + 1; yy <= y + 8; yy++) bp.set(px, yy, -52, DARK_OAK_LOG);
+            bp.set(px, y + 1, -51, deepWall);
+            bp.set(px, y + 2, -51, Palette.LANTERN);
+            bp.set(px, y + 7, -53, DARK_OAK_LOG_Z);
+        }
+        for (int x = -5; x <= 5; x++) {
+            int archY = y + 8 + (int) Math.round(Math.max(0, 2.5 - Math.abs(x) * 0.55));
+            bp.set(x, archY, -52, (Math.abs(x) == 0) ? Palette.GOLD : Palette.DARK_OAK_PLANKS);
+            bp.set(x, archY + 1, -52, SNOW);
+            if (Math.abs(x) <= 3) bp.set(x, y + 8, -53, Palette.SPRUCE_LEAVES);
+        }
+        bp.set(0, y + 9, -51, Palette.GOLD);
+        bp.set(0, y + 10, -51, Palette.OCHRE_FROGLIGHT);
+        bp.set(-3, y + 7, -52, Palette.HANGING_LANTERN);
+        bp.set(3, y + 7, -52, Palette.HANGING_LANTERN);
+
+        // 8. Steep Overhanging Snowy Alpine Gable Roof + Oxidized Copper Eaves + Exposed Rafters
+        for (int i = 0; i <= 9; i++) {
             int za = lz1 - 1 + i, zb = lz2 + 1 - i;
             for (int x = lx1 - 1; x <= lx2 + 1; x++) {
                 if (za < zb) {
-                    bp.set(x, top + 1 + i, za, Palette.stairs(i == 0 ? "dark_oak_stairs" : "smooth_quartz_stairs", Dir.SOUTH, false));
-                    bp.set(x, top + 1 + i, zb, Palette.stairs(i == 0 ? "dark_oak_stairs" : "smooth_quartz_stairs", Dir.NORTH, false));
+                    boolean trim = (i == 0 || x == lx1 - 1 || x == lx2 + 1);
+                    String st = trim ? "dark_oak_stairs" : "smooth_quartz_stairs";
+                    bp.set(x, top + 1 + i, za, Palette.stairs(st, Dir.SOUTH, false));
+                    bp.set(x, top + 1 + i, zb, Palette.stairs(st, Dir.NORTH, false));
                 } else if (za == zb) {
-                    bp.set(x, top + 1 + i, za, SNOW);
+                    bp.set(x, top + 1 + i, za, (Math.floorMod(x, 3) == 0) ? OXIDIZED_COPPER : SNOW);
                     bp.set(x, top + 2 + i, za, Palette.snowLayer(2));
                 }
                 if (x == lx1 || x == lx2) {
-                    for (int gz = za + 1; gz < zb; gz++) bp.set(x, top + 1 + i, gz, Palette.SPRUCE_PLANKS);
+                    for (int gz = za + 1; gz < zb; gz++) {
+                        boolean gableWin = (i >= 2 && i <= 4 && Math.abs(gz - (-62)) <= 1);
+                        bp.set(x, top + 1 + i, gz, gableWin ? Palette.YELLOW_GLASS : Palette.SPRUCE_PLANKS);
+                    }
                 }
             }
         }
-        // Stone hearth fireplace inside back wall + tall smoking chimney
-        for (int x = -2; x <= 2; x++) {
-            for (int yy = y + 1; yy <= y + 4; yy++) {
-                bp.set(x, yy, lz1 + 1, Math.abs(x) <= 1 && yy <= y + 2 ? Palette.AIR : Palette.STONE_BRICKS);
+        // Exposed dark-oak interior rafters & grand hanging golden chandelier!
+        for (int rx : new int[]{-9, -4, 4, 9}) {
+            for (int z = lz1 + 1; z <= lz2 - 1; z++) bp.set(rx, top, z, DARK_OAK_LOG_Z);
+        }
+        // Grand Chandelier at (0, y+6..y+12, -62)
+        for (int cy = y + 9; cy <= top + 7; cy++) bp.set(0, cy, -62, Palette.CHAIN);
+        bp.set(0, y + 8, -62, Palette.GOLD);
+        bp.set(0, y + 7, -62, Palette.OCHRE_FROGLIGHT);
+        for (Dir d : Dir.values()) {
+            bp.set(d.dx, y + 8, -62 + d.dz, Palette.DARK_OAK_FENCE);
+            bp.set(d.dx * 2, y + 8, -62 + d.dz * 2, Palette.GOLD);
+            bp.set(d.dx * 2, y + 7, -62 + d.dz * 2, Palette.HANGING_LANTERN);
+            bp.set(d.dx * 2, y + 9, -62 + d.dz * 2, Palette.LANTERN);
+        }
+
+        // 9. Monumental Stone-Brick Hearth Fireplace (x -4..4, z -69) & Tall Smoking Chimney
+        for (int x = -4; x <= 4; x++) {
+            for (int yy = y + 1; yy <= y + 6; yy++) {
+                boolean firebox = Math.abs(x) <= 2 && yy <= y + 3;
+                boolean mantle = yy == y + 4;
+                BlockData m = firebox ? Palette.AIR
+                        : mantle ? CHISELED_TUFF
+                        : (Math.abs(x) == 4 ? DEEPSLATE_BRICKS : Palette.STONE_BRICKS);
+                bp.set(x, yy, lz1 + 1, m);
             }
         }
+        bp.set(-1, y + 1, lz1 + 1, Palette.CAMPFIRE);
         bp.set(0, y + 1, lz1 + 1, Palette.CAMPFIRE);
-        for (int yy = y + 1; yy <= top + 10; yy++) {
-            for (int dx = -1; dx <= 1; dx++) bp.set(dx, yy, lz1, Palette.STONE_BRICKS);
-        }
-        bp.set(0, top + 11, lz1, Palette.CAMPFIRE);
-        // Red carpet runner, indoor Christmas tree, wrapped presents & warm festoon garlands!
-        for (int z = lz1 + 3; z <= LOBBY_Z2 - 2; z++) {
-            for (int x = -1; x <= 1; x++) bp.set(x, y + 1, z, Palette.of(Material.RED_CARPET));
-        }
-        // Indoor corner Christmas tree inside lodge (-5, y+1, -60) + wrapped gifts (+5, y+1, -60)
-        for (int dy = 1; dy <= 5; dy++) bp.set(-5, y + dy, -60, Palette.SPRUCE_LOG);
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (Math.abs(dx) + Math.abs(dz) <= 1) bp.set(-5 + dx, y + 4, -60 + dz, Palette.SPRUCE_LEAVES);
-                bp.set(-5 + dx, y + 2, -60 + dz, (dx == 0 && dz == 0) ? Palette.SPRUCE_LOG : Palette.SPRUCE_LEAVES);
-                if (Math.abs(dx) + Math.abs(dz) <= 1) bp.set(-5 + dx, y + 3, -60 + dz, Palette.SPRUCE_LEAVES);
+        bp.set(1, y + 1, lz1 + 1, Palette.CAMPFIRE);
+        bp.set(0, y + 5, lz1 + 2, Palette.GOLD);
+        bp.set(-2, y + 5, lz1 + 2, Palette.LANTERN);
+        bp.set(2, y + 5, lz1 + 2, Palette.LANTERN);
+        for (int yy = y + 1; yy <= top + 13; yy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (Math.abs(dx) == 2 && yy > top + 6) continue;
+                bp.set(dx, yy, lz1, (yy % 5 == 0) ? TUFF_BRICKS : Palette.STONE_BRICKS);
             }
         }
-        bp.set(-5, y + 5, -60, Palette.GOLD);
-        bp.set(5, y + 1, -61, Palette.RED);
-        bp.set(6, y + 1, -60, Palette.GREEN);
-        bp.set(5, y + 2, -61, Palette.GOLD);
-        // Festive greenery arch framing the lodge doorway
-        for (int dx = -3; dx <= 3; dx++) {
-            int ay = y + 5 + (Math.abs(dx) <= 1 ? 1 : 0);
-            bp.set(dx, ay, lz2 + 1, (dx == 0) ? Palette.GOLD : Palette.SPRUCE_LEAVES);
+        bp.set(0, top + 14, lz1, Palette.CAMPFIRE);
+
+        // 10. Grand 9-Block Indoor Decorated Christmas Tree (west hall: -9, y+1, -62) + Presents
+        int tx = -9, tz = -62;
+        for (int dy = 1; dy <= 7; dy++) bp.set(tx, y + dy, tz, Palette.SPRUCE_LOG);
+        for (int dy = 2; dy <= 7; dy++) {
+            int rad = (dy <= 3) ? 2 : (dy <= 5 ? 1 : 0);
+            for (int dx = -rad; dx <= rad; dx++) {
+                for (int dz = -rad; dz <= rad; dz++) {
+                    if (dx == 0 && dz == 0 && dy < 7) continue;
+                    if (Math.abs(dx) + Math.abs(dz) > rad + (dy == 2 ? 1 : 0)) continue;
+                    boolean orn = (Math.abs(dx) == rad || Math.abs(dz) == rad) && ((dx + dz + dy) % 3 == 0);
+                    BlockData b = orn ? ((dy % 2 == 0) ? Palette.RED : Palette.GOLD) : Palette.SPRUCE_LEAVES;
+                    bp.set(tx + dx, y + dy, tz + dz, b);
+                }
+            }
         }
-        bp.set(-3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
-        bp.set(3, y + 5, lz2 + 1, Palette.HANGING_LANTERN);
-        bp.set(0, y + 5, -59, Palette.LIGHT);
+        bp.set(tx, y + 8, tz, Palette.GOLD);
+        bp.set(tx, y + 9, tz, Palette.OCHRE_FROGLIGHT);
+        bp.set(tx - 2, y + 1, tz + 2, Palette.RED);
+        bp.set(tx - 1, y + 1, tz + 2, Palette.GREEN);
+        bp.set(tx + 2, y + 1, tz + 1, LIGHT_BLUE_CONCRETE);
+        bp.set(tx + 2, y + 2, tz + 1, Palette.GOLD);
+
+        // 11. Cozy Bookshelf & Trophy Reading Alcove (east hall: x +8..+13, z -66..-58)
+        for (int z = -66; z <= -58; z++) {
+            for (int yy = y + 1; yy <= y + 4; yy++) {
+                if (z >= -65 && z <= -63 && yy >= y + 2) continue; // keep side window clear!
+                if (z >= -61 && z <= -59 && yy >= y + 2) continue;
+                bp.set(13, yy, z, (yy == y + 4) ? spruceSlab : Palette.of(Material.BOOKSHELF));
+            }
+        }
+        for (int x = 8; x <= 11; x++) {
+            for (int z = -64; z <= -60; z++) {
+                bp.set(x, y + 1, z, (x == 8 || x == 11 || z == -64 || z == -60) ? goldCarpet : redCarpet);
+            }
+        }
+        bp.set(9, y + 1, -62, Palette.DARK_OAK_FENCE);
+        bp.set(9, y + 2, -62, Palette.LANTERN);
+        bp.set(11, y + 1, -63, Palette.stairs("spruce_stairs", Dir.EAST, false));
+        bp.set(11, y + 1, -61, Palette.stairs("spruce_stairs", Dir.EAST, false));
+        // Warm invisible fill lights so interior & wings glow evenly
+        bp.set(-9, y + 6, -59, Palette.LIGHT);
+        bp.set(9, y + 6, -59, Palette.LIGHT);
+        bp.set(0, y + 5, -56, Palette.LIGHT);
+        bp.set(-12, y + 4, -45, Palette.LIGHT);
+        bp.set(12, y + 4, -45, Palette.LIGHT);
+    }
+
+    private static BlockData STONE_BRICKS_OR_QUARTZ(int x) {
+        return Math.abs(x) == 4 ? CHISELED_QUARTZ : Palette.STONE_BRICKS;
     }
 
     // =====================================================================================

@@ -16,8 +16,8 @@ final class DropperLevels {
     static final String EASY = "easy", MEDIUM = "medium", HARD = "hard";
     /** Half-width of each 39x39 shaft (originX = cx - 19, originZ = cz - 19). */
     static final int HALF = 19;
-    /** Base Y offset where local ly = 0 is pasted (world Y 0..235). */
-    static final int BASE_Y = 0;
+    /** Base Y offset where local ly = 0 is pasted (world Y -58..178, strictly below Minecraft's y=192 cloud layer!). */
+    static final int BASE_Y = -58;
 
     static final List<Level> LEVELS = buildLevels();
 
@@ -78,7 +78,7 @@ final class DropperLevels {
     }
 
     static Location visitLocation(World w) {
-        return new Location(w, 0.5, 165.0, 118.5, 180f, 18f);
+        return new Location(w, 0.5, BASE_Y + 165.0, 118.5, 180f, 18f);
     }
 
     static Location finishSpot(World w) {

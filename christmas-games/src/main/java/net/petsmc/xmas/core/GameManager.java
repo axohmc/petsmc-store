@@ -16,6 +16,8 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -476,6 +478,22 @@ public final class GameManager implements Listener {
         if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
             leaveSoon(e.getPlayer());
         }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLeaveItemEntityUse(PlayerInteractEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!Items.isLeaveItem(p.getInventory().getItemInMainHand())) return;
+        e.setCancelled(true);
+        leaveSoon(p);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLeaveItemEntityAtUse(PlayerInteractAtEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!Items.isLeaveItem(p.getInventory().getItemInMainHand())) return;
+        e.setCancelled(true);
+        leaveSoon(p);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

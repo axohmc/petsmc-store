@@ -1,6 +1,7 @@
 package net.petsmc.xmas.core;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.petsmc.xmas.XmasGames;
 import net.petsmc.xmas.build.Blueprint;
 import net.petsmc.xmas.build.BuildQueue;
@@ -311,7 +312,7 @@ public abstract class BaseGame implements GameMode, Listener {
 
     private void cleanup(Player p) {
         p.clearTitle();
-        p.sendActionBar(Component.empty());
+        CoreActionBar.clear(p);
         showAll(p);
     }
 
@@ -358,7 +359,7 @@ public abstract class BaseGame implements GameMode, Listener {
         lore.addAll(statusLines(p).stream().map(Msg::noItalic).toList());
         lore.add(Component.empty());
         lore.add(Msg.item(ready ? "menu.click-to-play" : "menu.not-ready"));
-        return Items.named(iconMaterial(), Msg.noItalic(Msg.parse(name())), lore);
+        return Items.named(iconMaterial(), Msg.noItalic(Msg.parse(name()).decorate(TextDecoration.BOLD)), lore);
     }
 
     /** Placeholder pairs for the menu tooltip's description and facts (arenas: min, max). */
@@ -530,9 +531,9 @@ public abstract class BaseGame implements GameMode, Listener {
         return true;
     }
 
-    /** No-op: the Leave bed was removed so hotbar slot 9 stays free for the player's Backpack. */
+    /** Gives the unified Leave Game door in {@link Items#LEAVE_SLOT} (slot 8 / index 7, left of Backpack). */
     protected void giveLeaveItem(Player p) {
-        // intentionally empty (players use /xmas leave or /spawn)
+        Items.giveLeaveItem(p);
     }
 
     /** Msg.send to every player in this game. */

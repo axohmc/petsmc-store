@@ -5,10 +5,12 @@ import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.petsmc.xmas.build.Blueprint;
 import net.petsmc.xmas.core.ArenaGame;
+import net.petsmc.xmas.core.CoreActionBar;
 import net.petsmc.xmas.core.Items;
 import net.petsmc.xmas.core.LeaveReason;
 import net.petsmc.xmas.core.Msg;
 import net.petsmc.xmas.core.Sfx;
+import net.petsmc.xmas.core.TipHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -58,7 +60,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class TntRunGame extends ArenaGame {
 
     /** Bump whenever the map code changes: the world rebuilds. */
-    static final int MAP_VERSION = 8;
+    static final int MAP_VERSION = 9;
 
     private static final int FEATHER_SLOT = 0;
     private static final String JUMP_TAG = "tntrun-jump";
@@ -156,7 +158,7 @@ public final class TntRunGame extends ArenaGame {
             t.text(Msg.component(key("lobby-sign")));
             t.setBillboard(Display.Billboard.VERTICAL);
             t.setShadowed(true);
-            t.setBackgroundColor(org.bukkit.Color.fromARGB(110, 20, 30, 40));
+            t.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
             t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
                     new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.8f, 1.8f, 1.8f), new org.joml.AxisAngle4f()));
         });
@@ -364,7 +366,13 @@ public final class TntRunGame extends ArenaGame {
             p.setFlying(false);
             p.setAllowFlight(false);
         }
-        for (Player p : players()) p.sendActionBar(net.kyori.adventure.text.Component.empty());
+        for (Player p : players()) CoreActionBar.clear(p);
+    }
+
+    @Override
+    protected String[] activeSidebarDetail(Player p) {
+        int left = jumps.getOrDefault(p.getUniqueId(), 0);
+        return new String[]{"Double Jumps", (left > 0 ? "&#4DDC1E" : "&#FF4444") + left};
     }
 
     @Override
@@ -573,7 +581,7 @@ public final class TntRunGame extends ArenaGame {
                     "jumps", String.valueOf(n));
             it.setAmount(Math.min(64, n));
         }
-        inv.setItem(FEATHER_SLOT, Items.tag(it, JUMP_TAG));
+        inv.setItem(FEATHER_SLOT, TipHook.restyle(Items.tag(it, JUMP_TAG), p));
     }
 
     private void doubleJump(Player p) {

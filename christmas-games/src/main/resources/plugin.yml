@@ -2,13 +2,13 @@ name: XmasGames
 version: '${version}'
 main: net.petsmc.xmas.XmasGames
 api-version: '26.2'
-description: "Christmas Games: TNT Run, Spleef, Chimney Drop and Santa's Sneak."
+description: "Christmas Games: TNT Run, Spleef, Chimney Drop and Ice Skating."
 authors: [PetsMC]
 website: https://petsmc.net
 load: POSTWORLD
 # After Multiverse: its auto-import only takes worlds that are already loaded when it starts, so the game
 # worlds made after it are never imported (and loaded later without the void generator).
-softdepend: [Multiverse-Core]
+softdepend: [Multiverse-Core, PlaceholderAPI, PetsCore, PetsHotbar, PetsTooltips]
 commands:
   xmas:
     description: Christmas Games menu and commands.

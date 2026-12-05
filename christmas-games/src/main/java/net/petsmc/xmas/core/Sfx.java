@@ -52,9 +52,34 @@ public final class Sfx {
         if (l != null && l.getWorld() != null) l.getWorld().playSound(l, s, cat, volume, pitch);
     }
 
-    /** Menu / button click. */
+    /** Plays a PetsMC house sound on Java and a vanilla equivalent on Bedrock. */
+    public static void playCustom(Player p, String javaId, Sound bedrockFallback, SoundCategory cat, float volume, float pitch) {
+        if (p == null || !p.isOnline()) return;
+        if (Bedrock.is(p) || javaId == null || javaId.isEmpty()) {
+            p.playSound(p.getLocation(), bedrockFallback, cat, volume, pitch);
+        } else {
+            p.playSound(p.getLocation(), javaId, cat, volume, pitch);
+        }
+    }
+
+    /** Menu window open (PetsMC house convention: block.chest.open on MASTER). */
+    public static void open(Player p) {
+        play(p, Sound.BLOCK_CHEST_OPEN, SoundCategory.MASTER, 0.45f, 1.0f);
+    }
+
+    /** Menu / button click (PetsMC house sound: sounds:ui_click on Java, ui.button.click on Bedrock). */
     public static void click(Player p) {
-        play(p, Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+        playCustom(p, "sounds:ui_click", Sound.UI_BUTTON_CLICK, SoundCategory.MASTER, 0.45f, 1.15f);
+    }
+
+    /** Locked / Coming Soon click (PetsMC house sound: sounds:trash on Java, bass on Bedrock). */
+    public static void locked(Player p) {
+        playCustom(p, "sounds:trash", Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.MASTER, 0.35f, 1.0f);
+    }
+
+    /** Reward / Candy Canes gain (PetsMC house sound: sounds:money_gain on Java, xp orb on Bedrock). */
+    public static void reward(Player p) {
+        playCustom(p, "sounds:money_gain", Sound.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.MASTER, 0.5f, 1.2f);
     }
 
     /** A click on the Santa NPC: a soft two-bell jingle. */
@@ -110,9 +135,9 @@ public final class Sfx {
         play(p, Sound.BLOCK_BELL_USE, SoundCategory.MASTER, 0.8f, 0.7f);
     }
 
-    /** Refused action. */
+    /** Refused action (PetsMC house sound: sounds:trash on Java, bass on Bedrock). */
     public static void error(Player p) {
-        play(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
+        playCustom(p, "sounds:trash", Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.MASTER, 0.5f, 0.7f);
     }
 
     /** Win fanfare + the first bar of "Jingle Bells" on bells. */

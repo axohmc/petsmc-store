@@ -2,7 +2,6 @@ package net.petsmc.xmas.core;
 
 import net.petsmc.xmas.XmasGames;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -61,12 +60,12 @@ public final class Rewards {
 
     /**
      * Awards Candy Canes immediately (via PetsPickups counter, unaffected by stash restore) and
-     * shows a celebratory chat line + chime.
+     * shows a celebratory chat line + chime. Returns the actual amount awarded (0 if none).
      */
-    public static void giveCandyCanes(Player p, int amount, String reason) {
-        if (p == null || !p.isOnline() || amount <= 0 || !candyEnabled()) return;
+    public static int giveCandyCanes(Player p, int amount, String reason) {
+        if (p == null || !p.isOnline() || amount <= 0 || !candyEnabled()) return 0;
         String tpl = candyCommand();
-        if (tpl == null || tpl.isBlank()) return;
+        if (tpl == null || tpl.isBlank()) return 0;
         String cmd = tpl.replace("%player%", p.getName())
                 .replace("%uuid%", p.getUniqueId().toString())
                 .replace("%amount%", String.valueOf(amount));
@@ -75,14 +74,15 @@ public final class Rewards {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
         } catch (Exception e) {
             plugin.getLogger().warning("Candy Canes command failed (" + cmd + "): " + e);
-            return;
+            return 0;
         }
         if (reason != null && !reason.isBlank() && Msg.has("rewards.candy-canes")) {
             Msg.send(p, "rewards.candy-canes", "amount", Msg.num(amount), "reason", reason);
         } else if (Msg.has("rewards.candy-canes-simple")) {
             Msg.send(p, "rewards.candy-canes-simple", "amount", Msg.num(amount));
         }
-        Sfx.play(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.55f);
+        Sfx.reward(p);
+        return amount;
     }
 
     // ---------------------------------------------------------------- daily halving (solo games)
@@ -137,13 +137,13 @@ public final class Rewards {
      * Solo-game Candy Canes with the daily halving: the first time today a player claims {@code slot}
      * of {@code game} (e.g. "level-3", "lap-1", "finish") pays {@code base}, each further claim half
      * the one before, until the daily reset ({@code rewards.candy-canes.daily.*}).
+     * Returns the actual Candy Canes awarded (0 if daily cap reached or disabled).
      */
-    public static void giveDailyCandyCanes(Player p, String game, String slot, int base, String reason) {
-        if (p == null || base <= 0) return;
+    public static int giveDailyCandyCanes(Player p, String game, String slot, int base, String reason) {
+        if (p == null || base <= 0) return 0;
         XmasGames x = XmasGames.get();
         if (!dailyEnabled() || x == null || !candyEnabled()) {
-            giveCandyCanes(p, base, reason);
-            return;
+            return giveCandyCanes(p, base, reason);
         }
         UUID u = p.getUniqueId();
         long day = dayNumber(ZonedDateTime.now(dailyZone()), dailyResetTime());
@@ -165,10 +165,11 @@ public final class Rewards {
                         .replace("<nth>", ordinal(claims + 1))
                         .replace("<reset>", reset);
             }
-            giveCandyCanes(p, amount, shown);
+            return giveCandyCanes(p, amount, shown);
         } else if (Msg.has("rewards.candy-canes-none")) {
             Msg.send(p, "rewards.candy-canes-none", "reason", base0, "reset", reset);
         }
+        return 0;
     }
 
     private static String ordinal(long n) {

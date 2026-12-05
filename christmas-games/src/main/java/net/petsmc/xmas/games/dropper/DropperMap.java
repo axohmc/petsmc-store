@@ -55,22 +55,24 @@ final class DropperMap {
     }
 
     private static void buildValleyBase(Blueprint bp) {
+        BlockData moss = Palette.of(Material.MOSS_BLOCK);
+        BlockData greenTerr = Palette.of(Material.GREEN_TERRACOTTA);
         BlockData snow = Palette.SNOW_BLOCK;
-        BlockData calcite = Palette.of(Material.CALCITE);
         BlockData ice = Palette.PACKED_ICE;
         BlockData blueIce = Palette.BLUE_ICE;
-        // Compact valley bed covering x -145..145, z -68..70 at y 0..2, plus frozen lake south of Row 1
+        int baseY = DropperLevels.BASE_Y;
+        // Compact valley bed covering x -142..142, z -64..70 at baseY..baseY+3, plus frozen lake south of Row 1
         for (int x = -142; x <= 142; x++) {
             for (int z = -64; z <= 70; z++) {
                 // Don't overwrite inside any shaft footprint (shafts paste right after anyway, keep hollow)
                 if (inAnyShaft(x, z)) continue;
                 boolean lake = z >= 52 && Math.abs(x) <= 75;
                 if (lake) {
-                    bp.set(x, 0, z, (Math.abs(x + z) % 5 == 0) ? blueIce : ice);
+                    bp.set(x, baseY, z, (Math.abs(x + z) % 5 == 0) ? blueIce : ice);
                 } else {
                     double n = Shapes.noise2(901, x, z, 14.0);
-                    int h = (int) Math.round(n * 3.0);
-                    bp.set(x, h, z, (n > 0.72) ? calcite : snow);
+                    int h = baseY + (int) Math.round(n * 3.0);
+                    bp.set(x, h, z, (n > 0.78) ? snow : (n > 0.42 ? moss : greenTerr));
                 }
             }
         }
@@ -93,7 +95,7 @@ final class DropperMap {
             for (int dz = 0; dz < 39; dz++) {
                 double d = Math.hypot(dx - 19.0, dz - 19.0);
                 if (d >= 18.2 && d <= 20.2) {
-                    bp.set(x0 + dx, yTop, z0 + dz, Palette.SNOW_BLOCK);
+                    bp.set(x0 + dx, yTop, z0 + dz, ((dx + dz) % 5 == 0) ? Palette.GOLD : Palette.DARK_OAK_PLANKS);
                     if ((dx + dz) % 7 == 0) bp.set(x0 + dx, yTop + 1, z0 + dz, Palette.LANTERN);
                 }
             }

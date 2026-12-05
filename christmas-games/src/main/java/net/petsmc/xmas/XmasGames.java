@@ -11,6 +11,7 @@ import net.petsmc.xmas.core.Resources;
 import net.petsmc.xmas.core.Rewards;
 import net.petsmc.xmas.core.Stats;
 import net.petsmc.xmas.core.XmasCommand;
+import net.petsmc.xmas.core.XmasPlaceholders;
 import net.petsmc.xmas.core.CoreInit;
 import net.petsmc.xmas.core.VoidGenerator;
 import net.petsmc.xmas.npc.SantaNpc;
@@ -37,6 +38,7 @@ public final class XmasGames extends JavaPlugin {
     private GameWorldListener worldListener;
     private Menu menu;
     private SantaNpc npc;
+    private Object placeholders;
 
     /** The running plugin instance. */
     public static XmasGames get() {
@@ -79,6 +81,14 @@ public final class XmasGames extends JavaPlugin {
         }
         games.loadRegistry();
         games.enableAll();
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                placeholders = XmasPlaceholders.registerExpansion(this);
+                getLogger().info("Registered PlaceholderAPI expansion (%xmasgames_*%).");
+            } catch (Throwable t) {
+                getLogger().warning("Could not register PlaceholderAPI expansion: " + t);
+            }
+        }
         menu.start();
         npc.start();
         stash.restoreOnline();
@@ -111,6 +121,13 @@ public final class XmasGames extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (placeholders != null) {
+            try {
+                XmasPlaceholders.unregisterExpansion(placeholders);
+            } catch (Throwable ignored) {
+            }
+            placeholders = null;
+        }
         if (npc != null) npc.stop();
         if (menu != null) menu.stop();
         if (games != null) games.disableAll();
