@@ -215,8 +215,29 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
 }
 .tile:hover { transform: translateY(-6px); box-shadow: 0 14px 0 var(--rim); }
 .tile:active { transform: translateY(-2px); box-shadow: 0 10px 0 var(--rim); }
-.tile__text { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 14px; max-width: 58%; }
+.tile__text { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 58%; }
 .tile__title { font-size: 52px; }
+.tile__sub {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 5px;
+  border-radius: 10px; background: rgb(255 255 255 / .22); border: 2px solid rgb(255 255 255 / .36);
+  color: #fff; font: 900 14px/1.25 var(--f-body); letter-spacing: .01em;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--deep) 70%, transparent);
+  backdrop-filter: blur(2px);
+}
+.tile__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.tile__chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 4px;
+  border-radius: 9px; background: #fff; color: var(--deep);
+  border-bottom: 3px solid rgb(0 0 0 / .16);
+  font: 900 13px/1.1 var(--f-body); letter-spacing: .01em;
+}
+.tile__chip img { width: 18px; height: 18px; image-rendering: pixelated; }
+.tile__badge {
+  position: absolute; z-index: 4; top: -14px; right: 16px; padding: 6px 12px 5px;
+  background: #ffcc24; color: #93241e; font: 900 13px/1 var(--f-body); letter-spacing: .07em; text-transform: uppercase;
+  border: 2px solid #fff; border-bottom: 5px solid #f0951f; border-radius: 10px; transform: rotate(2.5deg);
+  box-shadow: 0 8px 16px -8px rgb(43 45 58 / .35);
+}
 .tile__clip { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .tile .art { position: absolute; z-index: 2; right: 3%; bottom: 0; height: 100%; display: flex; align-items: flex-end; justify-content: flex-end;
   transition: transform .18s; transform-origin: 70% 85%; pointer-events: none; }
@@ -239,11 +260,11 @@ main { display: flex; flex-direction: column; gap: 30px; padding-block: 30px 56p
 }
 .tile--ranks { grid-area: ranks; min-height: 220px; }
 .tile--ranks .art { height: 90%; top: 6%; bottom: auto; right: 3%; align-items: center; }
-.tile--ranks .tile__text { max-width: 46%; }
-.tile--club { grid-area: club; }
-.tile--club .art { height: 118%; right: -4%; bottom: -24%; }
-.tile--bundles .tile__text,
-.tile--club .tile__text { max-width: 52%; }
+.tile--ranks .tile__text { max-width: 50%; }
+.tile--club { grid-area: club; min-height: 188px; }
+.tile--club .art { height: 118%; right: -2%; bottom: -22%; }
+.tile--bundles .tile__text { max-width: 54%; }
+.tile--club .tile__text { max-width: 72%; }
 
 /* countdown tag (white chip over the tile's corner) */
 .timer {
@@ -492,8 +513,121 @@ a.deal:hover { background: #ff62b3; }
 .track__facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .fact { padding: 6px 10px 5px; border-radius: var(--r-sm); font: 900 13px/1 var(--f-body); color: var(--deep);
   background: color-mix(in srgb, var(--face) 16%, #fff); border: 2px solid color-mix(in srgb, var(--face) 45%, #fff); }
-.track__read { min-height: 24px; color: var(--ink-2); }
-.track__read b:not([class]) { color: var(--ink); }
+/* ---------------------------------------------------------------- page header strip (consistent across category pages) */
+.page-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
+  padding: 20px 26px;
+}
+.page-head__left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.page-head__title { font-size: 32px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.page-head__sub { color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.page-head__pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 5px; border-radius: 9px;
+  background: var(--cell); border: 2px solid var(--line); border-bottom-width: 3px;
+  color: var(--ink); font: 900 12.5px/1 var(--f-body); letter-spacing: .03em; text-transform: uppercase;
+}
+.pill.c-pink, .pill.c-gold, .pill.c-purple, .pill.c-blue, .pill.c-green, .pill.c-teal, .pill.c-orange {
+  background: color-mix(in srgb, var(--face) 13%, #fff);
+  border-color: color-mix(in srgb, var(--face) 38%, #fff);
+  border-bottom-color: color-mix(in srgb, var(--rim) 55%, #fff);
+  color: var(--deep);
+}
+
+/* ---------------------------------------------------------------- Pet Club page: clean hero + 4 core perks + Season Pass */
+.club-hero { display: grid; grid-template-columns: 248px minmax(0, 1fr); overflow: hidden; }
+.club-hero__art {
+  position: relative; display: grid; place-items: center; padding: 22px;
+  background-color: var(--face);
+  background-image: radial-gradient(closest-side, rgb(255 255 255 / .55), rgb(255 255 255 / 0)), var(--gl, none);
+  background-size: auto, 90px 144px;
+  border-right: 2px solid var(--line);
+}
+.club-hero__art .art { width: 100%; max-width: 184px; aspect-ratio: 1; display: grid; place-items: center; }
+.club-hero__art .art img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / .22)); animation: bob 4s ease-in-out infinite; }
+.club-hero__body { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 30px; min-width: 0; }
+.club-hero__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.club-hero__title { font: 400 36px/1 var(--f-display); color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
+.club-hero__desc { color: var(--ink-2); font-size: 15.5px; line-height: 1.55; max-width: 58ch; }
+.club-hero__cta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px;
+  padding-top: 6px; margin-top: 2px; border-top: 2px solid var(--line);
+}
+.club-hero__price { display: flex; flex-direction: column; gap: 2px; }
+.club-hero__price .price { font-size: 32px; }
+.club-hero__fine { color: var(--ink-3); font-size: 12.5px; font-weight: 800; }
+.club-hero__cta .btn { flex: 1 1 220px; max-width: 300px; min-height: 56px; font-size: 20px; }
+
+.club-perks { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 16px; }
+.club-perks__head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
+.club-perks__sub { color: var(--ink-3); font-size: 14px; }
+.cperk-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cperk {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  background: color-mix(in srgb, var(--face) 8%, #fff);
+  border: 2px solid color-mix(in srgb, var(--face) 32%, #fff);
+  border-left: 6px solid var(--face);
+  border-bottom: 4px solid color-mix(in srgb, var(--rim) 52%, #fff);
+  border-radius: var(--r-md);
+}
+.cperk__ic {
+  flex: 0 0 auto; width: 52px; height: 52px; display: grid; place-items: center;
+  border-radius: 12px; background: #fff;
+  border: 2px solid color-mix(in srgb, var(--face) 35%, #fff); border-bottom-width: 4px;
+}
+.cperk__ic img { width: 38px; height: 38px; }
+.cperk__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.cperk__top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.cperk__title { color: var(--ink); font: 400 20px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
+.cperk__tag {
+  padding: 3px 7px 2px; border-radius: 6px;
+  background: color-mix(in srgb, var(--face) 18%, #fff); color: var(--deep);
+  font: 900 11px/1 var(--f-body); letter-spacing: .06em; text-transform: uppercase;
+}
+.cperk__desc { color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
+
+/* Season Pass totals strip inside the Pet Pass card */
+.pass-loot {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+}
+.pass-loot li {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px;
+  padding: 10px 8px 9px; border-radius: 12px;
+  background: color-mix(in srgb, var(--face) 10%, #fff);
+  border: 2px solid color-mix(in srgb, var(--face) 32%, #fff);
+  border-bottom-width: 3px;
+}
+.pass-loot img { width: 32px; height: 32px; image-rendering: pixelated; }
+.pass-loot b { color: var(--deep); font: 400 16px/1.05 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.pass-loot small { color: var(--ink-2); font: 800 11.5px/1.2 var(--f-body); }
+
+.track__read {
+  display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 14px;
+  background: #fffaf0; border: 2px solid #ffe294; border-radius: 12px; color: var(--ink-2);
+}
+.track__read-ic {
+  flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center;
+  background: #fff; border: 2px solid #ffd56b; border-radius: 9px;
+}
+.track__read-ic img { width: 26px; height: 26px; }
+.track__read-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.track__read-tier {
+  padding: 3px 8px 2px; border-radius: 6px; background: #ffcc24; color: #93241e;
+  font: 900 12px/1 var(--f-body); letter-spacing: .04em; text-transform: uppercase;
+}
+.track__read-name { color: var(--ink); font: 400 18px/1.1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.track__read-desc { color: var(--ink-2); font-size: 14px; }
+.pass__pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.pass__pg {
+  min-width: 44px; padding: 6px 7px 5px; border-radius: 8px;
+  background: var(--cell); border: 2px solid var(--line); border-bottom-width: 3px;
+  color: var(--ink-2); font: 900 11.5px/1 var(--f-body); transition: background-color .1s, border-color .1s;
+}
+.pass__pg:hover { background: #fff; border-color: var(--edge); color: var(--ink); }
+.pass__pg[aria-current="true"] {
+  background: #ffcc24; border-color: #f0951f; color: #93241e;
+}
 /* ten tiers at a time like the game's /pass screen (T-1432, owner 2026-11-10: "clickable to go to the next row ... look the
  * same as that GUI"): number tabs over a gold PASS strip, Prev / Next in blue, "Tiers 21-30" between them */
 .pass { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: end; }
@@ -522,7 +656,10 @@ a.deal:hover { background: #ff62b3; }
 .pass__nav .btn[disabled] { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
 .pass__span { color: var(--ink-2); font: 900 16px/1 var(--f-body); text-align: center; }
 @media (max-width: 760px) { .tiers { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 38px; } .pass { grid-template-columns: minmax(0, 1fr); }
-  .pass__lab { display: none; } .track { padding: 18px 16px; } .pass__nav .btn { padding: 0 12px; } }
+  .pass__lab { display: none; } .track { padding: 18px 16px; }
+  .pass__nav { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pass__nav .btn { min-width: 0; width: 100%; padding: 0 12px; }
+  .pass__pages { grid-column: 1 / -1; order: 3; } }
 /* What it's for (T-1288, owner Axoh 2026-11-06: "show what they're USED for make icons for it and color code it"): under
  * Gems, Ranks and Pet Club, one tile for each use: the game's own 16 px icon at 4x on a white well, its name and one line
  * under it, the tile tinted in its meaning's colour like the Club's lines (STYLE_BIBLE "Words and their colours": Ride
@@ -545,7 +682,7 @@ a.deal:hover { background: #ff62b3; }
 .use__pic img { width: 80px; height: 80px; }   /* 16 px art at 4x: a multiple of 20 px at the desktop's 80 % (T-1267) */
 .use__name { position: relative; z-index: 3; --fill: #fff; font-size: 21px; margin-bottom: 4px; }   /* pure white letters, the stroke stays the tile colour (T-1403) */
 .use__line { position: relative; z-index: 3; color: var(--deep); font-size: 14px; font-weight: 800; line-height: 1.4; }
-.use__line b { font-weight: 900; color: inherit; }
+.use__line b { font-weight: 900; color: var(--deep) !important; background: rgb(255 255 255 / .42); padding: 0 4px; border-radius: 5px; }
 .use__from { position: relative; z-index: 3; margin-top: auto; padding: 5px 9px 4px; border-radius: var(--r-sm); background: #fff; border: 2px solid var(--line);
   color: var(--ink-3); font: 900 12px/1 var(--f-body); }
 .use__from b { color: var(--ink); }
@@ -572,18 +709,22 @@ a.deal:hover { background: #ff62b3; }
 .side { position: absolute; top: 0; bottom: 0; right: calc(100% + 24px); width: 250px; }
 .side__in { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .side__h { padding: 2px 4px 4px; font-size: 20px; }
-.side a { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px 8px 8px; text-decoration: none;
+.side a { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 7px 12px 7px 7px; text-decoration: none;
   background: color-mix(in srgb, var(--face) 12%, #fff); border: 2px solid color-mix(in srgb, var(--face) 36%, #fff);
   border-bottom: 5px solid color-mix(in srgb, var(--rim) 60%, #fff); border-radius: var(--r-md); color: var(--deep);
-  font: 400 19px/1.05 var(--f-display); letter-spacing: .03em; text-transform: uppercase; transition: transform .1s, background-color .1s; }
+  font: 400 18px/1.05 var(--f-display); letter-spacing: .03em; text-transform: uppercase; transition: transform .1s, background-color .1s; }
 .side a:hover { transform: translateX(3px); background: color-mix(in srgb, var(--face) 22%, #fff); }
 .side a[aria-current="page"] { background: var(--face); border-color: var(--rim); color: var(--text); text-shadow: 0 2px 0 var(--deep); }
-.side__ic { flex: 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 10px; background: #fff; }
+.side__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side__sub { font: 800 11.5px/1.15 var(--f-body); text-transform: none; letter-spacing: 0; color: color-mix(in srgb, var(--deep) 74%, #fff); text-shadow: none; }
+.side a[aria-current="page"] .side__sub { color: rgb(255 255 255 / .92); }
+.side__ic { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: #fff; }
 .side a[aria-current="page"] .side__ic { background: rgb(255 255 255 / .28); }
-.side__ic img { max-width: 42px; max-height: 42px; width: auto; height: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .18)); }
-.side__ic svg { width: 26px; height: 26px; }
-.side__tag { margin-left: auto; padding: 3px 6px 2px; border-radius: 6px; background: #ffcc24; color: #93241e; font: 900 10.5px/1 var(--f-body); letter-spacing: .06em; border-bottom: 3px solid #f0951f; text-shadow: none; }
-.side__home { margin-top: 4px; }
+.side__ic img { max-width: 38px; max-height: 38px; width: auto; height: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .18)); }
+.side__ic svg { width: 24px; height: 24px; }
+.side__tag { margin-left: auto; flex: 0 0 auto; padding: 3px 6px 2px; border-radius: 6px; background: #ffcc24; color: #93241e; font: 900 10px/1 var(--f-body); letter-spacing: .05em; border-bottom: 3px solid #f0951f; text-shadow: none; white-space: nowrap; }
+.side__sep { height: 2px; background: var(--line); margin: 2px 4px; border-radius: 2px; }
+.side__home { margin-top: 0; }
 /* too narrow for the left margin (1184 px of page plus 274 px of sidebar each side): a column inside the content */
 @media (max-width: 1799px) and (min-width: 761px) {
   .wrap.has-side { max-width: 1480px; }
@@ -600,8 +741,8 @@ a.deal:hover { background: #ff62b3; }
 .packs__h { font-size: 34px; }
 .packs__sub { margin-top: -10px; color: var(--ink-3); }
 .packs__sub b { color: #8a4ae0; }
-.packs__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.pack { position: relative; display: flex; flex-direction: column; overflow: hidden; }
+.packs__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.pack { position: relative; display: flex; flex-direction: column; overflow: hidden; flex: 0 1 calc((100% - 36px) / 3); min-width: 240px; }
 .pack__hero { position: relative; display: grid; place-items: center; min-height: 230px; padding: 40px 16px 14px;
   background-color: var(--face); background-image: radial-gradient(closest-side, rgb(255 255 255 / .7), rgb(255 255 255 / 0)), var(--gl, none);
   background-size: auto, 80px 128px; background-position: center, 8px 6px; }
@@ -618,7 +759,7 @@ a.deal:hover { background: #ff62b3; }
 .pack__body { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 18px 18px; border-top: 2px solid var(--line); background: var(--cell); }
 .pack__body .price { font-size: 28px; }
 .pack__body .btn { width: 100%; }
-@media (max-width: 1023px) { .packs__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1023px) { .pack { flex-basis: calc((100% - 18px) / 2); } }
 
 /* ---------------------------------------------------------------- bundle rows */
 .bundles { display: flex; flex-direction: column; gap: 18px; }
@@ -636,6 +777,9 @@ a.deal:hover { background: #ff62b3; }
 .bundle__body { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; min-width: 0; }
 .bundle__lead { color: var(--ink-3); font-size: 14px; }
 .incl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.incl--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bundle__link { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: #d9328f; font: 900 14px/1.2 var(--f-body); text-decoration: none; }
+.bundle__link:hover { text-decoration: underline; }
 .incl li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--cell); border: 2px solid var(--line); border-radius: var(--r-md); color: var(--ink); font-size: 15px; line-height: 1.3; min-width: 0; }
 .incl__ic { flex: 0 0 auto; width: 42px; height: 34px; display: grid; place-items: center; }
 .incl__ic img { max-width: 42px; max-height: 34px; width: auto; height: auto; }
@@ -678,35 +822,136 @@ a.deal:hover { background: #ff62b3; }
 .bcard__price { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .bcard__price .price { font-size: 32px; }
 
-/* ---------------------------------------------------------------- rank table */
-.cmp-wrap { overflow-x: auto; padding: 18px 4px 6px; margin-inline: -4px; }
+/* ---------------------------------------------------------------- rank table: color-coded vertical columns matching live rank badges */
+.rk-vip   { --rk-face: #8896b3; --rk-rim: #667494; --rk-deep: #2c354a; --rk-bg: #f4f6fb; --rk-alt: #eaeef7; --rk-hov: #dfe5f4; --rk-line: #cfd7e8; --rk-txt: #3a4661; }
+.rk-vipp  { --rk-face: #19b8ff; --rk-rim: #108bd6; --rk-deep: #123a7a; --rk-bg: #eefaff; --rk-alt: #dff4ff; --rk-hov: #cdeeff; --rk-line: #a4dfff; --rk-txt: #0c62a0; }
+.rk-mvp   { --rk-face: #45cf1e; --rk-rim: #2ca31c; --rk-deep: #10542b; --rk-bg: #effce9; --rk-alt: #e1f7d6; --rk-hov: #cef2bc; --rk-line: #98e47d; --rk-txt: #1b7316; }
+.rk-mvpp  { --rk-face: #aa5cf4; --rk-rim: #843cd8; --rk-deep: #371a7a; --rk-bg: #f7f0ff; --rk-alt: #eee1ff; --rk-hov: #e2ceff; --rk-line: #d0adfc; --rk-txt: #5b25a6; }
+.rk-mvppp { --rk-face: #ffa618; --rk-rim: #de750c; --rk-deep: #7a3107; --rk-bg: #fff8e6; --rk-alt: #ffefc7; --rk-hov: #ffe3a1; --rk-line: #ffcf63; --rk-txt: #994900; }
+
+.cmp-card { padding: 20px 18px 22px; overflow: hidden; }
+.cmp-wrap { overflow-x: auto; padding: 18px 2px 4px; margin-inline: -2px; }
 .cmp-pick { display: none; }
-.cmp { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
-.cmp th, .cmp td { padding: 10px 8px; text-align: center; vertical-align: middle; font-size: 14px; line-height: 1.3; }
-.cmp thead th { position: relative; vertical-align: bottom; padding: 18px 8px 14px; background: var(--panel); border: 2px solid var(--line); border-bottom: 5px solid var(--edge); }
-.cmp thead th:first-child { background: none; border: 0; }
-.cmp thead img { position: relative; z-index: 1; height: 52px; width: auto; max-width: 100%; margin: 0 auto 12px; object-fit: contain; }
-.cmp .tag-ph { height: 52px; margin: 0 auto 12px; max-width: 120px; }
-.cmp__name { position: relative; z-index: 3; display: block; color: var(--ink); font: 400 19px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
-.cmp__kind { position: relative; z-index: 3; display: block; margin-top: 5px; color: #2fb52a; font: 900 11px/1 var(--f-body); letter-spacing: .1em; text-transform: uppercase; }
-.cmp__kind--month { color: #ff4da9; }
-.cmp__pop { position: absolute; z-index: 4; top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px 3px; background: #19b8ff; color: #fff; font: 900 10.5px/1 var(--f-body); letter-spacing: .08em; border-bottom: 3px solid #1287d9; border-radius: 6px; }
-.cmp tbody th { text-align: left; color: var(--ink); font-weight: 800; background: var(--panel); border: 2px solid var(--line); }
-.cmp tbody td { background: var(--panel); border: 2px solid var(--line); color: var(--ink); font-weight: 900; }
-.cmp tbody tr.cmp__sec th { padding: 16px 4px 2px; background: none; border: 0; color: var(--ink); font: 400 20px/1 var(--f-display); text-transform: uppercase; letter-spacing: .04em; }
-.cmp tbody tr:first-child.cmp__sec th { padding-top: 2px; }
-.cmp .is-pop { background: #e3f6ff !important; border-color: #b9e6ff !important; }
-.cmp thead th.is-pop { border-bottom-color: #19b8ff !important; }
-/* the top rank's column all gold (owner 2026-11-05: "make mvp++ all gold on the tab too the background things for the
- * checks"), as the most popular one is blue */
-.cmp .is-top { background: #fff5cf !important; border-color: #ffe07a !important; }
-.cmp thead th.is-top { border-bottom-color: #f0951f !important; }
-.yes, .no { display: inline-block; width: 18px; height: 18px; vertical-align: middle; }
-.yes { color: #2fb52a; } .no { color: #ff4444; opacity: .7; }
-.cmp tfoot td { padding: 10px 4px 0; }
+.cmp { width: 100%; min-width: 880px; border-collapse: separate; border-spacing: 7px 0; table-layout: fixed; }
+.cmp th, .cmp td { padding: 10px 10px; text-align: center; vertical-align: middle; font-size: 13.5px; line-height: 1.35; border-radius: 0; }
+
+/* Rank column headers: bold colored cap + badge + name + inline price */
+.cmp thead th {
+  position: relative; vertical-align: bottom; padding: 0;
+  background: var(--rk-bg);
+  border-top: 2px solid var(--rk-line); border-left: 2px solid var(--rk-line); border-right: 2px solid var(--rk-line);
+  border-bottom: 3px solid var(--rk-line);
+  border-radius: 16px 16px 0 0;
+}
+.cmp thead th:first-child { background: none; border: 0; border-radius: 0; vertical-align: bottom; padding: 0 8px 14px; text-align: left; }
+.cmp__colhead {
+  display: flex; flex-direction: column; align-items: center; overflow: visible;
+}
+.cmp__cap {
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 20px 10px 14px; border-radius: 14px 14px 0 0;
+  background-color: var(--rk-face);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .22) 0%, transparent 55%), var(--gl, none);
+  background-size: auto, 70px 112px;
+  border-bottom: 4px solid var(--rk-rim);
+}
+.cmp thead img { position: relative; z-index: 2; height: 48px; width: auto; max-width: 92%; margin: 0 auto 8px; object-fit: contain; filter: drop-shadow(0 5px 5px rgb(0 0 0 / .24)); }
+.cmp__name { position: relative; z-index: 3; display: block; font-size: 22px; --fill: #fff; --stroke: var(--rk-deep); --o: 1.6px; }
+.cmp__meta { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px 11px; }
+.cmp__topprice { font: 400 22px/1 var(--f-display); color: var(--rk-txt); letter-spacing: .02em; }
+.cmp__topprice small { font: 900 11px/1 var(--f-body); opacity: .75; margin-left: 2px; }
+.cmp__kind { position: relative; z-index: 3; display: inline-block; padding: 3px 8px 2px; border-radius: 999px;
+  background: rgb(255 255 255 / .75); border: 1.5px solid var(--rk-line);
+  color: var(--rk-txt); font: 900 10.5px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; }
+.cmp__pop {
+  position: absolute; z-index: 5; top: -13px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: 4px 10px 3px; background: var(--rk-rim); color: #fff;
+  font: 900 10.5px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase;
+  border: 2px solid #fff; border-bottom: 4px solid var(--rk-deep); border-radius: 8px;
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / .35);
+}
+.cmp__legend { color: var(--ink-3); font: 800 12.5px/1.35 var(--f-body); }
+.cmp__legend b { display: block; color: var(--ink); font: 400 17px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+
+/* Section divider rows */
+.cmp tbody tr.cmp__sec th {
+  padding: 16px 12px 9px; background: none; border: 0; text-align: left;
+  color: var(--ink); font: 400 19px/1 var(--f-display); text-transform: uppercase; letter-spacing: .04em;
+}
+.cmp tbody tr:first-child.cmp__sec th { padding-top: 10px; }
+.cmp__sec-in { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.cmp__sec-sub { font: 800 12px/1.25 var(--f-body); text-transform: none; letter-spacing: 0; color: var(--ink-3); }
+.cmp tbody tr.cmp__sec td {
+  padding: 0; background: var(--rk-bg);
+  border-left: 2px solid var(--rk-line); border-right: 2px solid var(--rk-line);
+  border-bottom: 2px solid var(--rk-line);
+}
+
+/* Perk data rows: unbroken vertical color columns + subtle zebra + row hover tracking */
+.cmp tbody tr.cmp__row th {
+  text-align: left; background: #fff; color: var(--ink);
+  border-left: 2px solid var(--line); border-right: 2px solid var(--line); border-bottom: 1.5px solid var(--line);
+  padding: 10px 12px; transition: background-color .1s;
+}
+.cmp tbody tr.cmp__row:nth-of-type(even) th { background: #f8f9fc; }
+.cmp tbody tr.cmp__row.is-first th { border-top: 2px solid var(--line); border-top-left-radius: 12px; border-top-right-radius: 12px; }
+.cmp tbody tr.cmp__row.is-last th { border-bottom: 2px solid var(--line); border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+
+.perk-main { display: block; color: var(--ink); font-weight: 800; font-size: 14px; line-height: 1.3; }
+.perk-sub { display: block; color: var(--ink-3); font-weight: 700; font-size: 12px; line-height: 1.3; margin-top: 2px; }
+
+.cmp tbody tr.cmp__row td {
+  background: var(--rk-bg);
+  border-left: 2px solid var(--rk-line); border-right: 2px solid var(--rk-line);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--rk-line) 72%, #fff);
+  color: var(--rk-txt); font-weight: 900; transition: background-color .1s;
+}
+.cmp tbody tr.cmp__row:nth-of-type(even) td { background: var(--rk-alt); }
+.cmp tbody tr.cmp__row:hover th { background: #eef1f8; }
+.cmp tbody tr.cmp__row:hover td { background: var(--rk-hov); }
+
+/* Crisp check & muted dash badges + value pills + kit list */
+.ck {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px;
+  background: #fff; border: 2px solid #9be681; color: #26a822;
+  box-shadow: 0 2px 0 rgb(47 181 42 / .18);
+}
+.ck svg { width: 14px; height: 14px; }
+.no-dash {
+  display: inline-block; width: 14px; height: 3px; border-radius: 3px;
+  background: var(--rk-txt); opacity: .24; vertical-align: middle;
+}
+.rk-val { display: inline-block; font-size: 14.5px; font-weight: 900; color: var(--rk-txt); }
+.rk-hi {
+  display: inline-block; padding: 3px 9px 2px; border-radius: 999px;
+  background: #fff; border: 2px solid var(--rk-line);
+  color: var(--rk-txt); font: 900 13px/1.15 var(--f-body);
+}
+.kit-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.kit-lines li {
+  padding: 3px 6px; border-radius: 7px; background: rgb(255 255 255 / .68);
+  border: 1px solid color-mix(in srgb, var(--rk-line) 70%, #fff);
+  color: var(--rk-txt); font: 800 12px/1.25 var(--f-body);
+}
+.glow-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.glow-dot {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px;
+  background: rgb(255 255 255 / .78); border: 1px solid color-mix(in srgb, var(--rk-line) 70%, #fff);
+  font: 800 11.5px/1.15 var(--f-body); color: var(--ink);
+}
+.glow-dot i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+
+/* Table footer: rounded bottom cap of each color-coded pillar */
+.cmp tfoot td {
+  padding: 14px 10px 14px; background: var(--rk-bg);
+  border-left: 2px solid var(--rk-line); border-right: 2px solid var(--rk-line);
+  border-top: 2px solid var(--rk-line); border-bottom: 5px solid var(--rk-rim);
+  border-radius: 0 0 16px 16px;
+}
+.cmp tfoot td:first-child { background: none; border: 0; border-radius: 0; }
 .cmp tfoot .price { font-size: 22px; display: block; }
-.cmp tfoot .per { display: block; color: var(--ink-3); font: 900 11px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; margin: 6px 0 10px; }
-.cmp tfoot .btn { width: 100%; min-height: 42px; font-size: 15px; padding: 0 10px; }
+.cmp tfoot .per { display: block; color: var(--rk-txt); opacity: .78; font: 900 11px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; margin: 5px 0 10px; }
+.cmp tfoot .btn { width: 100%; min-height: 44px; font-size: 15.5px; padding: 0 10px; }
 .ranknote { color: var(--ink-3); font-size: 14px; text-align: center; }
 .ranknote b { color: var(--ink); }
 
@@ -860,6 +1105,12 @@ a.deal:hover { background: #ff62b3; }
   .tile--bundles .tile__text { max-width: 100%; }
   .tile--ranks .tile__title,
   .tile--bundles .tile__title { font-size: 26px; }
+  .tile--ranks .tile__sub,
+  .tile--bundles .tile__sub { display: none; }
+  .tile__sub { font-size: 12px; padding: 4px 8px 3px; }
+  .tile__chips { gap: 5px; }
+  .tile__chip { font-size: 11px; padding: 4px 7px 3px; }
+  .tile__badge { font-size: 10.5px; top: -10px; right: 6px; padding: 4px 7px 3px; }
   .tile--gems .art {
     height: 88%;
     right: 6%;
@@ -897,7 +1148,17 @@ a.deal:hover { background: #ff62b3; }
   .lbx__tab img { width: 32px; height: 32px; } .lbx__top img { width: 48px; height: 48px; }
   .info__ic { width: 40px; height: 40px; border-radius: 10px; } .info__ic img { width: 32px; height: 32px; }
   .tier__ic { width: 40px; height: 40px; } .tier__ic img { width: 32px; height: 32px; }
-  .feats, .incl { grid-template-columns: minmax(0, 1fr); }
+  .feats, .incl, .incl--3, .cperk-grid { grid-template-columns: minmax(0, 1fr); }
+  .club-hero { grid-template-columns: minmax(0, 1fr); }
+  .club-hero__art { border-right: 0; border-bottom: 2px solid var(--line); padding: 16px; }
+  .club-hero__art .art { max-width: 132px; }
+  .club-hero__body { padding: 18px; gap: 12px; }
+  .club-hero__title { font-size: 28px; }
+  .club-hero__cta .btn { max-width: none; }
+  .club-perks { padding: 18px 16px 20px; }
+  .pass-loot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-head { padding: 16px 18px; }
+  .page-head__title { font-size: 26px; }
   .prod { grid-template-columns: minmax(0, 1fr); }
   .prod__art { min-height: 260px; border-right: 0; border-bottom: 2px solid var(--line); }
   .prod__art .art { max-width: 220px; }
@@ -906,23 +1167,30 @@ a.deal:hover { background: #ff62b3; }
   .prod--single { grid-template-columns: minmax(0, 1fr); }
   .prod--single .prod__art { min-height: 0; } .prod--single .prod__art .art { max-width: 130px; }
   .prod--single .prod__main { padding: 16px 18px 18px; }
-  /* Ranks on a phone (T-1335): one rank at a time beside the perks, picked with the buttons above the table */
-  .cmp-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .cmp-pick button { min-height: 44px; padding: 4px 2px; background: var(--panel); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 10px;
-    color: var(--ink); font: 400 15px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
-  .cmp-pick button[aria-pressed="true"] { background: #19b8ff; border-color: #1287d9; color: #fff; text-shadow: 0 2px 0 #1d2f91; }
-  .cmp-wrap { overflow: visible; padding-top: 14px; }
-  .cmp { min-width: 0; table-layout: auto; border-spacing: 4px; }
+  /* Ranks on a phone (T-1335): one color-coded rank at a time beside the perks, picked with the buttons above the table */
+  .cmp-card { padding: 14px 12px 16px; }
+  .cmp-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+  .cmp-pick button { min-height: 44px; padding: 4px 2px; background: var(--rk-bg); border: 2px solid var(--rk-line); border-bottom: 4px solid var(--rk-rim); border-radius: 10px;
+    color: var(--rk-txt); font: 400 14.5px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+  .cmp-pick button[aria-pressed="true"] { background: var(--rk-face); border-color: var(--rk-rim); color: #fff; text-shadow: 0 2px 0 var(--rk-deep); }
+  .cmp-wrap { overflow: visible; padding-top: 18px; }
+  .cmp { min-width: 0; width: 100%; table-layout: auto; border-spacing: 5px 0; }
   .cmp col { width: auto !important; }
-  .cmp th, .cmp td { font-size: 13.5px; padding: 9px 8px; }
-  .cmp tbody td { width: 44%; }
-  .cmp thead img { height: 44px; margin-bottom: 8px; }
-  .cmp tfoot .btn { min-height: 46px; font-size: 16px; }
+  .cmp thead th:first-child, .cmp tbody th { width: 54%; }
+  .cmp th, .cmp td { font-size: 13px; padding: 9px 8px; }
+  .cmp tbody td { width: 46%; }
+  .cmp thead img { height: 42px; margin-bottom: 6px; }
+  .cmp__cap { padding: 16px 8px 12px; }
+  .cmp__name { font-size: 20px; }
+  .cmp__topprice { font-size: 20px; }
+  .cmp tfoot .btn { min-height: 44px; font-size: 15px; padding: 0 8px; }
   .cmp-wrap[data-col="0"] .cmp tr > :not(:first-child):not(:nth-child(2)) { display: none; }
   .cmp-wrap[data-col="1"] .cmp tr > :not(:first-child):not(:nth-child(3)) { display: none; }
   .cmp-wrap[data-col="2"] .cmp tr > :not(:first-child):not(:nth-child(4)) { display: none; }
   .cmp-wrap[data-col="3"] .cmp tr > :not(:first-child):not(:nth-child(5)) { display: none; }
   .cmp-wrap[data-col="4"] .cmp tr > :not(:first-child):not(:nth-child(6)) { display: none; }
+  .side__sub, .side__sep { display: none; }
+  .pack { flex-basis: 100%; }
   .bundle__hero { min-height: 0; padding: 16px 14px; }
   .bundle__hero .art img { max-height: 110px; }
   .bcard__hero { min-height: 0; padding: 22px 12px 14px; }
@@ -1069,11 +1337,11 @@ a.deal:hover { background: #ff62b3; }
   const PH = (slot, title, size, light) => ({ ph: slot, title, size, light });
   const CATS = [
     // green with a red present and a white bow (owner Axoh 2026-11-06 15:13, T-1262: "make the present red, background green, and bow white")
-    { key: 'bundles', name: 'Bundles', sub: 'The best perks all in one', c: 'green', tile: 'bundles', g: 'gift', art: { src: 'img/bundles_gift.webp', slot: 'have' }, ends: '2026-11-30T08:00:00Z' },
-    { key: 'gems', name: 'Gems', sub: 'Store currency', c: 'teal', tile: 'gems', g: 'gem', art: { src: 'img/gems_2500.webp', slot: 'have' } },
-    { key: 'ranks', name: 'Ranks', sub: 'Show off with a shiny tag!', c: 'blue', tile: 'ranks', g: 'crown', art: { src: 'img/ranks.webp', slot: 'have' } },
+    { key: 'bundles', name: 'Bundles', sub: 'Rank + Gems combos for less', sideSub: 'Starter & Rank combos', c: 'green', tile: 'bundles', g: 'gift', art: { src: 'img/bundles_gift.webp', slot: 'have' } },
+    { key: 'gems', name: 'Gems', sub: 'In-game store currency', sideSub: 'Up to +100% bonus', c: 'teal', tile: 'gems', g: 'gem', art: { src: 'img/gems_2500.webp', slot: 'have' } },
+    { key: 'ranks', name: 'Ranks', sub: 'Lifetime tags, boosts & /kits', sideSub: 'VIP through MVP++', c: 'blue', tile: 'ranks', g: 'crown', art: { src: 'img/ranks.webp', slot: 'have' } },
     // no Gem Vault (T-1287, owner Axoh 2026-11-06: "remove the gem vault off of the site thats gonna be a micro purchase in game")
-    { key: 'club', name: 'Pet Club', sub: 'Pet Pass + Gems every month', c: 'pink', tile: 'club', g: 'paw', art: { src: 'img/pet_club.webp', slot: 'have' } }
+    { key: 'club', name: 'Pet Club', sub: 'Monthly membership · $9.99/mo', sideSub: 'Pass + 3rd slot · $9.99', c: 'pink', tile: 'club', g: 'paw', art: { src: 'img/pet_club.webp', slot: 'have' } }
   ];
   const CAT = Object.fromEntries(CATS.map((c) => [c.key, c]));
 
@@ -1086,11 +1354,11 @@ a.deal:hover { background: #ff62b3; }
   ];
   const CLUB = [{ id: 'club', name: 'Pet Club', price: 9.99, sub: true, src: 'img/pet_club.webp' }];   // $9.99 with the Pet Pass in it (owner 2026-11-06, T-1245)
   const RANKS = [
-    { id: 'vip', name: 'VIP', kind: 'Lifetime', price: 4.99, per: '/ lifetime', src: 'img/rank_vip.webp' },
-    { id: 'vipp', name: 'VIP+', kind: 'Lifetime', price: 9.99, per: '/ lifetime', src: 'img/rank_vip_plus.webp' },
-    { id: 'mvp', name: 'MVP', kind: 'Lifetime', price: 19.99, per: '/ lifetime', src: 'img/rank_mvp.webp', pop: true },
-    { id: 'mvpp', name: 'MVP+', kind: 'Lifetime', price: 34.99, per: '/ lifetime', src: 'img/rank_mvp_plus.webp' },
-    { id: 'mvppp', name: 'MVP++', kind: 'Lifetime', price: 59.99, per: '/ lifetime', src: 'img/rank_mvp_plus_plus.webp', top: true }
+    { id: 'vip',   cls: 'rk-vip',   name: 'VIP',   kind: 'Lifetime', price: 4.99,  per: '/ lifetime', src: 'img/rank_vip.webp' },
+    { id: 'vipp',  cls: 'rk-vipp',  name: 'VIP+',  kind: 'Lifetime', price: 9.99,  per: '/ lifetime', src: 'img/rank_vip_plus.webp' },
+    { id: 'mvp',   cls: 'rk-mvp',   name: 'MVP',   kind: 'Lifetime', price: 19.99, per: '/ lifetime', src: 'img/rank_mvp.webp', pop: true, badge: 'Most Popular' },
+    { id: 'mvpp',  cls: 'rk-mvpp',  name: 'MVP+',  kind: 'Lifetime', price: 34.99, per: '/ lifetime', src: 'img/rank_mvp_plus.webp' },
+    { id: 'mvppp', cls: 'rk-mvppp', name: 'MVP++', kind: 'Lifetime', price: 59.99, per: '/ lifetime', src: 'img/rank_mvp_plus_plus.webp', top: true, badge: 'Best Value' }
   ];
   const Y = true, N = false;
   // a row starting with '#' is a section heading (T-1331, owner Axoh 2026-11-08: "add more perks that we have for the ranks
@@ -1140,7 +1408,8 @@ a.deal:hover { background: #ff62b3; }
     { id: 'b-mvppp', group: 'rank', name: 'MVP++ Bundle', chip: 'Bundle', c: 'teal', g: 'crown', src: 'img/bundle_mvp_plus_plus.webp', price: 69.99, was: 94.98, sale: true,
       incl: [['img/rank_mvp_plus_plus.webp', 'MVP++ Rank'], ['img/gems_5000.webp', '5,000 Gems']] },
     { id: 'b-club', group: 'month', name: 'Pet Club', chip: 'Monthly pass', c: 'pink', g: 'paw', src: 'img/pet_club.webp', lead: 'Every month while you are subscribed:', sub: true, price: 9.99,
-      incl: [['img/pet_pass.webp', 'The Pet Pass, every season', 'gold'], ['img/gems_1000.webp', '600 Gems', 'purple'], ['img/club_gift.webp', 'A Club-only cosmetic', 'pink'], ['img/club_tag.webp', 'Club badge and name colour', 'blue']],
+      incl: [['img/icons/paw_pink.png', '3rd active pet slot unlocked', 'pink'], ['img/pet_pass.webp', 'Full Season 1 Pet Pass (100 tiers)', 'gold'], ['img/gems_1000.webp', '600 Gems every month', 'purple'], ['img/club_gift.webp', 'Monthly cosmetic + Club badge', 'blue']],
+      moreHref: '#club', moreLabel: 'View all 100 Pet Pass tiers & benefits →',
       fine: 'Renews every month. Cancel any time.' }
   ];
   BUNDLES.forEach((b) => { ITEM[b.id] = { name: b.name, price: b.price, img: b.src, sub: !!b.sub, once: !!(b.sub || b.once), rank: false }; });
@@ -1272,7 +1541,8 @@ a.deal:hover { background: #ff62b3; }
   }
   function applyGlyphs(root) {
     root.querySelectorAll('[data-glyph]').forEach((el) => {
-      const c = getComputedStyle(el).getPropertyValue('--glyph').trim();
+      const st = getComputedStyle(el);
+      const c = st.getPropertyValue('--glyph').trim() || 'rgba(255,255,255,0.22)';
       if (c && GLYPHS[el.dataset.glyph]) el.style.setProperty('--gl', glyphURL([el.dataset.glyph], c));
     });
   }
@@ -1306,7 +1576,8 @@ a.deal:hover { background: #ff62b3; }
     const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
     return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
   }
-  const timerHTML = (iso) => `<span class="timer num" data-ends="${iso}">${left(iso)}</span>`;
+  const timerHTML = (iso) => (iso && new Date(iso) > Date.now()) ? `<span class="timer num" data-ends="${iso}">${left(iso)}</span>` : '';
+  const bestBundleSave = () => Math.max(0, ...BUNDLES.filter((b) => b.was).map((b) => Math.round((1 - b.price / b.was) * 100)));
 
 
   /* ------------------------------------------------------------ the limited deal (T-1251): the bundles' best % off, the sale's clock */
@@ -1496,12 +1767,29 @@ a.deal:hover { background: #ff62b3; }
 
   /* ------------------------------------------------------------ views */
   function home() {
-    const tiles = CATS.map((c) => `
+    const savePct = bestBundleSave();
+    const clubChips = `
+      <span class="tile__chips">
+        <span class="tile__chip"><img src="img/icons/paw_pink.png" alt="">3rd Pet Slot</span>
+        <span class="tile__chip"><img src="img/icons/pass_gold.png" alt="">Season 1 Pet Pass</span>
+        <span class="tile__chip"><img src="img/icons/gem_purple.png" alt="">600 Gems / mo</span>
+        <span class="tile__chip"><img src="img/icons/equip_pink.png" alt="">Monthly Cosmetic</span>
+      </span>`;
+    const tiles = CATS.map((c) => {
+      const badge = c.ends && new Date(c.ends) > Date.now()
+        ? timerHTML(c.ends)
+        : (c.key === 'bundles' && savePct > 0 ? `<span class="tile__badge">Save up to ${savePct}%</span>` : '');
+      return `
       <a class="tile tile--${c.tile} c-${c.c}" href="#${c.key}" data-glyph="${c.g}">
-        ${c.ends ? timerHTML(c.ends) : ''}
-        <span class="tile__text"><span class="tile__title lab">${esc(c.name)}</span></span>
+        ${badge}
+        <span class="tile__text">
+          <span class="tile__title lab">${esc(c.name)}</span>
+          <span class="tile__sub">${esc(c.sub)}</span>
+          ${c.key === 'club' ? clubChips : ''}
+        </span>
         ${c.tile === 'gems' || c.tile === 'club' ? `<span class="tile__clip">${artHTML(c.art)}</span>` : artHTML(c.art)}
-      </a>`).join('');
+      </a>`;
+    }).join('');
     // under the offers: the community goal and the recent buyers (T-1253), then the live boards (T-1251: no welcome and no How
     // to buy, "the clutter of how to buy and what pets is"); no thanks line under them (T-1253: "get rid of all of the bottom
     // text except for contact and copyright")
@@ -1527,34 +1815,51 @@ a.deal:hover { background: #ff62b3; }
       ['paw_blue', 'The <b class="t-blue">Club badge</b> and name colour.'],
       ['check_green', 'Billed monthly. <b class="t-green">Cancel anytime</b> using your PayNow receipt link or via Discord support.']] }) }
   };
-  const pickState = {};
-  function picker(key) {
-    const cat = CAT[key], P = PICK[key];
-    const st = pickState[key] || (pickState[key] = { i: 0, q: 1 });
-    const o = P.opts[st.i];
-    const info = P.info(o);
-    const art = o.src ? artHTML({ src: o.src, slot: 'have' }) : `<span class="art" data-slot="${o.ph.ph}">${phHTML(o.ph)}</span>`;
-    const opts = P.opts.length > 1 ? `<div class="opts" role="group" aria-label="Pick one">${P.opts.map((x, i) => `
-        <button class="opt c-${x.c || cat.c}${x.c ? ' opt--tint' : ''}" type="button" data-i="${i}" aria-pressed="${i === st.i}">${x.flag ? `<span class="opt__flag">${esc(x.flag)}</span>` : ''}${esc(x.name)}<small>${usd(x.price)} USD</small></button>`).join('')}</div>` : '';
-    const qty = P.qty ? `<div class="qty" role="group" aria-label="How many"><span class="qty__k">How many?</span>${[1, 2, 3, 5, 10].map((n) => `<button class="opt c-${cat.c}" type="button" data-q="${n}" aria-pressed="${n === st.q}">${n}x</button>`).join('')}</div>` : '';
-    const total = o.price * (P.qty ? st.q : 1);
-    const label = o.sub ? 'Subscribe' : 'Purchase';
+  /* Dedicated clean Pet Club page: compact Hero + 4 clear monthly benefits + Season 1 Pet Pass with loot summary */
+  function clubPage() {
+    const o = CLUB[0];
+    const perks = [
+      { c: 'pink',   ic: 'paw_pink',   tag: 'Instant',    title: '3rd Active Pet Slot',         desc: 'Equip 3 pets at once instead of 2 while your membership is active.' },
+      { c: 'gold',   ic: 'pass_gold',  tag: '100 Tiers',  title: `Full ${TRACK.season} Pet Pass`, desc: 'Unlock every tier on the seasonal Pass track as you play — exclusive to Pet Club.' },
+      { c: 'purple', ic: 'gem_purple', tag: 'Monthly',    title: '600 Gems Every Month',        desc: '600 Gems added directly to your balance automatically each billing month.' },
+      { c: 'blue',   ic: 'equip_pink', tag: 'Exclusive',  title: 'Monthly Cosmetic & Badge',    desc: 'A brand-new Club-only cosmetic each month plus the pink + Club badge and name colour.' }
+    ];
     return `
-      <section class="prod panel c-${cat.c}${P.opts.length === 1 && !P.qty ? ' prod--single' : ''}">
-        <div class="prod__art c-${o.c || cat.c}" data-glyph="${cat.g}">${cat.ends ? timerHTML(cat.ends) : ''}${art}</div>
-        <div class="prod__main">
-          <div class="prod__head"><h1 class="prod__title">${esc(cat.name)}</h1>${priceHTML(total, o.sub ? 'USD / month' : 'USD')}</div>
-          ${opts}${qty}
-          <button class="btn btn--block btn--xl c-green" type="button" data-add="${o.id}" data-qty="${P.qty ? st.q : 1}">${IC.cart}<span>${label}</span></button>
+      <section class="club-hero panel c-pink" aria-labelledby="club-h">
+        <div class="club-hero__art c-pink" data-glyph="paw">${artHTML({ src: o.src, slot: 'have' })}</div>
+        <div class="club-hero__body">
+          <div class="club-hero__tags">
+            <span class="pill c-pink">Monthly Membership</span>
+            <span class="pill c-gold">Includes ${esc(TRACK.season)} Pet Pass</span>
+          </div>
+          <h1 class="club-hero__title" id="club-h">Pet Club</h1>
+          <p class="club-hero__desc">Unlock a 3rd active pet slot, the full 100-tier Pet Pass, 600 monthly Gems, and a new Club-only cosmetic every month.</p>
+          <div class="club-hero__cta">
+            <div class="club-hero__price">
+              ${priceHTML(o.price, 'USD / month')}
+              <span class="club-hero__fine">Renews monthly · Cancel anytime via your PayNow receipt</span>
+            </div>
+            <button class="btn c-green" type="button" data-add="${o.id}">${IC.cart}<span>Subscribe</span></button>
+          </div>
         </div>
       </section>
-      ${usesHTML(key) /* T-1288, owner 2026-11-07 13:57: the info lines go "below the new 'what it can do' section" */}
-      <section class="info panel">
-        <h2 class="info__h plain">${esc(info.h)} <span class="c-${info.c || cat.c}">${esc(info.s)}</span></h2>
-        <ul>${info.lines.map(([ic, l]) => `<li${P.hl ? ` class="hl c-${ic.split('_')[1]}"` : ''}><span class="info__ic c-${ic.split('_')[1]}"><img class="px" src="img/icons/${ic}.png" alt=""></span><span>${l}</span></li>`).join('')}</ul>
-        ${info.note ? `<p class="note">${info.note}</p>` : ''}
+      <section class="club-perks panel" aria-labelledby="club-perks-h">
+        <div class="club-perks__head">
+          <h2 class="info__h plain" id="club-perks-h">Included every month <span class="c-pink">4 Core Benefits</span></h2>
+          <span class="club-perks__sub">Active right away once you subscribe</span>
+        </div>
+        <ul class="cperk-grid">
+          ${perks.map((p) => `
+            <li class="cperk c-${p.c}">
+              <span class="cperk__ic"><img class="px" src="img/icons/${p.ic}.png" alt=""></span>
+              <div class="cperk__body">
+                <div class="cperk__top"><h3 class="cperk__title">${esc(p.title)}</h3><span class="cperk__tag">${esc(p.tag)}</span></div>
+                <p class="cperk__desc">${esc(p.desc)}</p>
+              </div>
+            </li>`).join('')}
+        </ul>
       </section>
-      ${P.track ? trackHTML() : ''}`;
+      ${trackHTML()}`;
   }
 
   /* the Gems page (T-1327): every pack as its own card, like a shop shelf, not a picker. Extra Gems are counted against the
@@ -1599,41 +1904,78 @@ a.deal:hover { background: #ff62b3; }
 
   /* the sidebar on every page but the home (T-1327) */
   function sideHTML(current) {
-    const link = (c) => `<a class="c-${c.c}" href="#${c.key}"${c.key === current ? ' aria-current="page"' : ''}><span class="side__ic"><img src="${c.art.src}" alt=""></span><span>${esc(c.name)}</span>${c.ends ? '<span class="side__tag">Sale</span>' : ''}</a>`;
+    const savePct = bestBundleSave();
+    const link = (c) => {
+      const tag = c.key === 'bundles' && savePct > 0 ? `<span class="side__tag">-${savePct}%</span>` : '';
+      return `<a class="c-${c.c}" href="#${c.key}"${c.key === current ? ' aria-current="page"' : ''}><span class="side__ic"><img src="${c.art.src}" alt=""></span><span class="side__txt"><span>${esc(c.name)}</span><span class="side__sub">${esc(c.sideSub || c.sub)}</span></span>${tag}</a>`;
+    };
     return `
       <nav class="side" aria-label="Store categories"><div class="side__in panel">
-        <h2 class="side__h plain">Categories</h2>
+        <h2 class="side__h plain">Store</h2>
+        <a class="c-grey side__home" href="#"><span class="side__ic">${IC.home}</span><span class="side__txt"><span>Home</span><span class="side__sub">All categories</span></span></a>
+        <div class="side__sep" aria-hidden="true"></div>
         ${CATS.map(link).join('')}
-        <a class="c-grey side__home" href="#"><span class="side__ic">${IC.home}</span><span>Home</span></a>
       </div></nav>`;
   }
 
   /* the Pet Pass's tiers (T-1249): TRACK is written by make_pass_track.py from the Season 1 plan */
   /*TRACK:start*/ const TRACK = {"season":"Season 1","gemsBack":1500,"tiers":[[1,"Frostpaw Hood",null,"","Season 1 only. Hat.","Cosmetics"],[2,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[3,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[4,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[5,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[6,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[7,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[8,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[9,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[10,"Snowglare Goggles",null,"","Season 1 only. Goggles.","Cosmetics"],[11,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[12,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[13,"Standard Cosmetic Key","img/pass/std_cos_key.png","","Opens the Standard Cosmetic Crate once.","Crate keys"],[14,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[15,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[16,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[17,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[18,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[19,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[20,"Frostbite Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[21,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[22,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[23,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[24,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[25,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[26,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[27,"Fly Potion","img/pass/fly.png","","Makes one pet fly for good.","Pets"],[28,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[29,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[30,"Frostpaw Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[31,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[32,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[33,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[34,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[35,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[36,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[37,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[38,"Rare Key","img/pass/rare_key.png","","Opens the Rare Crate once.","Crate keys"],[39,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[40,"Icicle Lantern",null,"","Season 1 only. Hand.","Cosmetics"],[41,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[42,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[43,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[44,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[45,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[46,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[47,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[48,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[49,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[50,"Snow Tube",null,"","Season 1 only. Hip.","Cosmetics"],[51,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[52,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[53,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[54,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[55,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[56,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[57,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[58,"$500,000","img/pass/items-money_5_vault.png","$500K","Money for eggs, the market and your island.","Money"],[59,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[60,"Snowdrift Chat Colour",null,"","Season 1 only. Chat colour, animated.","Cosmetics"],[61,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[62,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[63,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[64,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[65,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[66,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[67,"Legendary Key","img/pass/leg_key.png","","Opens the Legendary Crate once.","Crate keys"],[68,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[69,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[70,"Aurora Hood",null,"","Season 1 only. Hat.","Cosmetics"],[71,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[72,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[73,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[74,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[75,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[76,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[77,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[78,"Legendary Cosmetic Key","img/pass/leg_cos_key.png","","Opens the Legendary Cosmetic Crate once.","Crate keys"],[79,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[80,"Aurora Name Tag",null,"","Season 1 only. Name tag, animated.","Cosmetics"],[81,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[82,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[83,"+20% Mutation Potion","img/pass/mut20.png","","+20% mutation chance for 7m.","XP and potions"],[84,"XP Candy Bag","img/pass/xp_bag.png","","Feed it to a pet for Pet XP.","XP and potions"],[85,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[86,"2x Pet XP Potion","img/pass/xp_potion.png","","Your pets earn twice the Pet XP for 30m.","XP and potions"],[87,"$25,000","img/pass/items-money_2_bills.png","$25K","Money for eggs, the market and your island.","Money"],[88,"Booster Cookie x3","img/pass/cookie.png","x3","Every island effect on you for 30m.","XP and potions"],[89,"1.5x Money Booster","img/pass/money_boost.png","","1.5x the money you earn for 30m.","XP and potions"],[90,"Aurora Pack",null,"","Season 1 only. Backpack.","Cosmetics"],[91,"XP Candy x5","img/pass/xp_candy.png","x5","Feed it to a pet for Pet XP.","XP and potions"],[92,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[93,"2x Pet Speed Potion","img/pass/speed_pot.png","","Your pets move twice as fast for 30m.","XP and potions"],[94,"Booster Cookie","img/pass/cookie.png","","Every island effect on you for 30m.","XP and potions"],[95,"100 Gems","img/pass/gems.png","100","Gems buy cosmetics, crates, Ride and Fly.","Gems"],[96,"$100,000","img/pass/items-money_3_stack.png","$100K","Money for eggs, the market and your island.","Money"],[97,"+10% Mutation Potion","img/pass/mut10.png","","+10% mutation chance for 10m.","XP and potions"],[98,"XP Candy Jar","img/pass/xp_jar.png","","Feed it to a pet for Pet XP.","XP and potions"],[99,"Monthly Key","img/pass/monthly_key.png","","Opens the Monthly Crate once.","Crate keys"],[100,"7-Day MVP++ Voucher","img/pass/v_mvppp.png","","Right-click to be MVP++ for 7 days. Already MVP++ for good? You get 600 Gems instead.","Rank voucher"]]}; /*TRACK:end*/
-  const tierLine = (n) => { const [, name, , , text] = TRACK.tiers[n - 1]; return `<b>Tier ${n}</b> » <b class="t-gold">${esc(name)}</b>: ${esc(text)}`; };
+  const tierLine = (n) => {
+    const [, name, src, , text, cat] = TRACK.tiers[n - 1];
+    return `
+      <span class="track__read-ic"><img class="px" src="${src || 'img/icons/question_gold.png'}" alt=""></span>
+      <span class="track__read-body">
+        <span class="track__read-tier num">Tier ${n}</span>
+        <span class="track__read-name">${esc(name)}</span>
+        <span class="track__read-desc">${esc(text)}${cat ? ` (${esc(cat)})` : ''}</span>
+      </span>`;
+  };
   function trackHTML() {
-    const T = TRACK.tiers;
-    const tile = passTile;
+    const T = TRACK.tiers, pages = Math.ceil(T.length / 10);
+    const kind = (k) => T.filter((t) => t[5] === k);
+    const cos = kind('Cosmetics').length, keys = kind('Crate keys').length;
+    const money = kind('Money').reduce((n, t) => n + (+String(t[1]).replace(/[^0-9]/g, '') || 0), 0);
+    const loot = [
+      { c: 'pink',   pic: 'icons/cos_snow_earmuffs', val: `${cos} Cosmetics`,   sub: `${TRACK.season} exclusives` },
+      { c: 'purple', pic: 'pass/gems',               val: `${TRACK.gemsBack.toLocaleString('en-US')} Gems`, sub: 'Earned back on Pass' },
+      { c: 'red',    pic: 'pass/leg_cos_key',        val: `${keys} Crate Keys`, sub: 'Up to Monthly Key' },
+      { c: 'blue',   pic: 'pass/fly',                val: 'Fly Potion',         sub: 'Permanent pet flight' },
+      { c: 'green',  pic: 'pass/items-money_3_stack',val: `$${compact(money)}`, sub: 'In-game money' },
+      { c: 'orange', pic: 'pass/v_mvppp',            val: '7-Day MVP++',        sub: 'Tier 100 voucher' }
+    ];
+    const pgBtns = Array.from({ length: pages }, (_, i) => `<button class="pass__pg num" type="button" data-pass-go="${i}" aria-current="${i === 0}">${i * 10 + 1}–${Math.min(T.length, i * 10 + 10)}</button>`).join('');
     return `
       <section class="track panel c-gold" aria-labelledby="track-h">
-        <div class="track__top"><h2 class="info__h plain" id="track-h">Pet Pass <span class="c-gold">${esc(TRACK.season)}</span></h2>
-          <div class="track__facts"><span class="fact c-gold">${T.length} tiers</span><span class="fact c-purple">${TRACK.gemsBack.toLocaleString('en-US')} Gems back</span><span class="fact c-pink">With the Pet Club</span></div></div>
-        <p class="track__read" aria-live="polite">${T.length ? tierLine(1) : ''}</p>
-        <div class="pass"><b class="pass__lab lab">Pass</b><ol class="tiers" data-page="0">${T.slice(0, 10).map(tile).join('')}</ol></div>
-        <div class="pass__nav"><button class="btn c-blue" type="button" data-pass="-1" disabled><span>‹ Prev</span></button><span class="pass__span">Tiers 1-${Math.min(10, T.length)}</span><button class="btn c-blue" type="button" data-pass="1"${T.length > 10 ? '' : ' disabled'}><span>Next ›</span></button></div>
-        <p class="note">One track: every tier is yours while you are in the Pet Club. Tiers come from playing, nobody can buy a tier skip. A <b>?</b> is a Season 1 cosmetic; its picture comes soon.</p>
+        <div class="track__top">
+          <h2 class="info__h plain" id="track-h">Pet Pass <span class="c-gold">${esc(TRACK.season)}</span></h2>
+          <div class="track__facts"><span class="fact c-gold">${T.length} tiers</span><span class="fact c-purple">${TRACK.gemsBack.toLocaleString('en-US')} Gems back</span><span class="fact c-pink">Included with Pet Club</span></div>
+        </div>
+        <ul class="pass-loot" aria-label="Season 1 Pass reward totals">
+          ${loot.map((l) => `<li class="c-${l.c}"><img src="img/${l.pic}.png" alt=""><b>${esc(l.val)}</b><small>${esc(l.sub)}</small></li>`).join('')}
+        </ul>
+        <div class="track__read" aria-live="polite">${T.length ? tierLine(1) : ''}</div>
+        <div class="pass"><b class="pass__lab lab">Pass</b><ol class="tiers" data-page="0">${T.slice(0, 10).map(passTile).join('')}</ol></div>
+        <div class="pass__nav"><button class="btn c-blue" type="button" data-pass="-1" disabled><span>‹ Prev</span></button><div class="pass__pages" aria-label="Jump to tiers">${pgBtns}</div><button class="btn c-blue" type="button" data-pass="1"${T.length > 10 ? '' : ' disabled'}><span>Next ›</span></button></div>
+        <p class="note">One unified track: every tier unlocks for you while in the Pet Club. Tiers are earned by playing (daily/weekly quests &amp; playtime — no tier skips). A <b>?</b> marks an upcoming ${esc(TRACK.season)} cosmetic.</p>
       </section>`;
   }
   function passTile([n, name, src, ct]) { const T = TRACK.tiers; return `<li><button class="tier${n % 10 === 0 ? ' is-mile' : ''}${n === T.length ? ' is-top' : ''}" type="button" data-tier="${n}" aria-pressed="false" title="Tier ${n}: ${esc(name)}"><span class="tier__no num">${n}</span><span class="tier__ic"><img class="px" src="${src || 'img/icons/question_gold.png'}" alt="${esc(name)}">${ct ? `<span class="tier__ct num">${esc(ct)}</span>` : ''}</span></button></li>`; }
-  // Prev / Next: the next ten tiers, like the game's /pass screen (T-1432)
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('[data-pass]'); if (!b) return;
-    const box = b.closest('.track'), ol = box.querySelector('.tiers'), T = TRACK.tiers, last = Math.ceil(T.length / 10) - 1;
-    const pg = Math.max(0, Math.min(last, +ol.dataset.page + +b.dataset.pass)); ol.dataset.page = pg;
+  function passGo(box, targetPg) {
+    const ol = box.querySelector('.tiers'), T = TRACK.tiers, last = Math.ceil(T.length / 10) - 1;
+    const pg = Math.max(0, Math.min(last, targetPg));
+    ol.dataset.page = pg;
     ol.innerHTML = T.slice(pg * 10, pg * 10 + 10).map(passTile).join('');
-    box.querySelector('.pass__span').textContent = `Tiers ${pg * 10 + 1}-${Math.min(T.length, pg * 10 + 10)}`;
-    box.querySelector('[data-pass="-1"]').disabled = pg === 0; box.querySelector('[data-pass="1"]').disabled = pg === last;
+    box.querySelectorAll('[data-pass-go]').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.passGo === pg)));
+    box.querySelector('[data-pass="-1"]').disabled = pg === 0;
+    box.querySelector('[data-pass="1"]').disabled = pg === last;
     box.querySelector('.track__read').innerHTML = tierLine(pg * 10 + 1);
+  }
+  // Prev / Next & page jump pills: like the game's /pass screen (T-1432)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pass], [data-pass-go]'); if (!b) return;
+    const box = b.closest('.track'), ol = box.querySelector('.tiers');
+    const next = b.dataset.passGo !== undefined ? +b.dataset.passGo : +ol.dataset.page + +b.dataset.pass;
+    passGo(box, next);
   });
   // hover, focus or tap a tier: its reward on the line above the track
   const showTier = (e) => {
@@ -1701,7 +2043,7 @@ a.deal:hover { background: #ff62b3; }
 
   function bundles() {
     const bArt = (b) => b.slot ? `<span class="art" data-slot="${b.slot}"><img src="${b.src}" alt=""></span>` : `<span class="art"><img src="${b.src}" alt=""></span>`;
-    const inclHTML = (b) => `<ul class="incl">${b.incl.map(([src, t, c]) => `<li${c ? ` class="hl c-${c}"` : ''}><span class="incl__ic">${src ? `<img src="${src}" alt="">` : '<i title="Art needed: A1"></i>'}</span><span>${esc(t)}</span></li>`).join('')}</ul>`;
+    const inclHTML = (b) => `<ul class="incl${b.incl.length === 3 ? ' incl--3' : ''}">${b.incl.map(([src, t, c]) => `<li${c ? ` class="hl c-${c}"` : ''}><span class="incl__ic">${src ? `<img src="${src}" alt="">` : '<i title="Art needed: A1"></i>'}</span><span>${esc(t)}</span></li>`).join('')}</ul>`;
     // a rank bundle: a card, three side by side so the steps up read at a glance
     const card = (b) => {
       const pct = Math.round((1 - b.price / b.was) * 100);
@@ -1724,6 +2066,7 @@ a.deal:hover { background: #ff62b3; }
         <div class="bundle__body">
           <p class="bundle__lead">${esc(b.lead)}</p>
           ${inclHTML(b)}
+          ${b.moreHref ? `<a class="bundle__link" href="${b.moreHref}">${esc(b.moreLabel)}</a>` : ''}
           ${b.fine ? `<p class="bundle__fine">${esc(b.fine)}</p>` : ''}
         </div>
         <div class="bundle__buy">
@@ -1750,24 +2093,81 @@ a.deal:hover { background: #ff62b3; }
     const w = document.querySelector('.cmp-wrap'); if (w) w.dataset.col = rankCol;
     document.querySelectorAll('.cmp-pick [data-rk]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.rk === rankCol)));
   });
+  const GLOW_HEX = { Pink: '#ff4da9', Green: '#45cf1e', Orange: '#ff9428', Purple: '#aa5cf4' };
+  function perkLabelHTML(raw) {
+    const m = raw.match(/^([^(]+?)\s*\((.+)\)$/);
+    return m ? `<span class="perk-main">${esc(m[1])}</span><span class="perk-sub">${esc(m[2])}</span>` : `<span class="perk-main">${esc(raw)}</span>`;
+  }
+  function perkCellHTML(p, v) {
+    if (v === true) return `<span class="ck" aria-label="Included">${IC.yes}</span>`;
+    if (v === false) return `<span class="no-dash" aria-label="Not included"></span>`;
+    const s = String(v);
+    if (p === '/glow') {
+      if (s === 'Every colour') return `<span class="rk-hi">Every colour</span>`;
+      return `<span class="glow-list">${s.split(/,\s*/).map((c) => `<span class="glow-dot"><i style="background:${GLOW_HEX[c] || '#888'}"></i>${esc(c)}</span>`).join('')}</span>`;
+    }
+    if (p === 'Crate keys' || p === 'Cosmetics' || p === 'Armor and tools') {
+      const parts = s.split(/,\s*/);
+      return `<ul class="kit-lines">${parts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    }
+    if (s === 'Ultra' || s === 'More') return `<span class="rk-hi">${esc(s)}</span>`;
+    return `<span class="rk-val num">${esc(s)}</span>`;
+  }
   function ranks() {
-    const colCls = (r) => (r.pop ? 'is-pop' : '') + (r.top ? 'is-top' : '');
-    const cell = (v, i) => `<td class="${colCls(RANKS[i])}">${v === true ? IC.yes : v === false ? IC.no : esc(v)}</td>`;
-    const head = RANKS.map((r) => `<th scope="col" class="${colCls(r)}">${r.pop ? '<span class="cmp__pop">MOST POPULAR</span>' : ''}<img src="${r.src}" alt=""><span class="cmp__name">${esc(r.name)}</span><span class="cmp__kind${r.sub ? ' cmp__kind--month' : ''}">${r.kind}</span></th>`).join('');
-    const body = PERKS.map(([p, ...v]) => p[0] === '#'
-      ? `<tr class="cmp__sec"><th scope="rowgroup" colspan="${RANKS.length + 1}">${esc(p.slice(1))}</th></tr>`
-      : `<tr><th scope="row">${esc(p)}</th>${v.map(cell).join('')}</tr>`).join('');
-    const foot = RANKS.map((r) => `<td>${priceHTML(r.price)}<span class="per">${r.per}</span><button class="btn c-green" type="button" data-add="${r.id}"><span>${r.sub ? 'Subscribe' : 'Purchase'}</span></button></td>`).join('');
+    const colCls = (r) => r.cls + (r.pop ? ' is-pop' : '') + (r.top ? ' is-top' : '');
+    const head = RANKS.map((r) => `
+      <th scope="col" class="${colCls(r)}">
+        <div class="cmp__colhead">
+          <div class="cmp__cap" data-glyph="crown">
+            ${r.badge ? `<span class="cmp__pop">${esc(r.badge)}</span>` : ''}
+            <img src="${r.src}" alt="">
+            <span class="cmp__name lab">${esc(r.name)}</span>
+          </div>
+          <div class="cmp__meta">
+            <span class="cmp__topprice num">$${usd(r.price)}<small>USD</small></span>
+            <span class="cmp__kind${r.sub ? ' cmp__kind--month' : ''}">${esc(r.kind)}</span>
+          </div>
+        </div>
+      </th>`).join('');
+    let body = '';
+    for (let idx = 0; idx < PERKS.length; idx++) {
+      const [p, ...v] = PERKS[idx];
+      if (p[0] === '#') {
+        const title = p.slice(1);
+        const m = title.match(/^([^(]+?)\s*\((.+)\)$/);
+        const label = m ? `${esc(m[1])} <span class="cmp__sec-sub">${esc(m[2])}</span>` : esc(title);
+        body += `<tr class="cmp__sec"><th scope="rowgroup"><span class="cmp__sec-in">${label}</span></th>${RANKS.map((r) => `<td class="${colCls(r)}" aria-hidden="true"></td>`).join('')}</tr>`;
+      } else {
+        const prevIsSec = idx === 0 || PERKS[idx - 1][0][0] === '#';
+        const nextIsSec = idx === PERKS.length - 1 || PERKS[idx + 1][0][0] === '#';
+        const rowCls = 'cmp__row' + (prevIsSec ? ' is-first' : '') + (nextIsSec ? ' is-last' : '');
+        body += `<tr class="${rowCls}"><th scope="row">${perkLabelHTML(p)}</th>${v.map((val, i) => `<td class="${colCls(RANKS[i])}">${perkCellHTML(p, val)}</td>`).join('')}</tr>`;
+      }
+    }
+    const foot = RANKS.map((r) => `<td class="${colCls(r)}">${priceHTML(r.price)}<span class="per">${esc(r.per)}</span><button class="btn c-green" type="button" data-add="${r.id}">${IC.cart}<span>${r.sub ? 'Subscribe' : 'Purchase'}</span></button></td>`).join('');
     return `
-      <div class="cmp-pick" role="group" aria-label="Pick a rank">${RANKS.map((r, i) => `<button type="button" data-rk="${i}" aria-pressed="${i === rankCol}">${esc(r.name)}</button>`).join('')}</div>
-      <div class="cmp-wrap" data-col="${rankCol}"><table class="cmp">
-        <colgroup><col style="width:220px">${RANKS.map(() => '<col>').join('')}</colgroup>
-        <thead><tr><th><span class="sr">Perk</span></th>${head}</tr></thead>
-        <tbody>${body}</tbody>
-        <tfoot><tr><td></td>${foot}</tr></tfoot>
-      </table></div>
+      <section class="page-head panel" aria-labelledby="ranks-h">
+        <div class="page-head__left">
+          <h1 class="page-head__title plain" id="ranks-h">Lifetime Ranks</h1>
+          <p class="page-head__sub">Compare all 5 ranks side by side. Kept forever — upgrading later only costs the price difference.</p>
+        </div>
+        <div class="page-head__pills">
+          <span class="pill c-green">Yours Forever</span>
+          <span class="pill c-blue">Upgrade Pays Difference</span>
+          <span class="pill c-gold">Monthly /kits</span>
+        </div>
+      </section>
+      <section class="cmp-card panel" aria-label="Rank comparison table">
+        <div class="cmp-pick" role="group" aria-label="Pick a rank">${RANKS.map((r, i) => `<button type="button" class="${r.cls}" data-rk="${i}" aria-pressed="${i === rankCol}">${esc(r.name)}</button>`).join('')}</div>
+        <div class="cmp-wrap" data-col="${rankCol}"><table class="cmp">
+          <colgroup><col style="width:236px">${RANKS.map(() => '<col>').join('')}</colgroup>
+          <thead><tr><th><div class="cmp__legend"><b>Compare Perks</b>Every rank includes lower kits</div></th>${head}</tr></thead>
+          <tbody>${body}</tbody>
+          <tfoot><tr><td></td>${foot}</tr></tfoot>
+        </table></div>
+      </section>
       ${usesHTML('ranks')}
-      <p class="ranknote">A rank is yours forever, and moving up only costs the difference. Kits are claimed in game.<br>Perks and prices are the team's rank sheet, not final.</p>`;
+      <p class="ranknote"><b>Lifetime ranks:</b> once you own a rank, upgrading to a higher tier only charges the difference. Claim your monthly kits in game with <b>/kits</b>.</p>`;
   }
 
   /* ------------------------------------------------------------ pictures without flicker (T-1322, owner Axoh 2026-11-08:
@@ -1796,7 +2196,7 @@ a.deal:hover { background: #ff62b3; }
     const k = location.hash.replace('#', '');
     const key = TITLES[k] !== undefined ? k : '';
     document.title = key ? `PetsMC Store · ${TITLES[key]}` : 'PetsMC Store';
-    const page = key === '' ? home() : key === 'ranks' ? ranks() : key === 'bundles' ? bundles() : key === 'gems' ? gemsPage() : picker(key);
+    const page = key === '' ? home() : key === 'ranks' ? ranks() : key === 'bundles' ? bundles() : key === 'gems' ? gemsPage() : clubPage();
     view.classList.toggle('has-side', key !== '');
     draw(view, key === '' ? page : `<div class="shop">${sideHTML(key)}<div class="shop__main">${page}</div></div>`, () => {
       $('#deal-slot').innerHTML = dealHTML(key);
