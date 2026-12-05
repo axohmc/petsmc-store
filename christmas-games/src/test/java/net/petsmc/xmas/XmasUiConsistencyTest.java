@@ -1,9 +1,13 @@
 package net.petsmc.xmas;
 
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.petsmc.xmas.core.ArenaGame;
+import net.petsmc.xmas.core.GameBar;
 import net.petsmc.xmas.core.Items;
+import net.petsmc.xmas.core.LeaveReason;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -114,8 +118,40 @@ class XmasUiConsistencyTest {
             String v = y.getString(k);
             assertNotNull(v, "Missing boss bar key: " + k);
             assertTrue(v.startsWith("<#FF4DA9><bold>"), "Boss bar '" + k + "' must start with <#FF4DA9><bold>: " + v);
+            assertTrue(v.contains("»"), "Boss bar '" + k + "' must use » divider like PetsLevels: " + v);
+            assertFalse(v.contains("%"), "Boss bar '" + k + "' must not contain % (Bedrock doubles %): " + v);
+            int firstBold = v.indexOf("<bold>");
+            int secondBold = v.indexOf("<bold>", firstBold + 1);
+            assertTrue(secondBold > firstBold, "Boss bar '" + k + "' must bold its stage/status segment like PetsLevels: " + v);
         }
         assertNotNull(y.getString("skate.action-finished"), "skate.action-finished must exist");
         assertNotNull(y.getString("dropper.action-finished"), "dropper.action-finished must exist");
+    }
+
+    @Test
+    void gameBarAlwaysUsesHousePinkAndProgress() {
+        GameBar bar = new GameBar(Component.text("TEST"), BossBar.Color.BLUE);
+        assertEquals(BossBar.Color.PINK, bar.adventure().color(), "GameBar must always use PetsMC PINK");
+        assertEquals(BossBar.Overlay.PROGRESS, bar.adventure().overlay(), "GameBar must always use PROGRESS overlay");
+        bar.colour(BossBar.Color.RED);
+        assertEquals(BossBar.Color.PINK, bar.adventure().color(), "GameBar.colour must preserve PetsMC PINK");
+        bar.set(Component.text("NEXT"), 1.5f);
+        assertEquals(1f, bar.adventure().progress(), 1e-6f);
+        bar.set(Component.text("NEXT"), -0.5f);
+        assertEquals(0f, bar.adventure().progress(), 1e-6f);
+    }
+
+    @Test
+    void leaveReasonTeleportPolicyMatchesExitRules() {
+        assertFalse(LeaveReason.SWITCH.teleportBack(), "Switching games must not bounce through pre-game location");
+        assertFalse(LeaveReason.WORLD_CHANGE.teleportBack(), "External world-change teleports must not yank player back");
+        assertFalse(LeaveReason.QUIT.teleportBack(), "Quit saves return location for rejoin instead of teleporting");
+        assertTrue(LeaveReason.ITEM.teleportBack());
+        assertTrue(LeaveReason.COMMAND.teleportBack());
+        assertTrue(LeaveReason.FINISHED.teleportBack());
+        assertTrue(LeaveReason.STOPPED.teleportBack());
+        assertTrue(LeaveReason.REBUILD.teleportBack());
+        assertTrue(LeaveReason.DISABLE.teleportBack());
+        assertTrue(LeaveReason.DEATH.teleportBack());
     }
 }

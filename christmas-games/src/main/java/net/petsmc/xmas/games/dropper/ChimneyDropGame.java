@@ -415,7 +415,11 @@ public final class ChimneyDropGame extends BaseGame {
         r.mapPos = 0;
         r.stagePos = 0;
         r.cooldown = 5;
-        r.bar = new GameBar(Msg.component("dropper.bar-ready"), BossBar.Color.PINK);
+        r.bar = new GameBar(Msg.component("dropper.bar-ready",
+                "map_upper", levelName(first).toUpperCase(Locale.ROOT),
+                "level", "1",
+                "levels", String.valueOf(seq.size())), BossBar.Color.PINK);
+        r.bar.progress(0f);
         try {
             runs.put(p.getUniqueId(), r);
             r.bar.show(p);
@@ -438,6 +442,12 @@ public final class ChimneyDropGame extends BaseGame {
             throw ex;
         }
         return true;
+    }
+
+    @Override
+    public void hideBar(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && r.bar != null) r.bar.hide(p);
     }
 
     @Override
@@ -565,6 +575,7 @@ public final class ChimneyDropGame extends BaseGame {
         ticks++;
         if (runs.isEmpty()) return;
         for (Player p : players()) {
+            if (isLeaving(p)) continue;
             Run r = runs.get(p.getUniqueId());
             if (r == null || !p.isOnline() || p.getWorld() != world) continue;
             try {
@@ -688,14 +699,19 @@ public final class ChimneyDropGame extends BaseGame {
 
     private void updateBar(Run r) {
         Level lv = r.currentLevel();
+        String mapUpper = levelName(lv).toUpperCase(Locale.ROOT);
         if (r.startMs < 0) {
-            r.bar.set(Msg.component("dropper.bar-ready"), 0f);
+            r.bar.set(Msg.component("dropper.bar-ready",
+                    "map_upper", mapUpper,
+                    "level", String.valueOf(r.mapPos + 1),
+                    "levels", String.valueOf(r.sequence.size())), 0f);
             return;
         }
         long ms = (r.endMs >= 0 ? r.endMs : System.currentTimeMillis()) - r.startMs;
         String key = r.endMs >= 0 ? "dropper.bar-finished" : "dropper.bar-running";
         float prog = r.endMs >= 0 ? 1f : r.completedStages() / (float) Math.max(1, r.totalStages());
         r.bar.set(Msg.component(key,
+                "map_upper", mapUpper,
                 "time", Msg.timeExact(ms),
                 "level", String.valueOf(r.mapPos + 1),
                 "levels", String.valueOf(r.sequence.size()),

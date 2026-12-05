@@ -299,6 +299,12 @@ public final class SantaSneakGame extends BaseGame {
     }
 
     @Override
+    public void hideBar(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        if (r != null) r.bar.hide(p);
+    }
+
+    @Override
     protected void onLeave(Player p, LeaveReason reason) {
         UUID u = p.getUniqueId();
         queue.remove(u);

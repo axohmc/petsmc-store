@@ -32,6 +32,13 @@ public interface GameMode {
     /** Remove from the game and restore the stash (QUIT: restore what is possible). */
     void leave(Player p, LeaveReason reason);
 
+    /**
+     * Immediately hides this game's boss bar from {@code p} before a world change completes
+     * (prevents Bedrock/Geyser ghost boss bars after dimension switches, matching PetsLevels T-1528).
+     */
+    default void hideBar(Player p) {
+    }
+
     /** True for anyone in this game, including lobby/queue and spectators. */
     boolean isPlaying(Player p);
 

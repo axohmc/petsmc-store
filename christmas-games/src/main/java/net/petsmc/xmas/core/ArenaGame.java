@@ -343,6 +343,11 @@ public abstract class ArenaGame extends BaseGame {
     }
 
     @Override
+    public void hideBar(Player p) {
+        if (bar != null) bar.hide(p);
+    }
+
+    @Override
     protected final void onLeave(Player p, LeaveReason reason) {
         UUID u = p.getUniqueId();
         if (bar != null) bar.hide(p);
@@ -511,6 +516,7 @@ public abstract class ArenaGame extends BaseGame {
         if (!isReady()) return;
         if (state == ArenaState.RUNNING) {
             for (Player p : alivePlayers()) {
+                if (isLeaving(p)) continue;
                 Location l = p.getLocation();
                 if (l.getWorld() != world) continue; // world change is handled by GameManager
                 if (l.getY() < deathY()) eliminate(p, "fell");
@@ -530,10 +536,10 @@ public abstract class ArenaGame extends BaseGame {
             }
         }
         for (Player p : spectators()) {
-            if (p.getWorld() == world && !spectatorInBounds(p.getLocation())) p.teleport(spectateSpot());
+            if (!isLeaving(p) && p.getWorld() == world && !spectatorInBounds(p.getLocation())) p.teleport(spectateSpot());
         }
         for (Player p : lobbyPlayers()) {
-            if (p.getWorld() == world && !inLobby(p.getLocation())) {
+            if (!isLeaving(p) && p.getWorld() == world && !inLobby(p.getLocation())) {
                 p.teleport(lobbySpawn());
                 p.setFallDistance(0f);
             }

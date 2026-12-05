@@ -12,6 +12,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -40,6 +41,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
@@ -98,6 +101,8 @@ public final class PlayerStash {
      * 2 s written to the file again or, failing that, given straight into the inventory once there is room.
      */
     private final Map<UUID, List<ItemStack>> held = new HashMap<>();
+    /** Temporary return-location override while switching directly between two Christmas games. */
+    private final Map<UUID, Location> returnOverrides = new HashMap<>();
 
     public PlayerStash(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -165,6 +170,49 @@ public final class PlayerStash {
         return file(p.getUniqueId()).exists();
     }
 
+    /**
+     * Reads the player's currently stashed return location (never an xmas world for normal games),
+     * or null when no valid return location is saved.
+     */
+    public Location savedReturnLocation(Player p) {
+        File f = file(p.getUniqueId());
+        if (!f.exists()) return null;
+        YamlConfiguration y = read(f);
+        if (y == null) return null;
+        return resolveBack(p, y);
+    }
+
+    /**
+     * Resolves where {@code p} should be teleported on exit (their saved non-xmas return spot, or
+     * centered {@link #fallback()}).
+     */
+    public Location resolveReturnLocation(Player p) {
+        Location back = savedReturnLocation(p);
+        return back != null ? back : fallback();
+    }
+
+    /** Preserves an existing pre-game return location across a direct game-to-game switch. */
+    public void setReturnOverride(Player p, Location loc) {
+        if (loc == null || loc.getWorld() == null) returnOverrides.remove(p.getUniqueId());
+        else returnOverrides.put(p.getUniqueId(), loc.clone());
+    }
+
+    public void clearReturnOverride(Player p) {
+        returnOverrides.remove(p.getUniqueId());
+    }
+
+    private Location resolveBack(Player p, YamlConfiguration y) {
+        Location back = readLocation(y);
+        if (back == null || back.getWorld() == null) return null;
+        boolean visit = y.getBoolean("visit", false);
+        // Never send anyone back INTO a game world from a normal game (even admins with xmas.bypass):
+        // only an admin spectator /xmas visit may return to an xmas world they were inspecting.
+        if (xmasWorld.test(back.getWorld()) && (!visit || !p.hasPermission("xmas.bypass"))) {
+            return null;
+        }
+        return back;
+    }
+
     // ---------------------------------------------------------------- save / prepare
 
     /**
@@ -194,7 +242,12 @@ public final class PlayerStash {
         y.set("saved-at", System.currentTimeMillis());
         y.set("token", token);
         if (visit) y.set("visit", true);
-        writeLocation(y, returnSpot(p));
+        Location override = returnOverrides.remove(p.getUniqueId());
+        Location backSpot = override != null ? override : returnSpot(p);
+        if (!visit && backSpot != null && backSpot.getWorld() != null && xmasWorld.test(backSpot.getWorld())) {
+            backSpot = null;
+        }
+        writeLocation(y, backSpot);
         y.set("gamemode", p.getGameMode().name());
         y.set("health", p.getHealth());
         y.set("food", p.getFoodLevel());
@@ -322,7 +375,8 @@ public final class PlayerStash {
      * Puts everything back (plus items that arrived during the game), teleports to the saved location
      * (if {@code teleport}), saves the player's data and deletes the file. Returns false if there was no
      * stash (safe to call twice). While another plugin's game holds the player ({@code join.busy-marks}) nothing
-     * is applied: the file stays and is restored once they are out of it ({@link #restoreWaiting}, teleported back).
+     * is applied: the file stays and is restored once they are out of it ({@link #restoreWaiting}), preserving
+     * whether they should be teleported back (never teleporting after a {@link LeaveReason#WORLD_CHANGE}).
      */
     public boolean restore(Player p, boolean teleport) {
         File f = file(p.getUniqueId());
@@ -337,17 +391,44 @@ public final class PlayerStash {
             return true;
         }
         if (mustWait(p, y)) {
-            waitForOthers(p, f, y);
+            waitForOthers(p, f, y, teleport);
             return true;
         }
         waiting.remove(p.getUniqueId());
-        boolean allRead = y.getBoolean("partial", false) || applyState(p, y);
+        boolean partial = y.getBoolean("partial", false);
+        boolean visit = y.getBoolean("visit", false);
+        Location back = resolveBack(p, y);
+
+        // When teleporting out of a game world, capture any non-game items and clear game items/effects
+        // BEFORE teleporting, then move the player to the destination world FIRST, and restore their saved
+        // inventory/gamemode/flight/effects AFTER arrival so destination state never flickers inside xmas_*.
+        List<ItemStack> preCapturedIncoming = null;
+        boolean movedOut = false;
+        if (teleport) {
+            if (!partial && !visit) {
+                p.closeInventory();
+                String token = y.getString("token");
+                boolean fromGame = token != null && token.equals(p.getPersistentDataContainer().get(tokenKey, PersistentDataType.STRING));
+                preCapturedIncoming = fromGame ? takeIncoming(p, false) : new ArrayList<>();
+                p.getInventory().clear();
+                p.setItemOnCursor(null);
+            }
+            if (!partial) {
+                for (PotionEffect pe : p.getActivePotionEffects()) {
+                    if (!pe.isInfinite() || keepInfinite) p.removePotionEffect(pe.getType());
+                }
+                p.setFallDistance(0f);
+                p.setFireTicks(0);
+            }
+            Location target = back != null ? back : fallback();
+            movedOut = moveTo(p, target);
+            if (!movedOut && back != null) movedOut = moveTo(p, fallback());
+        }
+
+        boolean allRead = partial || applyState(p, y, preCapturedIncoming, movedOut);
         if (!allRead) setAside(f, p.getName(), "an item in it could not be read", true);
-        Location back = readLocation(y);
-        // never send anyone back INTO a game world (they would be refused there, or stranded): only
-        // bypassed admins who were standing in one go back to it
-        if (back != null && xmasWorld.test(back.getWorld()) && !p.hasPermission("xmas.bypass")) back = null;
-        if (teleport && !moveTo(p, back != null ? back : fallback()) && back != null) moveTo(p, fallback());
+        if (movedOut && p.isOnline()) HotbarHook.allowBackpack(p);
+
         // the player's own data must hold their things before the file goes (a crash right after a game). Also on a
         // plugin disable (isEnabled() is already false in onDisable): a server stop saves players only after every
         // plugin has disabled, and a process killed in between (a hung stop, a host crash) must not lose anything
@@ -369,13 +450,18 @@ public final class PlayerStash {
 
     /**
      * Keeps the stash file for later: it is marked {@code elsewhere} (so after a restart the join restore waits for
-     * the other plugin's own give back) and restored by {@link #restoreWaiting} once the player is out of that game.
+     * the other plugin's own give back) and records {@code teleport-back} so a {@link LeaveReason#WORLD_CHANGE}
+     * restore never yanks the player back to their pre-game location once the other game finishes.
      */
-    private void waitForOthers(Player p, File f, YamlConfiguration y) {
+    private void waitForOthers(Player p, File f, YamlConfiguration y, boolean teleport) {
         UUID u = p.getUniqueId();
-        if (!y.getBoolean("elsewhere", false)) {
+        boolean hadElsewhere = y.getBoolean("elsewhere", false);
+        boolean hadTeleportFlag = y.contains("teleport-back");
+        boolean wantTeleport = hadTeleportFlag ? (y.getBoolean("teleport-back", true) && teleport) : teleport;
+        if (!hadElsewhere || !hadTeleportFlag || y.getBoolean("teleport-back", true) != wantTeleport) {
             y.set("end", null);
             y.set("elsewhere", true);
+            y.set("teleport-back", wantTeleport);
             y.set("end", true); // still the last key
             try {
                 write(y, f);
@@ -393,7 +479,7 @@ public final class PlayerStash {
 
     /**
      * Every few ticks: stashes that waited for another plugin's game ({@link #waitForOthers}) are restored once the
-     * player is out of it (no {@code join.busy-marks} mark), teleported back to where they were before our game.
+     * player is out of it (no {@code join.busy-marks} mark), honouring {@code teleport-back} from the stash file.
      */
     public void restoreWaiting() {
         if (waiting.isEmpty()) return;
@@ -401,14 +487,17 @@ public final class PlayerStash {
         for (Map.Entry<UUID, Integer> e : new ArrayList<>(waiting.entrySet())) {
             UUID u = e.getKey();
             Player p = Bukkit.getPlayer(u);
-            if (p == null || !file(u).exists()) {
+            File f = file(u);
+            if (p == null || !f.exists()) {
                 waiting.remove(u); // gone (their next join restores it) or already restored
                 continue;
             }
             if (now < e.getValue() || p.isDead() || busy.test(p) || heldByOther.test(p)) continue;
             waiting.remove(u);
+            YamlConfiguration y = read(f);
+            boolean tp = y == null || y.getBoolean("teleport-back", true);
             plugin.getLogger().info("Restoring the stashed state of " + p.getName() + " (out of the other game now)");
-            restore(p, true);
+            restore(p, tp);
             if (has(p)) continue; // waits again, or could not be deleted (logged)
             if (xmasWorld.test(p.getWorld())) moveTo(p, fallback());
             Rewards.payOwed(p);
@@ -430,11 +519,11 @@ public final class PlayerStash {
         if (mustWait(p, y)) {
             // another plugin's game holds them (its own quit handling gives its things back): the whole file stays and
             // is restored on their next join, after that plugin's give back
-            waitForOthers(p, f, y);
+            waitForOthers(p, f, y, y.getBoolean("teleport-back", true));
             waiting.remove(p.getUniqueId());
             return;
         }
-        if (!applyState(p, y)) setAside(f, p.getName(), "an item in it could not be read", true);
+        if (!applyState(p, y, null, false)) setAside(f, p.getName(), "an item in it could not be read", true);
         YamlConfiguration rest = new YamlConfiguration();
         rest.set("v", 1);
         rest.set("name", p.getName());
@@ -464,8 +553,9 @@ public final class PlayerStash {
                 plugin.getLogger().info("Restoring stashed state for " + p.getName() + " in " + JOIN_WAIT_TICKS
                         + " ticks (another plugin's game held them: its own give back goes first)");
             } else {
+                boolean tp = y == null || y.getBoolean("teleport-back", true) || xmasWorld.test(p.getWorld());
                 plugin.getLogger().info("Restoring stashed state for " + p.getName());
-                restore(p, true);
+                restore(p, tp);
             }
         } else {
             dropToken(p); // a stale one (never matters, but keeps their data clean)
@@ -490,7 +580,7 @@ public final class PlayerStash {
      * their data carries this file's token; the file's {@code incoming} items are always added. Returns
      * false when an item of the file could not be read (logged; the rest is applied).
      */
-    private boolean applyState(Player p, YamlConfiguration y) {
+    private boolean applyState(Player p, YamlConfiguration y, List<ItemStack> preCapturedIncoming, boolean preserveInfiniteEffects) {
         boolean allRead = true;
         p.closeInventory();
         String token = y.getString("token");
@@ -503,7 +593,9 @@ public final class PlayerStash {
         }
         // inventory: a visit never touched it
         if (!visit) {
-            List<ItemStack> incoming = fromGame ? takeIncoming(p, false) : new ArrayList<>();
+            List<ItemStack> incoming = preCapturedIncoming != null
+                    ? new ArrayList<>(preCapturedIncoming)
+                    : (fromGame ? takeIncoming(p, false) : new ArrayList<>());
             for (String b : y.getStringList("incoming")) {
                 ItemStack it = decode(b, p, "a new item");
                 if (it != null) incoming.add(it);
@@ -535,8 +627,12 @@ public final class PlayerStash {
             }
         }
         dropToken(p);
-        // effects
-        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        // effects: after a cross-world teleport, keep infinite plugin effects (pets, fullbright) that
+        // already re-applied on PlayerChangedWorldEvent so they never flicker off for a tick.
+        for (PotionEffect e : p.getActivePotionEffects()) {
+            if (preserveInfiniteEffects && e.isInfinite() && !keepInfinite) continue;
+            p.removePotionEffect(e.getType());
+        }
         for (Map<?, ?> m : y.getMapList("effects")) {
             try {
                 NamespacedKey key = NamespacedKey.fromString(String.valueOf(m.get("type")));
@@ -844,20 +940,64 @@ public final class PlayerStash {
         }
         held.clear();
         waiting.clear(); // their files stay (marked elsewhere): restored on the next join or enable
+        returnOverrides.clear();
     }
 
     // ---------------------------------------------------------------- helpers
 
     /**
-     * Teleports a player for the stash (a join, the trip home): off any vehicle and without passengers
-     * first (a held pet makes Paper refuse a teleport). True when they are now in the target world.
+     * Teleports a player for the stash (a join, the trip home): clears passengers on the player
+     * first (a held pet makes Paper refuse a cross-world teleport), then lets Paper's ServerPlayer.teleport
+     * detach any ridden vehicle cleanly (no Boat.getDismountLocationForPassenger side-jump), falling back
+     * to explicit leaveVehicle() only if teleport returned false while mounted.
+     * True when they are now in the target world.
      */
     public static boolean moveTo(Player p, Location to) {
         if (to == null || to.getWorld() == null) return false;
-        if (p.isInsideVehicle()) p.leaveVehicle();
         if (!p.getPassengers().isEmpty()) p.eject();
-        boolean ok = p.teleport(to);
+        boolean ok = p.teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN);
+        if (!ok && p.isInsideVehicle()) {
+            p.leaveVehicle();
+            ok = p.teleport(to, PlayerTeleportEvent.TeleportCause.PLUGIN);
+        }
         return ok && to.getWorld().equals(p.getWorld());
+    }
+
+    /** True when the 3x3 chunk neighborhood around {@code to} is already loaded in memory. */
+    public static boolean chunksLoaded(Location to) {
+        if (to == null || to.getWorld() == null) return true;
+        World w = to.getWorld();
+        int cx = to.getBlockX() >> 4, cz = to.getBlockZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!w.isChunkLoaded(cx + dx, cz + dz)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Asynchronously preloads the 3x3 chunk neighborhood around {@code to} (capped at 2s) so the
+     * client streams destination terrain immediately on cross-world exit instead of flashing void/stale view.
+     */
+    public static CompletableFuture<Void> preloadChunks(Location to) {
+        if (to == null || to.getWorld() == null || chunksLoaded(to)) {
+            return CompletableFuture.completedFuture(null);
+        }
+        World w = to.getWorld();
+        int cx = to.getBlockX() >> 4, cz = to.getBlockZ() >> 4;
+        List<CompletableFuture<?>> loads = new ArrayList<>(9);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!w.isChunkLoaded(cx + dx, cz + dz)) {
+                    loads.add(w.getChunkAtAsync(cx + dx, cz + dz, true, true));
+                }
+            }
+        }
+        if (loads.isEmpty()) return CompletableFuture.completedFuture(null);
+        return CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new))
+                .orTimeout(2, TimeUnit.SECONDS)
+                .exceptionally(ignored -> null);
     }
 
     /**
@@ -1027,9 +1167,12 @@ public final class PlayerStash {
                 (float) y.getDouble("loc.yaw"), (float) y.getDouble("loc.pitch"));
     }
 
-    /** Where players go when their saved location is gone: the main world's spawn. */
+    /** Where players go when their saved location is gone: the main world's spawn, centered on its block (like PetsLevels). */
     public static Location fallback() {
-        return Bukkit.getWorlds().get(0).getSpawnLocation();
+        Location at = Bukkit.getWorlds().get(0).getSpawnLocation().clone();
+        at.setX(Math.floor(at.getX()) + 0.5);
+        at.setZ(Math.floor(at.getZ()) + 0.5);
+        return at;
     }
 
     /** Writes to a temp file, flushes it to the disk, then moves it over the real one (never half a file). */

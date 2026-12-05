@@ -23,8 +23,10 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,6 +52,8 @@ public final class GameManager implements Listener {
     private final Map<UUID, GameMode> worlds = new HashMap<>();
     private final Set<UUID> visitors = new HashSet<>();
     private final Set<String> enabled = new HashSet<>();
+    /** Players currently preloading destination chunks for a glitch-free cross-world exit. */
+    private final Set<UUID> pendingExits = new HashSet<>();
 
     public GameManager(XmasGames plugin) {
         this.plugin = plugin;
@@ -100,6 +104,7 @@ public final class GameManager implements Listener {
 
     /** Disables every game; anyone still stashed afterwards is restored directly. */
     public void disableAll() {
+        pendingExits.clear();
         for (UUID u : new ArrayList<>(visitors)) {
             Player p = Bukkit.getPlayer(u);
             if (p != null) endVisit(p, true);
@@ -164,6 +169,11 @@ public final class GameManager implements Listener {
 
     public boolean isVisiting(Player p) {
         return visitors.contains(p.getUniqueId());
+    }
+
+    /** True while {@code p} is preloading destination chunks prior to leaving a game world. */
+    public boolean isLeaving(Player p) {
+        return p != null && pendingExits.contains(p.getUniqueId());
     }
 
     /** Called by a game when it owns a world (BaseGame does this). */
@@ -268,22 +278,28 @@ public final class GameManager implements Listener {
 
     /** Joins a game by id; sends the reason when refused. */
     public boolean join(Player p, String id) {
+        if (pendingExits.contains(p.getUniqueId())) return false;
         GameMode m = mode(id);
         if (m == null || !enabled.contains(m.id())) {
             Msg.send(p, "general.unknown-game", "game", Msg.escape(id));
             return false;
         }
         GameMode cur = playing.get(p.getUniqueId());
+        Location switchBack = null;
+        boolean switching = false;
         if (cur != null && cur != m && m.isReady() && cur instanceof ArenaGame a
                 && (a.isInLobby(p) || a.isSpectator(p))) {
-            // waiting in an arena lobby or watching after being knocked out: switching just leaves it
-            leave(p, LeaveReason.COMMAND);
+            // Switch directly between games without bouncing through the player's pre-game location.
+            switchBack = plugin.stash().savedReturnLocation(p);
+            switching = true;
+            leave(p, LeaveReason.SWITCH);
             cur = playing.get(p.getUniqueId());
         }
         if (cur != null && m.isReady() && cur.hasFinished(p)) {
-            // their solo run is over and they are only waiting for the trip home (a "play again"
-            // link clicked during the finish delay): go home now, as the delay would, then join
-            leave(p, LeaveReason.FINISHED);
+            // Solo run finished ("play again" during the finish delay): switch directly without bouncing home.
+            switchBack = plugin.stash().savedReturnLocation(p);
+            switching = true;
+            leave(p, LeaveReason.SWITCH);
             Rewards.payOwed(p); // the owed reward now, before the new join stashes their things again
             cur = playing.get(p.getUniqueId());
         }
@@ -302,17 +318,23 @@ public final class GameManager implements Listener {
             // give back after a restart goes first): nothing new is saved or cleared over them
             Msg.send(p, "general.busy", "game", gameName(m.id()));
             Sfx.error(p);
+            if (switching) PlayerStash.moveTo(p, switchBack != null ? switchBack : PlayerStash.fallback());
             return false;
         }
-        if (p.isDead()) return false;
-        String refused = joinRefusal(p);
+        if (p.isDead()) {
+            if (switching) PlayerStash.moveTo(p, switchBack != null ? switchBack : PlayerStash.fallback());
+            return false;
+        }
+        String refused = switching ? (heldByOther(p) ? "general.busy" : null) : joinRefusal(p);
         if (refused != null) {
             // another game mode holds them (its own stash would come back inside ours), or a world they
             // can't be taken from: nothing is saved or cleared
             Msg.send(p, refused, "game", gameName(m.id()));
             Sfx.error(p);
+            if (switching) PlayerStash.moveTo(p, switchBack != null ? switchBack : PlayerStash.fallback());
             return false;
         }
+        if (switching) plugin.stash().setReturnOverride(p, switchBack);
         boolean ok;
         try {
             ok = m.join(p);
@@ -321,31 +343,77 @@ public final class GameManager implements Listener {
             t.printStackTrace();
             ok = false;
             if (plugin.stash().has(p)) plugin.stash().restore(p, true);
+        } finally {
+            plugin.stash().clearReturnOverride(p);
         }
         if (ok) {
             playing.put(p.getUniqueId(), m);
             markOn(p);
+        } else if (switching && isXmasWorld(p.getWorld())) {
+            // New game refused after leaving the previous one in place: send them cleanly home.
+            PlayerStash.moveTo(p, switchBack != null ? switchBack : PlayerStash.fallback());
         }
         return ok;
     }
 
     /** Leaves whatever game (or visit) the player is in. False if they were in none. */
     public boolean leave(Player p, LeaveReason reason) {
-        GameMode m = playing.get(p.getUniqueId());
+        UUID u = p.getUniqueId();
+        GameMode m = playing.get(u);
         if (m == null) {
-            if (visitors.contains(p.getUniqueId())) {
+            pendingExits.remove(u);
+            if (visitors.contains(u)) {
                 endVisit(p, reason.teleportBack());
                 return true;
             }
             return false;
         }
+        if (pendingExits.contains(u)) {
+            if (reason == LeaveReason.QUIT || reason == LeaveReason.DISABLE || reason == LeaveReason.WORLD_CHANGE) {
+                pendingExits.remove(u);
+                finishLeave(p, m, reason);
+                return true;
+            }
+            return true; // exit chunk preload already in flight
+        }
+        // Preload destination 3x3 chunks asynchronously before cross-world teleport so the client never
+        // flashes unloaded void/stale view on exit (matching PetsLevels & AxohSkyblock).
+        if (reason.teleportBack() && plugin.isEnabled() && p.isOnline()
+                && reason != LeaveReason.DISABLE && reason != LeaveReason.QUIT) {
+            m.hideBar(p);
+            Location target = plugin.stash().resolveReturnLocation(p);
+            if (!PlayerStash.chunksLoaded(target)) {
+                pendingExits.add(u);
+                p.setVelocity(new Vector());
+                p.setFallDistance(0f);
+                PlayerStash.preloadChunks(target).whenComplete((ignored, err) -> {
+                    if (!plugin.isEnabled()) return;
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!pendingExits.remove(u)) return; // already completed on quit/world-change/disable
+                        Player q = Bukkit.getPlayer(u);
+                        if (q == null || !q.isOnline()) return;
+                        GameMode cur = playing.get(u);
+                        if (cur != null) finishLeave(q, cur, reason);
+                    });
+                });
+                return true;
+            }
+        }
+        finishLeave(p, m, reason);
+        return true;
+    }
+
+    private void finishLeave(Player p, GameMode m, LeaveReason reason) {
+        UUID u = p.getUniqueId();
+        pendingExits.remove(u);
+        m.hideBar(p);
         try {
             m.leave(p, reason);
         } catch (Throwable t) {
             plugin.getLogger().severe("Leave failed in " + m.id() + " for " + p.getName() + ": " + t);
             t.printStackTrace();
         }
-        playing.remove(p.getUniqueId());
+        playing.remove(u);
         markOff(p);
         // safety net: a game that forgot to restore
         if (plugin.stash().has(p)) {
@@ -355,7 +423,6 @@ public final class GameManager implements Listener {
         if (reason == LeaveReason.COMMAND || reason == LeaveReason.ITEM) {
             Msg.send(p, "general.left", "game", gameName(m.id()));
         }
-        return true;
     }
 
     /** Games call this when they remove a player themselves (BaseGame does). */
@@ -433,6 +500,20 @@ public final class GameManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> Rewards.payOwed(p), 40L);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLeaveTeleport(PlayerTeleportEvent e) {
+        Location to = e.getTo();
+        if (to == null || to.getWorld() == null) return;
+        World from = e.getFrom().getWorld();
+        if (from == null || from.equals(to.getWorld())) return;
+        Player p = e.getPlayer();
+        GameMode m = playing.get(p.getUniqueId());
+        if (m != null && from.equals(m.world())) {
+            // Hide boss bar BEFORE the cross-world move completes so Bedrock/Geyser clients never keep a ghost bar (PetsLevels T-1528).
+            m.hideBar(p);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChangedWorld(PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
@@ -459,7 +540,9 @@ public final class GameManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
-        if (!playing.containsKey(p.getUniqueId())) return;
+        GameMode m = playing.get(p.getUniqueId());
+        if (m == null) return;
+        m.hideBar(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline() && playing.containsKey(p.getUniqueId())) leave(p, LeaveReason.DEATH);
         }, 1L);

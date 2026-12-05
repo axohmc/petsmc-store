@@ -41,6 +41,7 @@ import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
@@ -176,6 +177,7 @@ public final class IceSkateGame extends BaseGame {
         r.lastX = start.getX();
         r.lastZ = start.getZ();
         r.bar = new GameBar(Msg.component("skate.bar-ready", "laps", String.valueOf(totalLaps())), BossBar.Color.PINK);
+        r.bar.progress(0f);
         runs.put(p.getUniqueId(), r);
         r.bar.show(p);
 
@@ -212,12 +214,18 @@ public final class IceSkateGame extends BaseGame {
     }
 
     @Override
+    public void hideBar(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        if (r != null && r.bar != null) r.bar.hide(p);
+    }
+
+    @Override
     protected void onLeave(Player p, LeaveReason reason) {
         Run r = runs.remove(p.getUniqueId());
         if (r == null) return;
         if (r.pending != null) r.pending.cancel();
         r.bar.hideAll();
-        removeBoat(r);
+        releaseBoatForExit(r, reason);
     }
 
     @Override
@@ -238,6 +246,24 @@ public final class IceSkateGame extends BaseGame {
         p.getInventory().setItem(1, rsItem);
         Items.giveLeaveItem(p);
         p.getInventory().setHeldItemSlot(0);
+    }
+
+    /**
+     * Releases the Ice Sled when leaving the game world without calling {@code boat.eject()}, so Paper's
+     * {@code ServerPlayer.teleport} detaches the rider silently instead of firing a Boat dismount side-jump.
+     */
+    private void releaseBoatForExit(Run r, LeaveReason reason) {
+        r.allowDismount = true;
+        r.mounted = false;
+        Boat boat = r.boat;
+        r.boat = null;
+        if (boat == null) return;
+        if (reason == LeaveReason.DISABLE || !plugin.isEnabled()) {
+            boat.eject();
+            despawn(boat);
+        } else {
+            later(1, () -> despawn(boat));
+        }
     }
 
     private void removeBoat(Run r) {
@@ -387,6 +413,25 @@ public final class IceSkateGame extends BaseGame {
         if (e.getVehicle().getWorld() == world) e.setCancelled(true);
     }
 
+    /**
+     * Allows cross-world teleports (/spawn, /is, /levels, /pets nursery, /tp, Leave Game) to detach from the
+     * Ice Sled cleanly without the dismount guard cancelling the exit or jumping the player to a side block.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onLeaveTeleport(PlayerTeleportEvent e) {
+        Location to = e.getTo();
+        if (to == null || to.getWorld() == null || to.getWorld().equals(world)) return;
+        if (!e.getFrom().getWorld().equals(world)) return;
+        Run r = runs.get(e.getPlayer().getUniqueId());
+        if (r == null) return;
+        r.allowDismount = true;
+        r.mounted = false;
+        if (r.bar != null) r.bar.hide(e.getPlayer());
+        Boat boat = r.boat;
+        r.boat = null;
+        if (boat != null) later(1, () -> despawn(boat));
+    }
+
     /** Racers stay locked in their Ice Sled until checkpoint reset, restart, or leaving the game. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onVehicleExit(VehicleExitEvent e) {
@@ -428,6 +473,7 @@ public final class IceSkateGame extends BaseGame {
         int laps = totalLaps();
 
         for (Player p : players()) {
+            if (isLeaving(p)) continue;
             Run r = runs.get(p.getUniqueId());
             if (r == null || !p.isOnline() || p.getWorld() != world) continue;
 

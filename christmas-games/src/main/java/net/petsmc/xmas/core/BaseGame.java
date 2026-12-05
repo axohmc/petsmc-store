@@ -289,18 +289,19 @@ public abstract class BaseGame implements GameMode, Listener {
         }
         players.remove(p.getUniqueId());
         plugin.games().unbind(p);
-        HotbarHook.allowBackpack(p);
         cleanup(p);
         if (reason == LeaveReason.QUIT) {
+            HotbarHook.allowBackpack(p);
             plugin.stash().restoreOnQuit(p);
         } else {
             plugin.stash().restore(p, reason.teleportBack());
+            HotbarHook.allowBackpack(p);
             p.setFallDistance(0f);
             if (reason == LeaveReason.STOPPED || reason == LeaveReason.REBUILD) {
                 Msg.send(p, "general.stopped", "game", name());
             }
             // rewards earned in the game are owed until now (the restore would have wiped items / XP)
-            if (reason != LeaveReason.DISABLE && plugin.isEnabled()) {
+            if (reason != LeaveReason.DISABLE && reason != LeaveReason.SWITCH && plugin.isEnabled()) {
                 UUID u = p.getUniqueId();
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     Player q = Bukkit.getPlayer(u);
@@ -319,6 +320,11 @@ public abstract class BaseGame implements GameMode, Listener {
     @Override
     public boolean isPlaying(Player p) {
         return players.contains(p.getUniqueId());
+    }
+
+    /** True while this player's exit chunks are preloading before leaving the game world. */
+    protected boolean isLeaving(Player p) {
+        return plugin.games().isLeaving(p);
     }
 
     @Override

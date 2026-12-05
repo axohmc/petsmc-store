@@ -12,6 +12,8 @@ public enum LeaveReason {
     DEATH,
     /** Teleported to another world by something else: restored, but not teleported back. */
     WORLD_CHANGE,
+    /** Switching directly to another Christmas game: restored in place without bouncing through back. */
+    SWITCH,
     /** The round / run is over (win, lose, finish). */
     FINISHED,
     /** An admin used /xmas stop. */
@@ -23,11 +25,11 @@ public enum LeaveReason {
 
     /** True when the player should be teleported back to where they were before the game. */
     public boolean teleportBack() {
-        return this != QUIT && this != WORLD_CHANGE;
+        return this != QUIT && this != WORLD_CHANGE && this != SWITCH;
     }
 
     /** True when the player chose to leave (counts as elimination in arena games). */
     public boolean voluntary() {
-        return this == COMMAND || this == ITEM || this == QUIT || this == WORLD_CHANGE || this == DEATH;
+        return this == COMMAND || this == ITEM || this == QUIT || this == WORLD_CHANGE || this == SWITCH || this == DEATH;
     }
 }
